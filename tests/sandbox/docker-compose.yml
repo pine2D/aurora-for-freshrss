@@ -1,0 +1,26 @@
+# Isolated FreshRSS 1.31.0 test sandbox for Aurora v3 verification.
+# Strictly binds to loopback 127.0.0.1:${V3_TEST_PORT:-18082} with its own
+# named volume and compose project name per checkout, completely
+# decoupled from any production FreshRSS instance.
+
+services:
+  freshrss:
+    image: ${V3_FRESHRSS_IMAGE:-freshrss/freshrss:1.31.0}
+    labels:
+      aurora.checkout: ${AURORA_CHECKOUT:?Use npm run sandbox:up}
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:${V3_TEST_PORT:-18082}:80"
+    environment:
+      TZ: Asia/Shanghai
+      CRON_MIN: ""
+    volumes:
+      - aurora_sandbox_data:/var/www/FreshRSS/data
+      - ../../theme:/var/www/FreshRSS/p/themes/Aurora:ro
+      - ./seed.php:/sandbox/seed.php:ro
+      - ${V3_EXTENSIONS_DIR:-./.cache/extensions}:/var/www/FreshRSS/extensions:ro
+
+volumes:
+  aurora_sandbox_data:
+    labels:
+      aurora.checkout: ${AURORA_CHECKOUT:?Use npm run sandbox:up}

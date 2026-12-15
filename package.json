@@ -1,0 +1,28 @@
+{
+  "name": "aurora-for-freshrss",
+  "version": "3.1.0",
+  "private": true,
+  "description": "A warm, paper-inspired FreshRSS theme with adjustable reading panes, dark mode and a compact mobile layout.",
+  "scripts": {
+    "audit:static": "node tests/v3-static-check.mjs",
+    "test:gates": "node --test --test-concurrency=1 tests/v3-static-check.test.mjs tests/v3-ui-invariants.test.mjs tests/v3-test-helpers.test.mjs",
+    "sandbox:up": "node tests/sandbox/sandbox.mjs up",
+    "sandbox:reset": "node tests/sandbox/sandbox.mjs reset",
+    "sandbox:down": "node tests/sandbox/sandbox.mjs down",
+    "verify:b1": "node tests/v3-batch1-verify.mjs",
+    "verify:b2": "node tests/v3-batch2-verify.mjs",
+    "verify:b3": "node tests/v3-batch3-verify.mjs",
+    "verify:b4": "node tests/v3-batch4-verify.mjs",
+    "verify:perf": "node tests/v3-perf-bench.mjs",
+    "verify:engines": "node tests/v3-cross-engine-smoke.mjs",
+    "verify:all": "node tests/v3-verify-all.mjs",
+    "package:theme": "python3 -B scripts/package_theme.py",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@types/node": "^25.6.0",
+    "husky": "^9.1.7",
+    "postcss": "^8.5.13"
+  }
+}

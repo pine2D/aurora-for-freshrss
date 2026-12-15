@@ -1,0 +1,2526 @@
+@charset "UTF-8";
+/* ==========================================================================
+ * Aurora v3 — 05-views.css
+ * Batch 1: Left subscription tree, compact high-density single-line list
+ * (plus graceful support for optional website/summary/thumbnail settings),
+ * zero-clone right reading pane, Reader view (all 4 width tiers), and
+ * first-class mobile (<=840px) reading flow.
+ * ========================================================================== */
+
+@layer views {
+  /* ========================================================================
+   * 1. Left Sidebar (#aside_feed) — quiet secondary header + unread dots
+   * ======================================================================== */
+  #aside_feed > .stick.configure-feeds {
+    flex: 0 0 var(--chrome-h);
+    height: var(--chrome-h);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 var(--sp-2) 0 var(--sp-3);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  #aside_feed #btn-subscription {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
+    justify-content: flex-start;
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #aside_feed #btn-subscription:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  #aside_feed #btn-add {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+  }
+
+  #aside_feed #btn-add:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  #aside_feed #btn-add img.icon {
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+    filter: var(--icon-filter);
+    opacity: var(--icon-opacity);
+  }
+
+  /* Tree folders & categories */
+  #aside_feed .tree-folder {
+    list-style: none;
+    margin-bottom: 2px;
+  }
+
+  #aside_feed .tree-folder.favorites {
+    margin-bottom: var(--sp-2);
+    padding-bottom: var(--sp-2);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  #aside_feed a.tree-folder-title {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 18px 0 8px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  #aside_feed a.tree-folder-title:hover,
+  #aside_feed a.tree-folder-title:focus-visible {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  #aside_feed .tree-folder.active > a.tree-folder-title {
+    background: var(--bg-active);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  #aside_feed a.tree-folder-title > .title {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: clip;
+    text-overflow: ellipsis;
+  }
+
+  #aside_feed a.tree-folder-title > button.dropdown-toggle {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: var(--r-sm);
+  }
+
+  #aside_feed a.tree-folder-title > button.dropdown-toggle img.icon {
+    width: 13px;
+    height: 13px;
+    min-width: 13px;
+  }
+
+  #aside_feed .tree-folder.category:not(.all):not(.important):not(.favorites) > a.tree-folder-title {
+    font-size: 0.78125rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  #aside_feed .tree-folder.category:not(.all):not(.important):not(.favorites).active > a.tree-folder-title {
+    color: var(--accent-text);
+  }
+
+  #aside_feed a.tree-folder-title > .title.error::after {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--danger-solid);
+    vertical-align: middle;
+  }
+
+  /* Individual feed rows */
+  #aside_feed .tree-folder-items {
+    list-style: none;
+    padding-left: 10px;
+  }
+
+  #aside_feed li.item.feed {
+    position: relative;
+    list-style: none;
+  }
+
+  #aside_feed li.item.feed > a.item-title {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 29px;
+    padding-block: 0;
+    padding-inline: 8px 28px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-ui);
+    font-weight: 450;
+    color: var(--text-primary);
+  }
+
+  /* Inset focus ring inside clipped .tree-folder-items so top/right/bottom edges
+   * of single-feed categories are never clipped by overflow:hidden. */
+  #aside_feed .tree-folder-items li.item.feed > a.item-title:focus-visible,
+  #aside_feed .tree-folder-items li.item.feed > .dropdown.no-mobile > a.dropdown-toggle:focus-visible {
+    outline-offset: -2px;
+  }
+
+  #aside_feed li.item.feed:hover > a.item-title,
+  #aside_feed li.item.feed.aurora-feed-actions > a.item-title,
+  #aside_feed li.item.feed:focus-within > a.item-title,
+  #aside_feed li.item.feed.aurora-dropdown-open > a.item-title {
+    background: var(--bg-hover);
+  }
+
+  #aside_feed li.item.feed.active > a.item-title {
+    background: var(--bg-active);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  #aside_feed li.item.feed.empty > a.item-title,
+  #aside_feed li.item.feed[data-unread="0"] > a.item-title {
+    color: var(--text-muted);
+  }
+
+  #aside_feed li.item.feed > a.item-title > .title {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: clip;
+    text-overflow: ellipsis;
+  }
+
+  /* Quiet aligned right-edge status dot (green unread, or red error when feed fails).
+   * Uses top:0; bottom:0; margin-block:auto instead of transform so 80+ pseudo-elements
+   * stay transform-free; :where() zeroes base specificity for instant hover swap. */
+  :where(#aside_feed a.tree-folder-title:has(> .title:not([data-unread="0"]):not([data-unread=""]):not([data-unread-hide="1"])))::after,
+  :where(#aside_feed li.item.feed > a.item-title:not([data-unread="0"]):not([data-unread=""]):not([data-unread-hide="1"]))::after,
+  :where(#aside_feed li.item.feed.error > a.item-title)::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 12px;
+    top: 0;
+    bottom: 0;
+    margin-block: auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-solid);
+    opacity: 0.78;
+    pointer-events: none;
+  }
+
+  :where(#aside_feed li.item.feed.error > a.item-title)::after {
+    background: var(--danger-solid);
+    opacity: 0.92;
+  }
+
+  /* Per-feed / per-label hover gear — avoid transform here so descendant
+   * position:fixed .dropdown-close backdrop keeps full-viewport containing block. */
+  #aside_feed li.item.feed > .dropdown.no-mobile {
+    position: absolute;
+    inset-inline-end: 4px;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    z-index: 4;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #aside_feed li.item.feed.aurora-feed-actions > .dropdown.no-mobile,
+  #aside_feed li.item.feed:focus-within > .dropdown.no-mobile,
+  #aside_feed li.item.feed.aurora-dropdown-open > .dropdown.no-mobile {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (min-width: 841px) {
+    /* Co-located status dot & hover gear switch instantaneously on desktop rows
+     * via 45ms hover-intent (.aurora-feed-actions), focus-within, or open menu
+     * with zero :has() evaluation during rapid pointer sweeps. */
+    #aside_feed li.item.feed.aurora-feed-actions > a.item-title::after,
+    #aside_feed li.item.feed:focus-within > a.item-title::after,
+    #aside_feed li.item.feed.aurora-dropdown-open > a.item-title::after {
+      opacity: 0;
+    }
+  }
+
+  @media (min-width: 841px) and (hover: none), (min-width: 841px) and (pointer: coarse) {
+    #aside_feed li.item.feed:hover > .dropdown.no-mobile {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #aside_feed li.item.feed:hover > a.item-title::after {
+      opacity: 0;
+    }
+  }
+
+  #aside_feed li.item.feed > .dropdown.no-mobile > a.dropdown-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--r-sm);
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  #aside_feed li.item.feed > .dropdown.no-mobile > a.dropdown-toggle:hover {
+    background: var(--bg-surface);
+  }
+
+  #aside_feed li.item.feed > .dropdown.no-mobile img.icon {
+    width: 13px;
+    height: 13px;
+    min-width: 13px;
+  }
+
+  #aside_feed li.item.feed .dropdown-menu {
+    inset-inline-end: 0;
+    inset-inline-start: auto;
+    width: 196px;
+    min-width: 196px;
+  }
+
+  /* Dynamic per-feed / per-label gear menus are measured by FreshRSS main.js using
+   * inline opacity before flipping direction — disable keyframe animation here. */
+  #aside_feed li.item.feed .dropdown-target:target ~ .dropdown-menu,
+  #aside_feed li.item.feed .dropdown-target:target ~ .dropdown-menu.arrow-bottom {
+    animation: none;
+  }
+
+  /* ========================================================================
+   * 2. Middle Article List (body.normal & Global #panel) — crisp ~38px scan
+   * ======================================================================== */
+  :where(body.normal, #panel) .flux {
+    border-bottom: 1px solid var(--border-subtle);
+    background: transparent;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: 6px;
+    row-gap: 6px;
+    height: auto;
+    min-height: 38px;
+    padding: 7px 12px;
+    cursor: pointer;
+    --aurora-row-pill-bg: var(--bg-hover);
+  }
+
+  /* Auto-expand row height cleanly when summary is enabled or row carries an actual thumbnail */
+  :where(body.normal, #panel) .flux > ul.flux_header.has-summary,
+  :where(body.normal, #panel) .flux > ul.flux_header.has-thumbnail:has(> li.item.thumbnail img) {
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  /* Zero-lag native CSS row highlight (zero main-thread layout); right-edge actions
+   * stay display:none until 45ms hover-intent (.aurora-row-actions), focus, or open dropdown. */
+  :where(body.normal, #panel) .flux:not(.current) > ul.flux_header:is(:hover, .aurora-row-actions, :focus-within, .aurora-dropdown-open) {
+    background: var(--bg-hover);
+  }
+
+  :where(body.normal, #panel) .flux.current > ul.flux_header {
+    background: var(--bg-active);
+    --aurora-row-pill-bg: var(--bg-active);
+    box-shadow: inset 3px 0 0 var(--accent-solid);
+  }
+
+  :where(body.normal, #panel) :where(.flux > ul.flux_header) > li.item {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.manage,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.labels,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.share,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.link {
+    flex: 0 0 auto;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.labels .dropdown-menu,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.share .dropdown-menu {
+    inset-inline-end: 0;
+    inset-inline-start: auto;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.website {
+    flex: 0 1 116px;
+    max-width: 116px;
+    min-height: 24px;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header.websiteicon > li.item.website {
+    flex: 0 0 20px;
+    max-width: 20px;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header.websitename > li.item.website {
+    min-width: 52px;
+  }
+
+  /* Smoothly collapse website name down to favicon-only when desktop 3-pane list is dragged narrow
+   * (strictly scoped to 3-pane `--list-w` and `:has(img.favicon)` so wide desktop Global `#panel`,
+   * desktop expanded stream, desktop RTL, and `websitename` text-only mode keep their full name). */
+  @media (min-width: 841px) {
+    html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > ul.flux_header:not(.websiteicon) > li.item.website:has(img.favicon) {
+      flex: 0 1 clamp(16px, calc((var(--list-w) - 310px) * 0.9 + 16px), 116px);
+      max-width: clamp(16px, calc((var(--list-w) - 310px) * 0.9 + 16px), 116px);
+    }
+
+    html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > ul.flux_header:has(> li.item.thumbnail img):not(.websiteicon) > li.item.website:has(img.favicon) {
+      flex: 0 1 clamp(18px, calc((var(--list-w) - 390px) * 0.9 + 18px), 116px);
+      max-width: clamp(18px, calc((var(--list-w) - 390px) * 0.9 + 18px), 116px);
+    }
+
+    html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > ul.flux_header.websitename > li.item.website {
+      flex: 0 1 clamp(56px, calc((var(--list-w) - 260px) * 0.6 + 56px), 116px);
+      max-width: clamp(56px, calc((var(--list-w) - 260px) * 0.6 + 56px), 116px);
+    }
+
+    html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > ul.flux_header:has(> li.item.thumbnail img).websitename > li.item.website {
+      flex: 0 1 clamp(64px, calc((var(--list-w) - 360px) * 0.5 + 64px), 116px);
+      max-width: clamp(64px, calc((var(--list-w) - 360px) * 0.5 + 64px), 116px);
+    }
+  }
+
+  /* On narrow mobile viewports (<= 840px), collapse website badge when a real thumbnail is present
+   * on phone widths while opening back up on wider tablet widths. */
+  @media (max-width: 840px) {
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.thumbnail img):not(.websiteicon) > li.item.website:has(img.favicon) {
+      flex: 0 1 clamp(18px, calc((100vw - 420px) * 0.6 + 18px), 116px);
+      max-width: clamp(18px, calc((100vw - 420px) * 0.6 + 18px), 116px);
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.thumbnail img).websitename > li.item.website {
+      flex: 0 1 clamp(64px, calc((100vw - 420px) * 0.4 + 64px), 116px);
+      max-width: clamp(64px, calc((100vw - 420px) * 0.4 + 64px), 116px);
+    }
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.website > a.item-element {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    min-height: 24px;
+    font-size: var(--fs-meta);
+    color: var(--text-muted);
+    overflow: clip;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.website .websiteName {
+    min-width: 0;
+    overflow: clip;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Thumbnail aspect ratios (landscape / square / portrait x compact / has-summary) + empty collapse */
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.thumbnail {
+    flex: 0 0 64px;
+    width: 64px;
+    height: 40px;
+    overflow: hidden;
+    border-radius: var(--r-sm);
+    background: var(--bg-rail);
+    border: 1px solid var(--border-subtle);
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.thumbnail:not(:has(img)) {
+    display: none;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.thumbnail.square {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.thumbnail.portrait {
+    flex-basis: 36px;
+    width: 36px;
+    height: 48px;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header.has-summary > li.item.thumbnail.landscape {
+    flex-basis: 88px;
+    width: 88px;
+    height: 56px;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header.has-summary > li.item.thumbnail.square {
+    flex-basis: 56px;
+    width: 56px;
+    height: 56px;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header.has-summary > li.item.thumbnail.portrait {
+    flex-basis: 48px;
+    width: 48px;
+    height: 64px;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.thumbnail img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.manage > a,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.labels .dropdown-toggle,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.share .dropdown-toggle,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.link > a,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.link > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-sm);
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.manage img.icon,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.labels img.icon,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.share img.icon,
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.link img.icon {
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+  }
+
+  /* Desktop fine-pointer zero-gutter & zero-idle-layer floating row actions:
+   * - At rest, idle rows stay position:static with bookmark/labels/share set to display:none
+   *   and inner .dropdown static — eliminating 600–900+ idle PaintLayers & HitTest boxes so
+   *   sweeping the mouse rapidly across 300+ rows runs with 0ms Layout and minimal CPU.
+   * - Starred rows display a crisp gold star tucked right before the timestamp (`date::before`).
+   * - Once the pointer rests briefly on a row (.aurora-row-actions via 45ms hover-intent in
+   *   aurora.js), receives keyboard :focus-within, or opens a dropdown (.aurora-dropdown-open),
+   *   that single row activates position:relative, hides date in-place (visibility:hidden), and
+   *   reveals clickable right-edge actions without layout shift or transform traps. */
+  @media (min-width: 841px) and (hover: hover) and (pointer: fine) {
+    /* Only apply right-edge date-swap overlay when the row actually carries a date slot
+     * and has no native row-end "Read in FreshRSS" <button> (`title_opens_website`).
+     * Rows without a date or with an inline reader button fall back cleanly to inline flow. */
+    :where(body.normal, #panel) :where(.flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button))) > li.item.manage:has(> a.item-element.bookmark),
+    :where(body.normal, #panel) :where(.flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button))) > li.item.labels,
+    :where(body.normal, #panel) :where(.flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button))) > li.item.share {
+      display: none;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header .dropdown {
+      position: static;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) {
+      position: relative;
+    }
+
+    /* For descendant rules (menu, date, action links and icons), keep the
+     * class INSIDE each :is() branch. A bare :focus-within there makes
+     * WebKit revisit the stream on unrelated focus changes. Same specificity. */
+    :where(body.normal, #panel) .flux > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) .dropdown {
+      position: relative;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.manage:has(> a.item-element.bookmark),
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.labels,
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.share {
+      display: inline-flex;
+      position: absolute;
+      bottom: 7px;
+      height: 24px;
+      inset-inline-end: 10px;
+      z-index: 2;
+      background: var(--aurora-row-pill-bg);
+      border-radius: var(--r-sm);
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open):is(.has-summary, .has-thumbnail:has(> li.item.thumbnail img)) > li.item.manage:has(> a.item-element.bookmark),
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open):is(.has-summary, .has-thumbnail:has(> li.item.thumbnail img)) > li.item.labels,
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open):is(.has-summary, .has-thumbnail:has(> li.item.thumbnail img)) > li.item.share {
+      bottom: 8px;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.labels:has(~ li.item.share) {
+      inset-inline-end: 36px;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.labels),
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.share) {
+      inset-inline-end: 36px;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.labels):has(~ li.item.share) {
+      inset-inline-end: 62px;
+    }
+
+    html:not([dir="rtl"]) :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.manage:has(> a.item-element.bookmark),
+    html:not([dir="rtl"]) :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open):not(:has(> li.item.manage > a.item-element.bookmark)) > li.item.labels {
+      box-shadow: -12px 0 8px -2px var(--aurora-row-pill-bg);
+    }
+
+    :where(body.normal, #panel) .flux.favorite > ul.flux_header:has(> li.item.manage > a.item-element.bookmark):not(:has(> li.item.link > button)) span.item-element.date::before {
+      content: "";
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      margin-inline-end: 5px;
+      vertical-align: -2px;
+      background: url("icons/starred.svg") center / contain no-repeat;
+    }
+
+    :where(body.normal, #panel) .flux > ul:not(:has(> li.item.link > button)):has(> li.item.manage > a.item-element.bookmark, > li.item.labels, > li.item.share):is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.titleAuthorSummaryDate > span.item-element.date {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header > :is(li.item.labels, li.item.share).aurora-dropdown-open {
+      z-index: var(--z-dropdown);
+    }
+
+    :where(body.normal, #panel) .flux > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.manage a.bookmark:hover,
+    :where(body.normal, #panel) .flux > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.labels .dropdown-toggle:hover,
+    :where(body.normal, #panel) .flux > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.share .dropdown-toggle:hover {
+      background: var(--bg-press);
+    }
+  }
+
+  /* Unified resting opacity across quiet row action icons (see --list-icon-opacity in 02-tokens.css) */
+  :where(:where(body.normal, #panel) .flux > ul.flux_header > li.item.manage a.read) img.icon,
+  :where(:where(body.normal, #panel) .flux:not(.favorite) > ul.flux_header > li.item.manage a.bookmark) img.icon,
+  :where(:where(body.normal, #panel) .flux > ul.flux_header > li.item.labels .dropdown-toggle) img.icon,
+  :where(:where(body.normal, #panel) .flux > ul.flux_header > li.item.share .dropdown-toggle) img.icon,
+  :where(:where(body.normal, #panel) .flux > ul.flux_header > li.item.link :is(a, button)) img.icon {
+    opacity: var(--list-icon-opacity);
+  }
+
+  :where(body.normal, #panel) .flux > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.manage a.read img.icon,
+  :where(body.normal, #panel) .flux:where(:not(.favorite)) > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.manage a.bookmark img.icon,
+  :where(body.normal, #panel) .flux > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.labels .dropdown-toggle img.icon,
+  :where(body.normal, #panel) .flux > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.share .dropdown-toggle img.icon,
+  :where(body.normal, #panel) .flux > ul:is(.flux_header:focus-within, .flux_header.aurora-row-actions, .flux_header.aurora-dropdown-open) > li.item.link :is(a, button) img.icon {
+    opacity: var(--list-icon-opacity-hover);
+  }
+
+  /* Title + optional summary + Date grid cell:
+   * container-type:inline-size lives ONLY on this leaf cell (zero position:fixed
+   * descendants, so :target dropdown backdrops and fixed 3-pane reader never get trapped).
+   * Using flex: 1 1 104px + min-width: min(104px, 100%) inside flex-wrap ul.flux_header
+   * keeps 240px min-width default rows on a single line while wrapping crowded rows
+   * (thumbnail + summary + labels + share) cleanly instead of crushing title width to 0px. */
+  :where(body.normal, #panel) .flux > ul.flux_header > li.item.titleAuthorSummaryDate {
+    container-type: inline-size;
+    flex: 1 1 104px;
+    min-width: min(104px, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 2px;
+    min-height: 24px;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header.has-summary > li.item.titleAuthorSummaryDate {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    row-gap: 3px;
+  }
+
+  @media (min-width: 841px) {
+    :where(body.normal, #panel) .flux > ul.flux_header.has-summary > li.item.titleAuthorSummaryDate > a.item-element.title {
+      padding-top: 2.5px;
+    }
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header.has-summary > li.item.titleAuthorSummaryDate > span.item-element.date {
+    justify-self: start;
+    padding: 0;
+    text-align: left;
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header a.item-element.title {
+    min-width: 0;
+    font-size: var(--fs-list);
+    font-weight: 400;
+    color: var(--text-read);
+    white-space: nowrap;
+    overflow: clip;
+    text-overflow: ellipsis;
+    line-height: 1.48;
+  }
+
+  /* Narrow desktop list cell (dragged narrow <= ~320px on any desktop viewport, or tight 841px desktop):
+   * wrap title up to 2 lines, tuck date underneath, and align Line 1 glyph center strictly
+   * with 24px action icons & website favicon (<= 0.5px delta). */
+  @media (min-width: 841px) {
+    @container (max-width: 255px) {
+      .flux > ul.flux_header:not(.has-summary) > li.item.titleAuthorSummaryDate > a.item-element.title {
+        grid-column: 1 / -1;
+        padding-top: 2.5px;
+        white-space: normal;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        line-height: 1.42;
+      }
+
+      .flux > ul.flux_header:not(.has-summary) > li.item.titleAuthorSummaryDate > span.item-element.date {
+        grid-column: 1 / -1;
+        justify-self: start;
+        padding: 2px 0;
+        text-align: left;
+      }
+    }
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header a.item-element.title .author {
+    margin-left: 6px;
+    font-weight: 400;
+    font-size: var(--fs-meta);
+    color: var(--text-muted);
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header .summary {
+    font-size: var(--fs-meta);
+    line-height: 1.45;
+    color: var(--text-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :where(body.normal, #panel) .flux.not_read > ul.flux_header a.item-element.title {
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  :where(body.normal, #panel) .flux.current > ul.flux_header a.item-element.title {
+    color: var(--text-primary);
+  }
+
+  :where(body.normal, #panel) .flux > ul.flux_header span.item-element.date {
+    flex: 0 0 auto;
+    padding: 2px 3px;
+    border-radius: var(--r-sm);
+    font-size: 0.71875rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (hover: none), (pointer: coarse), (max-width: 840px) {
+    :where(body.normal, #panel) .flux > ul.flux_header span.item-element.date:hover {
+      color: var(--text-secondary);
+    }
+  }
+
+  /* Stream group transitions (quiet Refined Paper editorial divider) & new-article pill */
+  .transition {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    min-height: 27px;
+    padding: 4px 12px 4px 10px;
+    font-size: 0.71875rem;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    color: var(--text-muted);
+    background: var(--bg-rail);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .transition .transition-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .transition .transition-value a:hover {
+    color: var(--accent-text);
+  }
+
+  .transition a.transition-next {
+    font-size: 0.75rem;
+    line-height: 1;
+    opacity: 0.62;
+    filter: grayscale(1);
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+
+  .transition a.transition-next:hover {
+    opacity: 1;
+  }
+
+  .transition .name {
+    font-weight: 400;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .transition .name:empty {
+    display: none;
+  }
+
+  #new-article:not([hidden]) {
+    padding: var(--sp-2) var(--sp-3);
+    text-align: center;
+    background: var(--accent-soft);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  #new-article > a {
+    font-size: var(--fs-ui);
+    font-weight: 600;
+    color: var(--accent-text);
+  }
+
+  #stream .prompt.alert {
+    margin: var(--sp-5) var(--sp-4);
+  }
+
+  /* Stream bottom "Load more / Mark all read" & empty prompt */
+  .stream-footer {
+    padding: var(--sp-5) var(--sp-4);
+    text-align: center;
+    font-size: var(--fs-meta);
+    color: var(--text-muted);
+  }
+
+  .stream-footer-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  .stream-footer-inner > br {
+    display: none;
+  }
+
+  #bigMarkAsRead {
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: auto;
+    min-height: 36px;
+    padding: 7px 16px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease),
+                border-color var(--dur-fast) var(--ease),
+                color var(--dur-fast) var(--ease),
+                transform var(--dur-press) var(--ease);
+  }
+
+  #bigMarkAsRead br {
+    display: none;
+  }
+
+  /* FreshRSS main.js hides .markAllRead with inline visibility:hidden when all items
+   * are already read and jump-next is enabled; collapse it so no blank hole remains. */
+  #bigMarkAsRead .markAllRead[style*="hidden"] {
+    display: none;
+  }
+
+  #bigMarkAsRead .bigTick {
+    font-size: 14px;
+    line-height: 1;
+    color: var(--accent-text);
+  }
+
+  #bigMarkAsRead .jumpNext {
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  #bigMarkAsRead .markAllRead:not([style*="hidden"]) ~ .jumpNext {
+    font-size: var(--fs-meta);
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  #bigMarkAsRead .markAllRead:not([style*="hidden"]) ~ .jumpNext::before {
+    content: "·";
+    margin-right: 6px;
+    color: var(--border-strong);
+  }
+
+  #bigMarkAsRead:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  #bigMarkAsRead:hover .jumpNext {
+    color: var(--text-primary);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #bigMarkAsRead:not(:disabled):active {
+      transform: scale(0.97);
+    }
+  }
+
+  main#stream > .prompt.alert {
+    margin: var(--sp-6) var(--sp-4);
+    text-align: center;
+  }
+
+  main#stream > .prompt.alert .alert-head {
+    margin: 0;
+    font-size: var(--fs-ui);
+    font-weight: 600;
+  }
+
+  /* ========================================================================
+   * 3. Reading Pane (normal right pane) & Reader View (body.reader)
+   *    Honors ALL 4 FreshRSS native content_width tiers:
+   *      .content_thin (650px) / .content_medium (900px) /
+   *      .content_large (1100px) / .content_no_limit (none)
+   * ======================================================================== */
+  .content_thin     { max-width: 650px; }
+  .content_medium   { max-width: 900px; }
+  .content_large    { max-width: 1100px; }
+  .content_no_limit { max-width: none; }
+
+  article.flux_content > .content {
+    flex: 1 0 auto;
+    width: 100%;
+    margin: 0 auto;
+    padding: var(--sp-6) clamp(20px, 4vw, 56px) var(--sp-6);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  /* Continuous side padding scaled strictly by available 3-pane reading width (--reader-w),
+   * eliminating the 1080px -> 1081px breakpoint jump (336px -> 279px) and keeping prose smooth
+   * while dragging the splitter across any viewport width. */
+  @media (min-width: 841px) {
+    html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal main#stream.hide_posts article.flux_content > .content {
+      padding: var(--sp-6) clamp(20px, calc((var(--reader-w) - 360px) * 0.08 + 20px), 56px);
+    }
+
+    /* Expanded single-column stream cards keep overflow:visible (so upward footer menus
+     * never clip on short articles) and apply card corner radii directly to top/bottom shells. */
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux > ul.flux_header {
+      border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0;
+    }
+
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux > article.flux_content,
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux > article.flux_content > footer {
+      position: static;
+      border-radius: 0 0 calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px);
+    }
+
+    html[dir="rtl"]:not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > article.flux_content > footer {
+      position: static;
+    }
+
+    /* Static flow footers (expanded stream & RTL inline fallback) open menus downward
+     * by default so top-of-page short articles never push items above y=0 out of scroll
+     * reach, while honoring .arrow-bottom upward flip when opened near the viewport bottom. */
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux > article.flux_content > footer .dropdown-menu:not(.arrow-bottom),
+    html[dir="rtl"]:not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > article.flux_content > footer .dropdown-menu:not(.arrow-bottom) {
+      top: calc(100% + 6px);
+      bottom: auto;
+    }
+
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux > article.flux_content > footer .dropdown-menu,
+    html[dir="rtl"]:not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > article.flux_content > footer .dropdown-menu {
+      max-height: min(65vh, 480px);
+      overflow-y: auto;
+    }
+  }
+
+  /* Reader view: content_* lives on article.flux_content itself */
+  body.reader main#stream {
+    padding: var(--sp-5) clamp(16px, 4vw, 48px) var(--sp-7);
+    background: var(--bg-canvas);
+  }
+
+  body.reader .flux {
+    margin: 0 auto var(--sp-6);
+  }
+
+  body.reader article.flux_content {
+    width: 100%;
+    margin: 0 auto;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    overflow: visible;
+  }
+
+  body.reader article.flux_content > .content {
+    padding: var(--sp-5) clamp(20px, 3.5vw, 44px) var(--sp-5);
+  }
+
+  body.reader article.flux_content > footer {
+    position: static;
+    background: transparent;
+    border-radius: 0 0 var(--r-lg) var(--r-lg);
+  }
+
+  /* Article header block (shared across normal right pane & reader view) */
+  article.flux_content > .content > header {
+    padding-bottom: var(--sp-4);
+    margin-bottom: var(--sp-5);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  article.flux_content > .content > header .article-header-topline {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+    font-size: var(--fs-meta);
+    color: var(--text-muted);
+  }
+
+  article.flux_content > .content > header .article-header-topline:empty {
+    display: none;
+  }
+
+  article.flux_content > .content > header h1.title {
+    margin: 0 0 var(--sp-3);
+    font-size: var(--fs-h1);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+    text-rendering: optimizeLegibility;
+    text-wrap: balance;
+  }
+
+  article.flux_content > .content > header h1.title a:hover {
+    color: var(--accent-text);
+  }
+
+  article.flux_content > .content .subtitle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px var(--sp-3);
+    font-size: var(--fs-meta);
+    line-height: 1.4;
+    color: var(--text-muted);
+  }
+
+  article.flux_content > .content .subtitle .item,
+  article.flux_content > .content .subtitle .website,
+  article.flux_content > .content .subtitle .author,
+  article.flux_content > .content .subtitle .date {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    line-height: 1.4;
+  }
+
+  article.flux_content > .content .subtitle .author {
+    gap: 4px;
+  }
+
+  article.flux_content > .content .subtitle .item.date {
+    margin-left: auto;
+  }
+
+  article.flux_content > .content .subtitle .website a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.4;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  article.flux_content > .content .subtitle .website img.favicon {
+    display: block;
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+    flex: 0 0 14px;
+  }
+
+  article.flux_content > .content .subtitle .website a:hover,
+  article.flux_content > .content .subtitle .author a:hover {
+    color: var(--accent-text);
+  }
+
+  article.flux_content > .content .tags {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-bottom: var(--sp-3);
+  }
+
+  article.flux_content > .content > footer .tags {
+    margin-top: var(--sp-4);
+    margin-bottom: 0;
+    padding-top: var(--sp-3);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  article.flux_content > .content .tags .icon {
+    width: 13px;
+    height: 13px;
+    min-width: 13px;
+  }
+
+  article.flux_content > .content .tags > img.icon {
+    flex: 0 0 auto;
+    margin-top: 4.5px;
+  }
+
+  article.flux_content > .content .list-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+  }
+
+  article.flux_content > .content .list-tags > .item.tag > a.link-tag,
+  article.flux_content > .content .list-tags > .item.tag > .dropdown > a.dropdown-toggle {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--r-pill);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 11.5px;
+    font-weight: 500;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  article.flux_content > .content .list-tags > .item.tag > a.link-tag:hover,
+  article.flux_content > .content .list-tags > .item.tag > .dropdown > a.dropdown-toggle:hover {
+    background: var(--bg-hover);
+  }
+
+  article.flux_content > .content .list-tags > .item.tag > .dropdown > .dropdown-menu {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    min-width: 176px;
+    max-width: min(260px, calc(100vw - 24px));
+    max-height: min(44vh, 320px);
+    overflow-y: auto;
+  }
+
+  article.flux_content > .content .list-tags > .item.tag > .dropdown > .dropdown-menu.aurora-align-end {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+
+  /* Article prose */
+  article.flux_content .text {
+    font-size: var(--fs-body);
+    line-height: 1.78;
+    letter-spacing: 0.008em;
+    color: var(--text-primary);
+    text-rendering: optimizeLegibility;
+  }
+
+  article.flux_content .text p {
+    margin: 0 0 1.05em;
+  }
+
+  article.flux_content .text h2 {
+    margin: 1.75em 0 0.65em;
+    font-size: var(--fs-h2);
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+    text-wrap: balance;
+  }
+
+  article.flux_content .text h3 {
+    margin: 1.45em 0 0.5em;
+    font-size: var(--fs-h3);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-primary);
+    text-wrap: balance;
+  }
+
+  article.flux_content .text h4,
+  article.flux_content .text h5 {
+    margin: 1.25em 0 0.45em;
+    font-size: var(--fs-body);
+    font-weight: 600;
+  }
+
+  article.flux_content .text a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  article.flux_content .text a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  article.flux_content .text ul,
+  article.flux_content .text ol {
+    margin: 0 0 1.05em 1.35em;
+  }
+
+  article.flux_content .text :is(ul, ol) :is(ul, ol) {
+    margin-top: 0.45em;
+    margin-bottom: 0;
+  }
+
+  article.flux_content .text li {
+    margin-bottom: 0.45em;
+  }
+
+  article.flux_content .text li:last-child,
+  article.flux_content .text li > :last-child {
+    margin-bottom: 0;
+  }
+
+  article.flux_content .text hr {
+    border: 0;
+    border-top: 1px solid var(--border-subtle);
+    margin: 1.75em 0;
+  }
+
+  article.flux_content .text blockquote {
+    margin: 1.25em 0;
+    padding: 2px 0 2px var(--sp-4);
+    border-left: 3px solid var(--accent-solid);
+    color: var(--text-secondary);
+  }
+
+  article.flux_content .text blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
+  article.flux_content .text dl {
+    margin: 1em 0;
+  }
+
+  article.flux_content .text dt {
+    font-weight: 600;
+    margin-top: 0.6em;
+  }
+
+  article.flux_content .text dd {
+    margin-left: 1.25em;
+    color: var(--text-secondary);
+  }
+
+  article.flux_content .text code {
+    font-family: var(--font-mono);
+    font-size: var(--fs-code);
+    padding: 2px 6px;
+    background: var(--bg-code);
+    border-radius: var(--r-sm);
+    color: var(--text-primary);
+  }
+
+  article.flux_content .text .aurora-code-block {
+    position: relative;
+    margin: 1.25em 0;
+  }
+
+  article.flux_content .text pre {
+    margin: 1.25em 0;
+    padding: var(--sp-4);
+    background: var(--bg-pre);
+    color: var(--fg-pre);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    overflow-x: auto;
+    line-height: 1.6;
+  }
+
+  article.flux_content .text .aurora-code-block > pre {
+    margin: 0;
+    padding-inline-end: 64px;
+  }
+
+  article.flux_content .text pre code {
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font-size: var(--fs-code);
+  }
+
+  article.flux_content .text button.aurora-copy-btn {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 8px;
+    height: 25px;
+    padding: 0 9px;
+    border-radius: var(--r-sm);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(38, 35, 31, 0.88);
+    color: var(--fg-pre);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.88;
+    transition: opacity var(--dur-fast) var(--ease),
+                background-color var(--dur-fast) var(--ease),
+                border-color var(--dur-fast) var(--ease),
+                color var(--dur-fast) var(--ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    article.flux_content .text button.aurora-copy-btn {
+      opacity: 0;
+    }
+
+    article.flux_content .text .aurora-code-block:is(:hover, :focus-within) > button.aurora-copy-btn,
+    article.flux_content .text button.aurora-copy-btn[data-state] {
+      opacity: 1;
+    }
+  }
+
+  article.flux_content .text button.aurora-copy-btn:hover {
+    background: rgba(54, 49, 42, 0.96);
+    border-color: rgba(255, 255, 255, 0.34);
+  }
+
+  article.flux_content .text button.aurora-copy-btn:focus-visible {
+    opacity: 1;
+    outline: 2px solid #72C9A6;
+    outline-offset: 2px;
+  }
+
+  article.flux_content .text button.aurora-copy-btn[data-state="copied"] {
+    color: #7AD89D;
+    border-color: rgba(122, 216, 157, 0.45);
+  }
+
+  article.flux_content .text button.aurora-copy-btn[data-state="error"] {
+    color: #F28B82;
+    border-color: rgba(242, 139, 130, 0.45);
+  }
+
+  .content .text .table-wrapper,
+  article.flux_content .text .table-wrapper {
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 1.25em 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+  }
+
+  .content .text table,
+  article.flux_content .text table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-ui);
+  }
+
+  .content .text .table-wrapper > table,
+  article.flux_content .text .table-wrapper > table {
+    display: table;
+    margin: 0;
+  }
+
+  /* Override admin .table-wrapper th { white-space: nowrap } so long headers in narrow
+   * 2-col tables and A4 print wrap naturally instead of truncating columns 5..8, while
+   * keeping 4+ column data tables at a comfortable per-column floor on screen so CJK
+   * columns scroll horizontally instead of collapsing to 1 character wide. */
+  .content .text .table-wrapper th,
+  article.flux_content .text .table-wrapper th,
+  .content .text th,
+  article.flux_content .text th {
+    white-space: normal;
+  }
+
+  @media screen {
+    .content .text .table-wrapper > table > :is(thead, tbody, tfoot) > tr:has(> :nth-child(4)) > :is(th, td),
+    .content .text .table-wrapper > table > tr:has(> :nth-child(4)) > :is(th, td),
+    article.flux_content .text .table-wrapper > table > :is(thead, tbody, tfoot) > tr:has(> :nth-child(4)) > :is(th, td),
+    article.flux_content .text .table-wrapper > table > tr:has(> :nth-child(4)) > :is(th, td) {
+      min-width: 6.5em;
+    }
+  }
+
+  /* Pure-CSS no-JS fallback for top-level bare data tables (leaves nested inner tables,
+   * explicit presentation/none layout tables, and forum reply layout tables native full-width). */
+  article.flux_content .text table:not(.table-wrapper table):not(td table):not(th table):not([role="presentation"]):not([role="none"]):not([data-reply-id] > table[border="0"]) {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 1.25em 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+  }
+
+  article.flux_content .text tr:last-child > td {
+    border-bottom: 0;
+  }
+
+  article.flux_content .text th,
+  article.flux_content .text td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  article.flux_content .text th {
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-rail);
+  }
+
+  article.flux_content .text figure {
+    margin: 1.25em 0;
+  }
+
+  article.flux_content .text figcaption {
+    margin-top: var(--sp-2);
+    font-size: var(--fs-meta);
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  article.flux_content .text img {
+    border-radius: var(--r-md);
+    outline: 1px solid rgba(31, 29, 26, 0.08);
+    outline-offset: -1px;
+  }
+
+  article.flux_content .text img[data-aurora-zoomable="1"] {
+    cursor: zoom-in;
+  }
+
+  article.flux_content .text img[data-aurora-zoomable="1"]:focus-visible {
+    outline: 2px solid var(--accent-solid);
+    outline-offset: 2px;
+  }
+
+  @media screen and (prefers-color-scheme: dark) {
+    html.darkMode_auto article.flux_content .text img {
+      background-color: #D8D1C5;
+      opacity: 0.9;
+      outline-color: rgba(255, 255, 255, 0.08);
+    }
+  }
+
+  /* Article bottom action bar (supports both entry_bottom.phtml & article.phtml) */
+  article.flux_content > footer {
+    flex: 0 0 auto;
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-canvas);
+    border-top: 1px solid var(--border-subtle);
+    padding: 5px clamp(14px, 2.2vw, 24px);
+    z-index: 5;
+  }
+
+  article.flux_content > footer > ul.horizontal-list.bottom {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    min-height: 30px;
+  }
+
+  /* Strictly target direct children of bottom action bar so nested .dropdown-menu
+   * items (Labels / Tags / Share) never inherit inline-flex or bar link sizing. */
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item.mark-previous-as-read {
+    padding-inline: 0;
+  }
+
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item.share:empty,
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item.labels:empty {
+    display: none;
+  }
+
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item > a,
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item > .dropdown > .dropdown-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: var(--r-md);
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease),
+                color var(--dur-fast) var(--ease);
+  }
+
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item > a:hover,
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item > .dropdown > .dropdown-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  article.flux_content > footer > ul.horizontal-list.bottom > li.item.date {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-muted);
+    padding-right: 4px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  article.flux_content > footer .dropdown-menu {
+    top: auto;
+    bottom: calc(100% + 6px);
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+
+  /* ========================================================================
+   * 3B. Global View (main#stream.global) & Article Modal (#panel)
+   * ======================================================================== */
+  main#stream.global {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: var(--sp-4);
+    padding: var(--sp-5) clamp(16px, 3vw, 32px) var(--sp-7);
+    align-items: start;
+    width: 100%;
+    max-width: 1560px;
+    margin: 0 auto;
+  }
+
+  main#stream.global.state_unread .box.category[data-unread="0"],
+  main#stream.global.state_unread .item.feed[data-unread="0"] {
+    display: none;
+  }
+
+  /* Shared .box surface card & header h2 across Global categories, Subscription board, and Stats */
+  main#stream.global .box.category,
+  .drop-section .box,
+  form.draggableList .box,
+  main.post > .box,
+  main.post .stat > .box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+  }
+
+  main#stream.global .box-title h2,
+  .drop-section .box-title h2,
+  form.draggableList .box-title h2,
+  main.post > .box > .box-title h2,
+  main.post .stat > .box > .box-title h2 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--text-primary);
+  }
+
+  /* Single-line ellipsis applies ONLY to category/board box headers (which link to full category
+   * views); Stats dashboard .box-title h2 wraps naturally so narrow mobile locales never lose text. */
+  main#stream.global .box-title h2,
+  .drop-section .box-title h2,
+  form.draggableList .box-title h2 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  main#stream.global .box-title > a.title.open-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: 10px 14px;
+    background: var(--bg-rail);
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  main#stream.global .box-title > a.title.open-panel:hover {
+    background: var(--bg-hover);
+  }
+
+  :where(main#stream.global .box-title > a.title:not([data-unread="0"]):not([data-unread=""]))::after {
+    content: attr(data-unread);
+    flex: 0 0 auto;
+    padding: 1px 7px;
+    border-radius: var(--r-pill);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  main#stream.global ul.box-content {
+    list-style: none;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: var(--sp-1);
+  }
+
+  main#stream.global li.item.feed {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--r-md);
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  main#stream.global li.item.feed:hover {
+    background: var(--bg-hover);
+  }
+
+  main#stream.global li.item.feed > img.favicon {
+    display: block;
+    flex: 0 0 15px;
+  }
+
+  main#stream.global li.item.feed > a.item-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    font-size: var(--fs-ui);
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  main#stream.global li.item.feed[data-unread="0"] > a.item-title,
+  main#stream.global li.item.feed.empty > a.item-title {
+    color: var(--text-muted);
+  }
+
+  main#stream.global li.item.feed.error::after {
+    content: "";
+    flex: 0 0 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--danger-solid);
+  }
+
+  :where(main#stream.global li.item.feed > a.item-title:not([data-unread="0"]):not([data-unread=""]))::after {
+    content: attr(data-unread);
+    flex: 0 0 auto;
+    margin-left: auto;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  main#stream.global #noArticlesToShow {
+    grid-column: 1 / -1;
+    max-width: 520px;
+    margin: var(--sp-6) auto;
+    text-align: center;
+  }
+
+  /* Inside Global modal #panel */
+  #panel > nav.nav_menu {
+    position: sticky;
+    top: 0;
+    grid-column: auto;
+    grid-row: auto;
+    z-index: 20;
+    height: 44px;
+    padding: 0 var(--sp-4);
+    background: var(--bg-rail);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  #panel .flux > article.flux_content {
+    background: var(--bg-canvas);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  #panel .flux > article.flux_content > footer {
+    position: static;
+  }
+
+  /* ========================================================================
+   * 3C. Management Sidebar (nav.nav-list.aside) & Tag Management (#tagsList)
+   * ======================================================================== */
+  nav.nav-list.aside > ul {
+    list-style: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--sp-3) var(--sp-2) var(--sp-6);
+  }
+
+  nav.nav-list.aside li.nav-section + li.nav-section {
+    margin-top: var(--sp-3);
+    padding-top: var(--sp-3);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  nav.nav-list.aside .nav-header {
+    padding: 4px 10px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  nav.nav-list.aside li.nav-section > ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  nav.nav-list.aside .nav-header:empty {
+    display: none;
+  }
+
+  nav.nav-list.aside li.item > a,
+  nav.nav-list.aside li.item > form > button.as-link {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-ui);
+    font-weight: 450;
+    color: var(--text-secondary);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease),
+                color var(--dur-fast) var(--ease);
+  }
+
+  nav.nav-list.aside li.item > form > button.as-link.signout {
+    justify-content: space-between;
+  }
+
+  nav.nav-list.aside li.item > a:hover,
+  nav.nav-list.aside li.item > form > button.as-link:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  nav.nav-list.aside li.item.active > a {
+    background: var(--bg-active);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  /* Tag management page list (#tagsList) */
+  #tagsList {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--sp-2);
+    margin: var(--sp-3) 0;
+  }
+
+  #tagsList > li {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 8px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    transition: border-color var(--dur-fast) var(--ease),
+                background-color var(--dur-fast) var(--ease);
+  }
+
+  #tagsList > li:hover {
+    border-color: var(--border-strong);
+  }
+
+  #tagsList > li > a.configure {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--r-sm);
+    flex: 0 0 26px;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  #tagsList > li > a.configure:hover {
+    background: var(--bg-hover);
+  }
+
+  #tagsList > li > .item-name {
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ========================================================================
+   * 3D. Subscription Management (.drop-section) & Saved Queries (.draggableList)
+   * ======================================================================== */
+  main.post:has(> .drop-section) {
+    max-width: 1320px;
+  }
+
+  .link-showAllFeeds-wrapper {
+    margin: var(--sp-2) 0 var(--sp-3);
+    font-size: var(--fs-ui);
+  }
+
+  .btn-icon-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  main.post > .drop-section {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(284px, 1fr));
+    gap: var(--sp-4);
+    align-items: start;
+    margin-top: var(--sp-4);
+  }
+
+  .drop-section .box.visible-semi {
+    background: transparent;
+    border-style: dashed;
+    border-color: var(--border-strong);
+  }
+
+  .drop-section .box.visible-semi .box-title {
+    background: transparent;
+    border-bottom: 0;
+  }
+
+  .drop-section .box.visible-semi .box-title > a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .drop-section .box.visible-semi .box-title > a:hover {
+    color: var(--accent-text);
+  }
+
+  .drop-section .box-title,
+  form.draggableList .box-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--bg-rail);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .drop-section .box-title h2,
+  form.draggableList .box-title h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .drop-section .box-title .title.error::after {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--danger-solid);
+    vertical-align: middle;
+  }
+
+  .drop-section a.configure,
+  form.draggableList a.configure {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    border-radius: var(--r-sm);
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  .drop-section a.configure:hover,
+  form.draggableList a.configure:hover {
+    background: var(--bg-hover);
+  }
+
+  .drop-section a.configure img.icon,
+  form.draggableList a.configure img.icon {
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+  }
+
+  .drop-section ul.box-content,
+  form.draggableList ul.box-content {
+    list-style: none;
+    max-height: 360px;
+    overflow-y: auto;
+    padding: var(--sp-1);
+  }
+
+  .drop-section li.item.feed {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 3px 6px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-ui);
+    color: var(--text-primary);
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  .drop-section li.item.feed[draggable="true"] {
+    cursor: grab;
+  }
+
+  .drop-section li.item.feed:hover {
+    background: var(--bg-hover);
+  }
+
+  .drop-section li.item.feed.empty,
+  .drop-section li.item.feed.mute {
+    color: var(--text-muted);
+  }
+
+  .drop-section li.item.feed.error::after {
+    content: "";
+    flex: 0 0 6px;
+    width: 6px;
+    height: 6px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: var(--danger-solid);
+  }
+
+  .drop-section li.item.feed > img.favicon {
+    display: block;
+    flex: 0 0 15px;
+  }
+
+  .drop-section li.item.feed > .item-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .drop-section li.item.feed > a:not(.configure) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 6px;
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .drop-section li.item.feed > a:not(.configure):hover {
+    color: var(--accent-text);
+  }
+
+  .drop-section li.item.feed.emptyCategory > .alert-warn {
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-meta);
+  }
+
+  /* Saved queries draggable cards (configure/queries) */
+  form.draggableList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--sp-4);
+    margin: var(--sp-3) 0;
+  }
+
+  form.draggableList > .form-group {
+    display: block;
+    padding: 0;
+    border-top: 0;
+    margin: 0;
+  }
+
+  form.draggableList > .form-group.form-actions {
+    grid-column: 1 / -1;
+    padding-top: var(--sp-2);
+  }
+
+  form.draggableList ul.box-content > li.item {
+    padding: 5px 10px;
+    font-size: var(--fs-meta);
+    color: var(--text-secondary);
+  }
+
+  form.draggableList ul.box-content > li.item + li.item {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  /* ========================================================================
+   * 3E. Extensions (ul.manage-list + toggle switch), Stats, Logs, Users
+   * ======================================================================== */
+  ul.manage-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    margin: var(--sp-3) 0 var(--sp-4);
+  }
+
+  ul.manage-list > li {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: 10px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+  }
+
+  ul.manage-list button.switch {
+    position: relative;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: background-color var(--dur-base) var(--ease);
+  }
+
+  ul.manage-list button.switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--on-accent);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: transform var(--dur-base) var(--ease);
+  }
+
+  ul.manage-list button.switch.active {
+    background: var(--accent-solid);
+  }
+
+  ul.manage-list button.switch.active::after {
+    transform: translateX(16px);
+  }
+
+  ul.manage-list button.switch[disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  ul.manage-list a.configure {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--r-sm);
+    flex: 0 0 26px;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  ul.manage-list a.configure:hover {
+    background: var(--bg-hover);
+  }
+
+  ul.manage-list .ext_name {
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  ul.manage-list .ext_name.disabled {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  /* Stats dashboard cards (.box directly under main.post / .stat — keeps .drop-section & .draggableList independent) */
+  main.post:has(> .box),
+  main.post:has(> .stat) {
+    max-width: 1200px;
+  }
+
+  main.post > .box,
+  main.post .stat > .box {
+    margin-bottom: var(--sp-4);
+  }
+
+  main.post > .box > .box-title,
+  main.post .stat > .box > .box-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: 10px 14px;
+    background: var(--bg-rail);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  main.post > .box > .box-content,
+  main.post .stat > .box > .box-content {
+    padding: var(--sp-4);
+    overflow-x: auto;
+  }
+
+  main.post > .box > .box-content > table,
+  main.post .stat > .box > .box-content > table {
+    width: 100%;
+    border: 0;
+  }
+
+  main.post > .box > .box-content > table th,
+  main.post .stat > .box > .box-content > table th {
+    white-space: nowrap;
+  }
+
+  main.post > .box > .box-content > table td.numeric,
+  main.post .stat > .box > .box-content > table td.numeric {
+    text-align: left;
+  }
+
+  main.post > .box > ul.box-content,
+  main.post .stat > .box > ul.box-content {
+    list-style: none;
+    padding: var(--sp-2);
+    max-height: 360px;
+    overflow-y: auto;
+  }
+
+  main.post > .box > ul.box-content > li.item.feed,
+  main.post .stat > .box > ul.box-content > li.item.feed {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 4px 8px;
+    border-radius: var(--r-md);
+    font-size: var(--fs-ui);
+    color: var(--text-primary);
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  main.post > .box > ul.box-content > li.item.feed:hover,
+  main.post .stat > .box > ul.box-content > li.item.feed:hover {
+    background: var(--bg-hover);
+  }
+
+  main.post > .box > ul.box-content > li.item.feed > a.configure,
+  main.post .stat > .box > ul.box-content > li.item.feed > a.configure {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    border-radius: var(--r-sm);
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  main.post > .box > ul.box-content > li.item.feed > img.favicon,
+  main.post .stat > .box > ul.box-content > li.item.feed > img.favicon {
+    display: block;
+    flex: 0 0 15px;
+  }
+
+  main.post > .box > .box-title a.target-hidden,
+  main.post .stat > .box > .box-title a.target-hidden {
+    display: inline-flex;
+  }
+
+  main.post > .box > .box-title a.target-visible,
+  main.post .stat > .box > .box-title a.target-visible {
+    display: none;
+  }
+
+  main.post > .box:target > .box-title a.target-hidden,
+  main.post .stat > .box:target > .box-title a.target-hidden {
+    display: none;
+  }
+
+  main.post > .box:target > .box-title a.target-visible,
+  main.post .stat > .box:target > .box-title a.target-visible {
+    display: inline-flex;
+  }
+
+  /* Unread dates inline filter bar */
+  main.post > form:has(> select#field) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    margin: var(--sp-3) 0 var(--sp-4);
+  }
+
+  main.post > form:has(> select#field) + table {
+    width: 100%;
+  }
+
+  /* Logs table */
+  #loglist th {
+    white-space: nowrap;
+  }
+
+  #loglist time {
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #loglist td:first-child {
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  #loglist td.error,
+  #loglist tr.error td:first-child {
+    color: var(--danger-text);
+  }
+
+  #loglist td.warning,
+  #loglist tr.warning td:first-child {
+    color: var(--warn-text);
+  }
+
+  /* ========================================================================
+   * 4. First-Class Mobile / Narrow Reading Polish (<= 840px)
+   * ======================================================================== */
+  @media (max-width: 840px) {
+    /* Larger comfortable touch targets inside mobile drawer */
+    #aside_feed a.tree-folder-title {
+      height: 38px;
+      font-size: 0.875rem;
+    }
+
+    #aside_feed li.item.feed > a.item-title {
+      height: 36px;
+      font-size: 0.875rem;
+    }
+
+    #aside_feed > .stick.configure-feeds {
+      height: auto;
+      padding: var(--sp-2) var(--sp-3);
+    }
+
+    #aside_feed #btn-subscription,
+    #aside_feed #btn-add {
+      height: 36px;
+    }
+
+    #aside_feed #btn-add {
+      flex: 0 0 36px;
+      width: 36px;
+    }
+
+    /* Mobile article list: full-width 2-line title with zero wasted left/right gutters;
+     * date sits bottom-left while lightweight bookmark/label/share touch buttons align
+     * cleanly on the bottom-right of the exact same meta row (0px vertical delta). */
+    :where(body.normal, #panel) .flux > ul.flux_header,
+    :where(body.normal, #panel) .flux > ul.flux_header.has-summary,
+    :where(body.normal, #panel) .flux > ul.flux_header.has-thumbnail:has(> li.item.thumbnail img) {
+      position: relative;
+      height: auto;
+      min-height: 48px;
+      padding: 10px 14px;
+      column-gap: 8px;
+      row-gap: 4px;
+      align-items: flex-start;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.thumbnail {
+      order: 1;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.titleAuthorSummaryDate {
+      order: 2;
+      flex: 1 1 112px;
+      min-width: min(112px, 100%);
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+      row-gap: 4px;
+      min-height: 22px;
+      padding-top: 0;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.manage:has(> a.item-element.bookmark),
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.labels,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.share,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.link {
+      order: 3;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.manage:has(> a.item-element.bookmark),
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.labels,
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.share {
+      position: absolute;
+      bottom: 9px;
+      height: 28px;
+      inset-inline-end: 10px;
+      z-index: 2;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.labels:has(~ li.item.share) {
+      inset-inline-end: 40px;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.labels),
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.share) {
+      inset-inline-end: 40px;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.labels):has(~ li.item.share) {
+      inset-inline-end: 70px;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.manage > a,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.labels .dropdown-toggle,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.share .dropdown-toggle,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.link > a,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.link > button {
+      width: 28px;
+      height: 28px;
+      margin-block: 0;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.website,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.website > a.item-element {
+      min-height: 22px;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header a.item-element.title {
+      grid-column: 1 / -1;
+      padding-top: 0;
+      white-space: normal;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      font-size: 0.90625rem;
+      line-height: 1.48;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header span.item-element.date {
+      grid-column: 1 / -1;
+      justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 0;
+      text-align: left;
+      font-size: 0.71875rem;
+    }
+
+    /* Mobile inline article reading */
+    body.normal article.flux_content {
+      background: var(--bg-canvas);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    article.flux_content > .content {
+      padding: var(--sp-4) var(--sp-4) var(--sp-5);
+    }
+
+    article.flux_content > .content > header h1.title {
+      font-size: 1.25rem;
+    }
+
+    article.flux_content .text {
+      font-size: 0.9375rem;
+      line-height: 1.75;
+    }
+
+    article.flux_content > footer {
+      position: static;
+      padding: 8px var(--sp-3);
+    }
+
+    article.flux_content > footer > ul.horizontal-list.bottom > li.item.date {
+      margin-left: 0;
+      width: 100%;
+      padding-top: 4px;
+    }
+
+    article.flux_content > footer .dropdown-menu,
+    :where(body.normal, #panel) .flux > ul.flux_header .dropdown-menu {
+      position: fixed;
+      top: auto;
+      bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+      left: 10px;
+      right: 10px;
+      max-width: none;
+    }
+
+    main#stream.global {
+      grid-template-columns: 1fr;
+      padding: var(--sp-3) var(--sp-3) calc(64px + env(safe-area-inset-bottom, 0px));
+      gap: var(--sp-3);
+    }
+
+    main.post > .drop-section,
+    form.draggableList {
+      grid-template-columns: 1fr;
+    }
+
+    nav.nav-list.aside li.item > a,
+    nav.nav-list.aside li.item > form > button.as-link {
+      height: 38px;
+      font-size: 0.875rem;
+    }
+
+    body.reader main#stream {
+      padding: var(--sp-3) var(--sp-3) calc(64px + env(safe-area-inset-bottom, 0px));
+    }
+
+    body.reader article.flux_content > .content {
+      padding: var(--sp-4);
+    }
+  }
+
+  /* === Forced-Colors High-Contrast Semantics (switches, active rows, code copy) === */
+  @media (forced-colors: active) {
+    ul.manage-list button.switch {
+      forced-color-adjust: none;
+      background: ButtonFace;
+      border: 2px solid ButtonText;
+    }
+
+    ul.manage-list button.switch::after {
+      forced-color-adjust: none;
+      top: 1px;
+      left: 1px;
+      background: ButtonText;
+      box-shadow: none;
+    }
+
+    ul.manage-list button.switch.active {
+      background: Highlight;
+      border-color: Highlight;
+    }
+
+    ul.manage-list button.switch.active::after {
+      background: HighlightText;
+    }
+
+    ul.manage-list button.switch:focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
+    article.flux_content .text button.aurora-copy-btn {
+      opacity: 1;
+      border: 1px solid ButtonText;
+    }
+
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.manage a.bookmark img.icon,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.labels .dropdown-toggle img.icon,
+    :where(body.normal, #panel) .flux > ul.flux_header > li.item.share .dropdown-toggle img.icon {
+      opacity: 1;
+    }
+
+    article.flux_content .text button.aurora-copy-btn:focus-visible,
+    article.flux_content .text img[data-aurora-zoomable="1"]:focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
+    #aside_feed .tree-folder.active > a.tree-folder-title,
+    #aside_feed li.item.feed.active > a.item-title,
+    :where(body.normal, #panel) .flux.current > ul.flux_header,
+    nav.nav-list.aside li.item.active > a {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}

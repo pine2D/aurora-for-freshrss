@@ -1,0 +1,1925 @@
+/**
+ * Aurora v3 — minimal UX script.
+ * 1. Draggable (and keyboard/double-click adjustable) vertical splitter for zero-clone
+ *    native 3-pane list width (--list-w-pref, live-clamped by CSS reserving 376px for the
+ *    reading pane). Drag hot loop is rAF-coalesced with zero read-after-write reflows.
+ * 2. Reset right reading pane scrollTop & hand focus to reading pane on openArticle
+ *    (so PageDown / ArrowDown scroll the article instead of the left list).
+ * 3. Escape & re-click toggle to close native :target dropdowns
+ *    (without hiding native .dropdown-close; Escape priority: Lightbox -> :target dropdown -> Global #panel).
+ * 4. Compact relative timestamps in article list rows (absolute short dates extract
+ *    host ISO calendar fields while keeping full exact dates in `aria-label` / `title`
+ *    and in the reading pane header/footer).
+ * 5. Progressive article enhancements: top-level .table-wrapper, code-block one-click copy
+ *    button (with non-secure HTTP fallback), standalone image zoom lightbox, and Global
+ *    #overlay / #panel modal keyboard focus loop + background `inert` isolation.
+ */
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'aurora_v3_list_width';
+  const MIN_LIST_W = 240;
+  const MAX_LIST_W = 640;
+  // Matches theme/03-base-layout.css `--list-w` calc(100vw - var(--aside-actual-w) - 376px)
+  const MIN_READER_RESERVE = 376;
+
+  let lastInputWasKeyboard = false;
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Meta' || ev.key === 'Control' || ev.key === 'Alt' || ev.key === 'Shift') return;
+    lastInputWasKeyboard = true;
+  }, true);
+  document.addEventListener('pointerdown', function () {
+    lastInputWasKeyboard = false;
+  }, true);
+
+  function isRtlDocument() {
+    return (document.documentElement.dir || '').toLowerCase() === 'rtl';
+  }
+
+  function getDocLang() {
+    return (document.documentElement.lang || '').toLowerCase();
+  }
+
+  function isZhHantLang(lang) {
+    return lang.startsWith('zh-tw') || lang.startsWith('zh-hk') || lang.startsWith('zh-hant');
+  }
+
+  function isZeroClone3PaneContext() {
+    if (isRtlDocument()) return false;
+    if (!document.body.classList.contains('normal')) return false;
+    if (document.getElementById('threepanesviewcontainer')) return false;
+    const stream = document.getElementById('stream');
+    return !!(stream && stream.classList.contains('hide_posts'));
+  }
+
+  function getAsideWidth() {
+    const aside = document.getElementById('aside_feed');
+    return aside && getComputedStyle(aside).display !== 'none'
+      ? aside.getBoundingClientRect().width
+      : 0;
+  }
+
+  function getMaxListWidth(asideW) {
+    // Use window.innerWidth to match CSS `100vw` in theme/03-base-layout.css
+    const viewW = window.innerWidth || document.documentElement.clientWidth;
+    return Math.max(MIN_LIST_W, Math.min(MAX_LIST_W, Math.floor(viewW - asideW - MIN_READER_RESERVE)));
+  }
+
+  function syncSplitterAria() {
+    const splitter = document.getElementById('aurora-splitter');
+    const stream = document.getElementById('stream');
+    if (!splitter || !stream) return;
+    const maxW = getMaxListWidth(getAsideWidth());
+    const curW = Math.round(stream.getBoundingClientRect().width);
+    splitter.setAttribute('aria-valuemax', String(maxW));
+    if (curW > 0) splitter.setAttribute('aria-valuenow', String(curW));
+  }
+
+  let ariaSyncRaf = 0;
+  function scheduleSyncSplitterAria() {
+    if (ariaSyncRaf) return;
+    ariaSyncRaf = window.requestAnimationFrame(function () {
+      ariaSyncRaf = 0;
+      syncSplitterAria();
+    });
+  }
+
+  function setListPref(px, persist, syncAria) {
+    const clamped = Math.round(Math.min(MAX_LIST_W, Math.max(MIN_LIST_W, px)));
+    const style = document.documentElement.style;
+    if (style.getPropertyValue('--list-w-pref') !== clamped + 'px') {
+      style.setProperty('--list-w-pref', clamped + 'px');
+    }
+    if (syncAria !== false) {
+      syncSplitterAria();
+    }
+    if (persist) {
+      try { localStorage.setItem(STORAGE_KEY, String(clamped)); } catch (_) {}
+    }
+    return clamped;
+  }
+
+  function resetListPref() {
+    document.documentElement.style.removeProperty('--list-w-pref');
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    syncSplitterAria();
+  }
+
+  function applySavedWidth() {
+    try {
+      const saved = parseInt(localStorage.getItem(STORAGE_KEY) || '', 10);
+      if (saved >= MIN_LIST_W && saved <= MAX_LIST_W) {
+        setListPref(saved, false, false);
+      }
+    } catch (_) { /* ignore storage restrictions */ }
+  }
+
+  function getSplitterLabel() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) return '調整文章列表寬度';
+    if (lang.startsWith('zh')) return '调整文章列表宽度';
+    return 'Resize article list';
+  }
+
+  function getEmptyReaderPrompt() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) return '選擇一篇文章開始閱讀';
+    if (lang.startsWith('zh')) return '选择一篇文章开始阅读';
+    return 'Select an article to read';
+  }
+
+  let emptyReaderEl = null;
+
+  function syncEmptyReaderPrompt() {
+    if (!emptyReaderEl) return;
+    const stream = document.getElementById('stream');
+    const show = !!(stream && isZeroClone3PaneContext() && stream.querySelector('.flux'));
+    emptyReaderEl.hidden = !show;
+  }
+
+  function syncRootLayoutState() {
+    const html = document.documentElement;
+    const body = document.body;
+    if (!body) return;
+    const hasExt3Pane = !!document.getElementById('threepanesviewcontainer');
+    html.classList.toggle('aurora-ext-threepanes', hasExt3Pane);
+    html.classList.toggle('aurora-3pane', isZeroClone3PaneContext());
+
+    const aside = document.getElementById('aside_feed');
+    const isReader = body.classList.contains('reader');
+    const feedVisible = !!(aside && aside.classList.contains('visible'));
+    const anyAsideVisible = feedVisible || !!document.querySelector('.aside.visible');
+    html.classList.toggle('aurora-aside-open', anyAsideVisible);
+    body.classList.toggle('aurora-aside-open', feedVisible);
+    body.classList.toggle(
+      'aurora-no-aside',
+      !aside || aside.classList.contains('is-hidden') || (isReader && !feedVisible)
+    );
+
+    const navMenu = document.querySelector('#global > nav.nav_menu, body > nav.nav_menu');
+    body.classList.toggle('aurora-wide-header', !navMenu || navMenu.classList.contains('nav_mobile'));
+    syncEmptyReaderPrompt();
+  }
+
+  function initRootLayoutAndEmptyPrompt() {
+    const stream = document.getElementById('stream');
+    if (document.body.classList.contains('normal') && stream && !document.getElementById('aurora-reader-empty')) {
+      emptyReaderEl = document.createElement('div');
+      emptyReaderEl.id = 'aurora-reader-empty';
+      emptyReaderEl.setAttribute('aria-hidden', 'true');
+      emptyReaderEl.textContent = getEmptyReaderPrompt();
+      document.body.appendChild(emptyReaderEl);
+    }
+
+    syncRootLayoutState();
+
+    if (typeof MutationObserver === 'function') {
+      const asides = document.querySelectorAll('.aside');
+      if (asides.length) {
+        const asideStateMo = new MutationObserver(function () {
+          syncRootLayoutState();
+          scheduleSyncSplitterAria();
+        });
+        for (let i = 0; i < asides.length; i++) {
+          asideStateMo.observe(asides[i], { attributes: true, attributeFilter: ['class'] });
+        }
+      }
+
+      if (stream) {
+        const streamClassMo = new MutationObserver(syncRootLayoutState);
+        streamClassMo.observe(stream, { attributes: true, attributeFilter: ['class'] });
+
+        if (emptyReaderEl) {
+          // Shallow direct-child observation ONLY: toggling .active/.current or mutating
+          // inside article.flux_content never wakes this observer.
+          const streamFluxMo = new MutationObserver(syncEmptyReaderPrompt);
+          streamFluxMo.observe(stream, { childList: true, subtree: false });
+        }
+      }
+    }
+
+    document.addEventListener('freshrss:load-more', syncEmptyReaderPrompt);
+  }
+
+  function initSplitter() {
+    if (!isZeroClone3PaneContext()) return;
+    if (document.getElementById('aurora-splitter')) return;
+
+    applySavedWidth();
+
+    const splitter = document.createElement('div');
+    splitter.id = 'aurora-splitter';
+    splitter.setAttribute('role', 'separator');
+    splitter.setAttribute('tabindex', '0');
+    splitter.setAttribute('aria-orientation', 'vertical');
+    splitter.setAttribute('aria-label', getSplitterLabel());
+    splitter.setAttribute('aria-valuemin', String(MIN_LIST_W));
+    document.body.appendChild(splitter);
+    syncSplitterAria();
+
+    window.addEventListener('resize', scheduleSyncSplitterAria);
+
+    splitter.addEventListener('dblclick', function (ev) {
+      if (window.innerWidth <= 840) return;
+      ev.preventDefault();
+      resetListPref();
+    });
+
+    splitter.addEventListener('keydown', function (ev) {
+      if (window.innerWidth <= 840) return;
+      const stream = document.getElementById('stream');
+      if (!stream) return;
+      const curW = Math.round(stream.getBoundingClientRect().width);
+      const maxW = getMaxListWidth(getAsideWidth());
+      if (ev.key === 'ArrowLeft') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setListPref(Math.max(MIN_LIST_W, curW - 24), true, true);
+      } else if (ev.key === 'ArrowRight') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setListPref(Math.min(maxW, curW + 24), true, true);
+      } else if (ev.key === 'Home') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        resetListPref();
+      }
+    });
+
+    let activePointerId = null;
+
+    splitter.addEventListener('pointerdown', function (ev) {
+      if (activePointerId !== null || ev.button !== 0 || ev.isPrimary === false || window.innerWidth <= 840) return;
+      const stream = document.getElementById('stream');
+      if (!stream) return;
+      ev.preventDefault();
+      activePointerId = ev.pointerId;
+      // Read layout metrics ONCE before drag begins; drag hot loop runs purely on
+      // the GPU compositor via translateX() (zero layout/reflow across any list size)
+      // and commits `--list-w-pref` once on pointerup.
+      const asideW = getAsideWidth();
+      const startW = Math.round(stream.getBoundingClientRect().width);
+      const maxW = getMaxListWidth(asideW);
+      splitter.setAttribute('aria-valuemax', String(maxW));
+      splitter.classList.add('dragging');
+      document.documentElement.classList.add('aurora-resizing');
+      let captured = false;
+      try {
+        splitter.setPointerCapture(ev.pointerId);
+        captured = splitter.hasPointerCapture(ev.pointerId);
+      } catch (_) { /* Use document events and the full drag guard below. */ }
+      if (!captured) document.documentElement.classList.add('aurora-resizing-fallback');
+      const dragTarget = captured ? splitter : document;
+
+      let pendingClientX = null;
+      let dragRaf = 0;
+      let previewW = null;
+      let ended = false;
+
+      function computePreviewW(clientX) {
+        return Math.round(Math.min(maxW, Math.max(MIN_LIST_W, clientX - asideW)));
+      }
+
+      function applyPreview(clientX) {
+        const nextW = computePreviewW(clientX);
+        if (nextW === previewW) return;
+        previewW = nextW;
+        splitter.style.transform = 'translateX(' + (previewW - startW) + 'px)';
+        splitter.setAttribute('aria-valuenow', String(previewW));
+      }
+
+      function flushDrag() {
+        dragRaf = 0;
+        if (!ended && pendingClientX !== null) {
+          applyPreview(pendingClientX);
+        }
+      }
+
+      function onMove(moveEv) {
+        if (moveEv.pointerId !== activePointerId) return;
+        // A failed capture can miss pointerup outside the viewport.
+        if (!captured && moveEv.buttons === 0) {
+          cleanup(moveEv.pointerId, false);
+          return;
+        }
+        pendingClientX = moveEv.clientX;
+        if (!dragRaf) {
+          dragRaf = window.requestAnimationFrame(flushDrag);
+        }
+      }
+
+      function cleanup(pointerId, shouldCommit) {
+        if (ended) return;
+        ended = true;
+        activePointerId = null;
+        if (dragRaf) {
+          window.cancelAnimationFrame(dragRaf);
+          dragRaf = 0;
+        }
+        if (shouldCommit && pendingClientX !== null) {
+          previewW = computePreviewW(pendingClientX);
+        }
+        splitter.style.transform = '';
+        splitter.classList.remove('dragging');
+        document.documentElement.classList.remove('aurora-resizing', 'aurora-resizing-fallback');
+        try {
+          if (pointerId !== null && splitter.hasPointerCapture && splitter.hasPointerCapture(pointerId)) {
+            splitter.releasePointerCapture(pointerId);
+          }
+        } catch (_) {}
+        dragTarget.removeEventListener('pointermove', onMove, true);
+        dragTarget.removeEventListener('pointerup', onUp, true);
+        dragTarget.removeEventListener('pointercancel', onCancel, true);
+        splitter.removeEventListener('lostpointercapture', onCancel);
+        document.removeEventListener('selectstart', preventSelection, true);
+        document.removeEventListener('keydown', onDragKeydown, true);
+        window.removeEventListener('blur', onBlur);
+        window.removeEventListener('resize', onDragResize);
+        if (shouldCommit && previewW !== null) {
+          setListPref(previewW, true, true);
+        } else {
+          syncSplitterAria();
+        }
+      }
+
+      function onUp(upEv) {
+        if (upEv.pointerId !== activePointerId) return;
+        cleanup(upEv.pointerId, true);
+      }
+      function onCancel(cancelEv) {
+        if (cancelEv.pointerId !== activePointerId) return;
+        cleanup(cancelEv.pointerId, false);
+      }
+      function onBlur() { cleanup(activePointerId, false); }
+      function preventSelection(event) { event.preventDefault(); }
+      function onDragResize() {
+        if (window.innerWidth <= 840) cleanup(activePointerId, false);
+      }
+      function onDragKeydown(keyEv) {
+        if (keyEv.key !== 'Escape') return;
+        keyEv.preventDefault();
+        keyEv.stopImmediatePropagation();
+        cleanup(activePointerId, false);
+      }
+
+      dragTarget.addEventListener('pointermove', onMove, true);
+      dragTarget.addEventListener('pointerup', onUp, true);
+      dragTarget.addEventListener('pointercancel', onCancel, true);
+      splitter.addEventListener('lostpointercapture', onCancel);
+      document.addEventListener('selectstart', preventSelection, true);
+      document.addEventListener('keydown', onDragKeydown, true);
+      window.addEventListener('blur', onBlur);
+      window.addEventListener('resize', onDragResize);
+    });
+  }
+
+  // =========================================================================
+  // Compact relative list timestamps
+  // =========================================================================
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/i;
+
+  function parseIsoDateFields(raw) {
+    if (!raw) return null;
+    const m = raw.trim().match(ISO_DATE_RE);
+    if (!m) return null;
+    let offsetMin = null;
+    if (m[4]) {
+      if (m[4] === 'Z' || m[4] === 'z') {
+        offsetMin = 0;
+      } else {
+        const clean = m[4].replace(':', '');
+        const sign = clean[0] === '-' ? -1 : 1;
+        const hh = parseInt(clean.slice(1, 3), 10);
+        const mm = parseInt(clean.slice(3, 5), 10);
+        if (Number.isFinite(hh) && Number.isFinite(mm)) {
+          offsetMin = sign * (hh * 60 + mm);
+        }
+      }
+    }
+    return {
+      year: parseInt(m[1], 10),
+      month: m[2],
+      day: m[3],
+      offsetMin: offsetMin,
+    };
+  }
+
+  let cachedRtfLang = null;
+  let cachedRtf = null;
+
+  function getRelativeFormatter(lang) {
+    if (!lang || typeof Intl === 'undefined' || typeof Intl.RelativeTimeFormat !== 'function') {
+      return null;
+    }
+    if (cachedRtfLang === lang) return cachedRtf;
+    cachedRtfLang = lang;
+    try {
+      cachedRtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'narrow' });
+    } catch (_) {
+      cachedRtf = null;
+    }
+    return cachedRtf;
+  }
+
+  function formatCompactDate(tsMs, nowMs, rawIso) {
+    const lang = getDocLang();
+    const isZhHant = isZhHantLang(lang);
+    const isZh = lang.startsWith('zh');
+    const isEn = !lang || lang.startsWith('en');
+    const diffSec = Math.floor((nowMs - tsMs) / 1000);
+
+    if (diffSec >= -300 && diffSec < 60) {
+      if (isZhHant) return { text: '剛剛', live: true };
+      if (isZh) return { text: '刚刚', live: true };
+      if (!isEn) {
+        const rtf = getRelativeFormatter(lang);
+        if (rtf) return { text: rtf.format(0, 'second'), live: true };
+      }
+      return { text: 'now', live: true };
+    }
+    if (diffSec >= 60 && diffSec < 3600) {
+      const m = Math.floor(diffSec / 60);
+      if (isZhHant) return { text: m + '分鐘前', live: true };
+      if (isZh) return { text: m + '分钟前', live: true };
+      if (!isEn) {
+        const rtf = getRelativeFormatter(lang);
+        if (rtf) return { text: rtf.format(-m, 'minute'), live: true };
+      }
+      return { text: m + 'm', live: true };
+    }
+    if (diffSec >= 3600 && diffSec < 86400) {
+      const h = Math.floor(diffSec / 3600);
+      if (isZhHant) return { text: h + '小時前', live: true };
+      if (isZh) return { text: h + '小时前', live: true };
+      if (!isEn) {
+        const rtf = getRelativeFormatter(lang);
+        if (rtf) return { text: rtf.format(-h, 'hour'), live: true };
+      }
+      return { text: h + 'h', live: true };
+    }
+    if (diffSec >= 86400 && diffSec < 86400 * 30) {
+      const d = Math.floor(diffSec / 86400);
+      if (isZh) return { text: d + '天前', live: true };
+      if (!isEn) {
+        const rtf = getRelativeFormatter(lang);
+        if (rtf) return { text: rtf.format(-d, 'day'), live: true };
+      }
+      return { text: d + 'd', live: true };
+    }
+
+    // Absolute short date: prefer host ISO calendar fields & offset so cross-timezone
+    // browsers stay aligned with the exact server-formatted timestamp in the reading pane.
+    // Future timestamps (clock skew / scheduled items) stay `live: true` so they refresh
+    // into relative ages once the clock catches up.
+    const isFuture = diffSec < -300;
+    const iso = parseIsoDateFields(rawIso);
+    if (iso) {
+      const currentYear = iso.offsetMin !== null
+        ? new Date(nowMs + iso.offsetMin * 60000).getUTCFullYear()
+        : new Date(nowMs).getFullYear();
+      if (iso.year === currentYear) {
+        return { text: iso.month + '-' + iso.day, live: isFuture };
+      }
+      return { text: iso.year + '-' + iso.month, live: isFuture };
+    }
+
+    const dt = new Date(tsMs);
+    const nowDt = new Date(nowMs);
+    if (dt.getFullYear() === nowDt.getFullYear()) {
+      return { text: pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()), live: isFuture };
+    }
+    return { text: dt.getFullYear() + '-' + pad2(dt.getMonth() + 1), live: isFuture };
+  }
+
+  function formatTimeElement(el, nowMs) {
+    let ts;
+    let rawIso = el.dataset.auroraIso || el.getAttribute('datetime') || '';
+    if (el.dataset.auroraTs !== undefined) {
+      ts = Number(el.dataset.auroraTs);
+      if (!Number.isFinite(ts)) return;
+    } else {
+      const parsed = Date.parse(rawIso);
+      if (!Number.isFinite(parsed)) return;
+      ts = parsed;
+      const full = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      el.dataset.auroraTs = String(ts);
+      el.dataset.auroraIso = rawIso;
+      el.dataset.fullDate = full;
+      el.setAttribute('aria-label', full);
+      el.setAttribute('title', full);
+      // Strip FreshRSS entry_header.phtml trailing &nbsp; text node for crisp right alignment
+      const parent = el.parentNode;
+      if (parent) {
+        for (let c = parent.firstChild; c; ) {
+          const next = c.nextSibling;
+          if (c.nodeType === 3 && !c.nodeValue.trim()) {
+            parent.removeChild(c);
+          }
+          c = next;
+        }
+      }
+    }
+
+    const formatted = formatCompactDate(ts, nowMs, rawIso);
+    if (formatted.live) {
+      if (el.dataset.auroraLive !== '1') el.dataset.auroraLive = '1';
+    } else if (el.dataset.auroraLive) {
+      delete el.dataset.auroraLive;
+    }
+    if (el.textContent !== formatted.text) {
+      el.textContent = formatted.text;
+    }
+  }
+
+  const LIST_TIME_SEL = 'ul.flux_header span.item-element.date > time[datetime]';
+  const UNFORMATTED_TIME_SEL = 'ul.flux_header span.item-element.date > time[datetime]:not([data-aurora-ts])';
+  const LIVE_TIME_SEL = 'ul.flux_header span.item-element.date > time[data-aurora-live="1"]';
+
+  function formatListTimes(root, selector) {
+    const scope = root && root.querySelectorAll ? root : document;
+    const sel = selector || LIST_TIME_SEL;
+    const nowMs = Date.now();
+    if (scope.nodeType === 1 && scope.matches && scope.matches(sel)) {
+      formatTimeElement(scope, nowMs);
+      return;
+    }
+    const nodes = scope.querySelectorAll(sel);
+    for (let i = 0; i < nodes.length; i++) {
+      formatTimeElement(nodes[i], nowMs);
+    }
+  }
+
+  function initRelativeTime() {
+    // Only activate list timestamp observer/timer on views that own #stream or #panel
+    const streamTarget = document.getElementById('stream');
+    const panelTarget = document.getElementById('panel');
+    if (!streamTarget && !panelTarget) return;
+
+    formatListTimes(document, LIST_TIME_SEL);
+
+    // FreshRSS dispatches synchronously after insertion. This scan also covers
+    // extension edits outside the shallow observer. Don't re-scan the same rows
+    // in the following microtask. Later insertions still reach the observer.
+    let mo = null;
+    document.addEventListener('freshrss:load-more', function () {
+      if (mo) mo.takeRecords();
+      formatListTimes(document, UNFORMATTED_TIME_SEL);
+    });
+
+    if (typeof MutationObserver === 'function') {
+      mo = new MutationObserver(function (mutations) {
+        for (let i = 0; i < mutations.length; i++) {
+          const target = mutations[i].target;
+          if (target && target.closest && target.closest('article.flux_content')) continue;
+          const added = mutations[i].addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            const node = added[j];
+            if (node.nodeType !== 1) continue;
+            // Ignore article body expansions/inserts inside article.flux_content
+            if (node.closest && node.closest('article.flux_content')) continue;
+            if (
+              node.classList &&
+              (node.classList.contains('flux') || node.classList.contains('flux_header') || node.classList.contains('date'))
+            ) {
+              formatListTimes(node, UNFORMATTED_TIME_SEL);
+            } else if (node.querySelector && node.querySelector('ul.flux_header')) {
+              formatListTimes(node, UNFORMATTED_TIME_SEL);
+            }
+          }
+        }
+      });
+      // #stream receives new .flux articles as direct children (load_more_posts);
+      // subtree:false avoids firing on streaming AI / article-body DOM writes.
+      if (streamTarget) mo.observe(streamTarget, { childList: true, subtree: false });
+      if (panelTarget) mo.observe(panelTarget, { childList: true, subtree: true });
+    }
+
+    // Keep live (< 30d & future-skewed) relative ages fresh while tab stays open,
+    // and re-format all list dates once on calendar year rollover.
+    function currentYearKey() {
+      const now = Date.now();
+      const d = new Date(now);
+      // Include UTC-12 so a long-lived tab also re-formats entries from host timezones
+      // that cross into the new year after both local time and UTC.
+      return d.getFullYear() + ':' + d.getUTCFullYear() + ':' + new Date(now - 12 * 3600000).getUTCFullYear();
+    }
+    let lastYearKey = currentYearKey();
+    function refreshRelativeTimes() {
+      if (document.hidden) return;
+      const key = currentYearKey();
+      if (key !== lastYearKey) {
+        lastYearKey = key;
+        formatListTimes(document, LIST_TIME_SEL);
+      } else {
+        formatListTimes(document, LIVE_TIME_SEL);
+      }
+    }
+    window.setInterval(refreshRelativeTimes, 60000);
+    document.addEventListener('visibilitychange', refreshRelativeTimes);
+  }
+
+  function copyCopyLabels() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) {
+      return { idle: '複製', copied: '已複製', error: '複製失敗', aria: '複製程式碼' };
+    }
+    if (lang.startsWith('zh')) {
+      return { idle: '复制', copied: '已复制', error: '复制失败', aria: '复制代码' };
+    }
+    return { idle: 'Copy', copied: 'Copied', error: 'Failed', aria: 'Copy code' };
+  }
+
+  function closeActionLabel() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) return '關閉';
+    if (lang.startsWith('zh')) return '关闭';
+    return 'Close';
+  }
+
+  function imagePreviewLabel() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) return '圖片預覽';
+    if (lang.startsWith('zh')) return '图片预览';
+    return 'Image preview';
+  }
+
+  function dialogFallbackLabel() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) return '文章列表';
+    if (lang.startsWith('zh')) return '文章列表';
+    return 'Article list';
+  }
+
+  let copyLiveRegion = null;
+  function announceCopyStatus(msg) {
+    if (!copyLiveRegion) {
+      copyLiveRegion = document.createElement('span');
+      copyLiveRegion.id = 'aurora-copy-status';
+      copyLiveRegion.className = 'aurora-sr-only';
+      copyLiveRegion.setAttribute('role', 'status');
+      copyLiveRegion.setAttribute('aria-live', 'polite');
+      copyLiveRegion.setAttribute('aria-atomic', 'true');
+      document.body.appendChild(copyLiveRegion);
+    }
+    copyLiveRegion.textContent = '';
+    window.requestAnimationFrame(function () {
+      if (copyLiveRegion) copyLiveRegion.textContent = msg;
+    });
+  }
+
+  // Extract plain source text from <pre> while preserving both <br>-based line breaks
+  // and leading indentation across Chromium, Firefox, and WebKit without forcing layout.
+  function extractPreCodeText(pre) {
+    const clone = pre.cloneNode(true);
+    const brs = clone.querySelectorAll('br');
+    for (let i = 0; i < brs.length; i++) {
+      brs[i].replaceWith('\n');
+    }
+    return clone.textContent || '';
+  }
+
+  function legacyCopyText(text) {
+    const prevFocus = document.activeElement;
+    const sel = window.getSelection ? window.getSelection() : null;
+    const savedRanges = [];
+    if (sel) {
+      for (let i = 0; i < sel.rangeCount; i++) {
+        savedRanges.push(sel.getRangeAt(i).cloneRange());
+      }
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    let ok = false;
+    try {
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      ok = !!document.execCommand('copy');
+    } catch (_) {
+      ok = false;
+    } finally {
+      ta.remove();
+      if (sel) {
+        sel.removeAllRanges();
+        for (let i = 0; i < savedRanges.length; i++) {
+          sel.addRange(savedRanges[i]);
+        }
+      }
+      if (prevFocus && prevFocus.focus && prevFocus.isConnected) {
+        try { prevFocus.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+      }
+    }
+    return ok;
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return legacyCopyText(text); }
+      );
+    }
+    return Promise.resolve(legacyCopyText(text));
+  }
+
+  function isLayoutTable(tbl) {
+    const role = (tbl.getAttribute('role') || '').toLowerCase();
+    if (role === 'presentation' || role === 'none') return true;
+    // Narrow heuristic: only skip classic single-row headerless border="0" forum reply
+    // layout tables (e.g. V2EX div[data-reply-id] > table wrappers) so general single-row
+    // multi-column data tables still get .table-wrapper horizontal scrolling on mobile.
+    if (
+      tbl.parentElement &&
+      tbl.parentElement.hasAttribute('data-reply-id') &&
+      tbl.getAttribute('border') === '0' &&
+      tbl.rows &&
+      tbl.rows.length <= 1 &&
+      !tbl.tHead &&
+      !tbl.caption
+    ) {
+      const firstRow = tbl.rows[0];
+      if (firstRow && firstRow.cells) {
+        for (let c = 0; c < firstRow.cells.length; c++) {
+          if (firstRow.cells[c].tagName === 'TH') return false;
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // Wrap bare top-level data tables in .table-wrapper so 2-column narrow tables expand
+  // to 100% as native `display: table` while 8-column wide tables scroll horizontally.
+  function wrapArticleTables(root) {
+    const scope = root && root.querySelectorAll ? root : document;
+    const tables = scope.querySelectorAll('article.flux_content .text table:not(.table-wrapper > table)');
+    for (let i = 0; i < tables.length; i++) {
+      const tbl = tables[i];
+      const parent = tbl.parentElement;
+      if (!parent || parent.closest('table')) continue;
+      if (isLayoutTable(tbl)) continue;
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrapper';
+      parent.insertBefore(wrap, tbl);
+      wrap.appendChild(tbl);
+    }
+  }
+
+  // Wrap article <pre> blocks in .aurora-code-block with a sibling copy button so horizontal
+  // code scrolling never scrolls the button away and selecting <pre> text stays 100% pure code.
+  function wrapArticleCodeBlocks(root) {
+    const scope = root && root.querySelectorAll ? root : document;
+    const pres = scope.querySelectorAll('article.flux_content .text pre:not(.aurora-code-block > pre)');
+    if (!pres.length) return;
+    const labels = copyCopyLabels();
+    for (let i = 0; i < pres.length; i++) {
+      const pre = pres[i];
+      const parent = pre.parentElement;
+      // <br> contributes only whitespace. Preserve it on copy, not when testing emptiness.
+      if (!parent || !/\S/.test(pre.textContent)) continue;
+      const wrap = document.createElement('div');
+      wrap.className = 'aurora-code-block';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'aurora-copy-btn';
+      btn.textContent = labels.idle;
+      btn.setAttribute('aria-label', labels.aria);
+      // Prevent Space/Enter activation on this native button from bubbling to FreshRSS
+      // main.js document-bubble shortcuts (e.g. SPACE -> go_website), while keeping
+      // default browser button click synthesis completely intact.
+      const stopHostShortcutBubble = function (ev) {
+        if ((ev.key === ' ' || ev.key === 'Enter') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey) {
+          ev.stopPropagation();
+        }
+      };
+      btn.addEventListener('keydown', stopHostShortcutBubble);
+      btn.addEventListener('keyup', stopHostShortcutBubble);
+      parent.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+      wrap.appendChild(btn);
+    }
+  }
+
+  // Remember only pre-existing attributes, including tabindex="0". Restore
+  // them on downgrade without overwriting a later edit by another extension.
+  function zoomAttribute(img, name, value, enabled, wasEnabled) {
+    const current = img.getAttribute(name);
+    if (enabled && wasEnabled && current === value) return;
+    const saved = 'data-aurora-prev-' + name;
+    if (enabled) {
+      if (name === 'tabindex' && current !== null && current !== value) return;
+      if (current !== null) img.setAttribute(saved, current);
+      else if (wasEnabled) img.removeAttribute(saved);
+      if (current !== value) img.setAttribute(name, value);
+    } else {
+      if (current === value) {
+        if (img.hasAttribute(saved)) img.setAttribute(name, img.getAttribute(saved));
+        else img.removeAttribute(name);
+      }
+      img.removeAttribute(saved);
+    }
+  }
+
+  function commitZoomableImageState(img, ok) {
+    const active = img.dataset.auroraZoomable === '1';
+    if (!ok && !active) return;
+    zoomAttribute(img, 'tabindex', '0', ok, active);
+    zoomAttribute(img, 'role', 'button', ok, active);
+    zoomAttribute(img, 'aria-haspopup', 'dialog', ok, active);
+    if (ok && !active) img.dataset.auroraZoomable = '1';
+    if (!ok) delete img.dataset.auroraZoomable;
+    const alt = (img.getAttribute('alt') || '').trim();
+    const fallback = img.dataset.auroraZoomLabel;
+    const label = img.getAttribute('aria-label');
+    if (!ok || (alt && alt !== '✇') || (label && label !== fallback)) {
+      if (fallback && label === fallback) img.removeAttribute('aria-label');
+      if (fallback) delete img.dataset.auroraZoomLabel;
+    } else if (!label) {
+      const fig = img.closest('figure');
+      const caption = fig && fig.querySelector('figcaption');
+      const text = (caption && caption.textContent.trim()) || imagePreviewLabel();
+      img.dataset.auroraZoomLabel = text;
+      img.setAttribute('aria-label', text);
+    }
+  }
+
+  function isEligibleLightboxImage(img) {
+    if (!img || !img.isConnected || img.classList.contains('icon') || img.classList.contains('favicon')) return false;
+    if (img.closest('a[href], button, summary')) return false;
+    if (!img.complete) {
+      // Reusing one listener per event prevents duplicates without a DOM
+      // bookkeeping attribute or a per-image closure during the read pass.
+      img.addEventListener('load', onImageSettled);
+      img.addEventListener('error', onImageSettled);
+      return false;
+    }
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    if (nw <= 0 || nh <= 0) return false;
+    // Skip forced layout read whenever intrinsic dimensions already clear the 48px floor
+    if (nw >= 48 || nh >= 48) return true;
+    const rect = img.getBoundingClientRect();
+    return rect.width >= 48 || rect.height >= 48;
+  }
+
+  function onImageSettled(ev) {
+    const img = ev.currentTarget;
+    img.removeEventListener('load', onImageSettled);
+    img.removeEventListener('error', onImageSettled);
+    if (img.isConnected && img.matches('article.flux_content .text img')) {
+      commitZoomableImageState(img, isEligibleLightboxImage(img));
+    }
+  }
+
+  function enhanceArticleImages(root) {
+    const scope = root && root.querySelectorAll ? root : document;
+    const imgs = scope.querySelectorAll('article.flux_content .text img');
+    if (!imgs.length) return;
+    // Recheck images even on older rows. Extensions can replace a source or
+    // change its dimensions without adding a row. Batch reads before writes.
+    const ready = [];
+    for (let i = 0; i < imgs.length; i++) {
+      const img = imgs[i];
+      const ok = isEligibleLightboxImage(img);
+      if (ok || img.hasAttribute('data-aurora-zoomable')) ready.push([img, ok]);
+    }
+    // Pass 2 (writes only): commit attributes cleanly in a single batch
+    for (let i = 0; i < ready.length; i++) {
+      commitZoomableImageState(ready[i][0], ready[i][1]);
+    }
+  }
+
+  function enhanceArticleContent(root) {
+    // A wrapper can change the rendered size of a small image. Read its
+    // final geometry only after all table and code containers are in place.
+    wrapArticleTables(root);
+    wrapArticleCodeBlocks(root);
+    enhanceArticleImages(root);
+  }
+
+  function enhanceVisibleStreamContent() {
+    if (document.body.classList.contains('reader')) {
+      enhanceArticleContent(document);
+      return;
+    }
+    const panel = document.getElementById('panel');
+    if (panel && (document.body.classList.contains('global') || panel.classList.contains('visible'))) {
+      if (!panel.classList.contains('hide_posts')) {
+        enhanceArticleContent(panel);
+      }
+      return;
+    }
+    const stream = document.getElementById('stream');
+    if (stream && !stream.classList.contains('hide_posts') && !stream.classList.contains('global')) {
+      enhanceArticleContent(stream);
+    }
+  }
+
+  const copyResetTimers = new WeakMap();
+  document.addEventListener('click', function (ev) {
+    const btn = ev.target && ev.target.closest && ev.target.closest('button.aurora-copy-btn');
+    if (!btn) return;
+    const block = btn.closest('.aurora-code-block');
+    const pre = block && block.querySelector('pre');
+    if (!pre) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+
+    const labels = copyCopyLabels();
+    const raw = extractPreCodeText(pre);
+    copyTextToClipboard(raw).then(function (ok) {
+      const prevTimer = copyResetTimers.get(btn);
+      if (prevTimer) window.clearTimeout(prevTimer);
+      const statusText = ok ? labels.copied : labels.error;
+      btn.dataset.state = ok ? 'copied' : 'error';
+      btn.textContent = statusText;
+      btn.setAttribute('aria-label', statusText);
+      announceCopyStatus(statusText);
+      const timer = window.setTimeout(function () {
+        const fresh = copyCopyLabels();
+        delete btn.dataset.state;
+        btn.textContent = fresh.idle;
+        btn.setAttribute('aria-label', fresh.aria);
+        copyResetTimers.delete(btn);
+      }, 1600);
+      copyResetTimers.set(btn, timer);
+    });
+  });
+
+  // === Standalone Article Image Lightbox (#aurora-lightbox) ===
+  const LIGHTBOX_OPEN_CLS = 'aurora-lightbox-open';
+  let lightboxEl = null;
+  let lightboxImg = null;
+  let lightboxCap = null;
+  let lightboxCloseBtn = null;
+  let lightboxTriggerEl = null;
+  let lightboxReturnTarget = null;
+  let lightboxSourceArticle = null;
+
+  function isLightboxOpen() {
+    return !!(lightboxEl && !lightboxEl.hidden);
+  }
+
+  function ensureLightboxDom() {
+    if (lightboxEl) return lightboxEl;
+    const el = document.createElement('div');
+    el.id = 'aurora-lightbox';
+    el.hidden = true;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'aurora-lightbox-close';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', closeActionLabel());
+
+    const img = document.createElement('img');
+    img.className = 'aurora-lightbox-img';
+    img.alt = '';
+
+    const cap = document.createElement('div');
+    cap.className = 'aurora-lightbox-caption';
+
+    el.appendChild(closeBtn);
+    el.appendChild(img);
+    el.appendChild(cap);
+    document.body.appendChild(el);
+
+    el.addEventListener('click', function (ev) {
+      // Clicking caption text keeps lightbox open so user can read/copy caption;
+      // clicking backdrop, zoomed image, or close button dismisses immediately.
+      if (ev.target && ev.target.closest && ev.target.closest('.aurora-lightbox-caption')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeLightbox();
+    });
+
+    // Block wheel scrolling from leaking to background Reader/stream while preserving Ctrl+wheel zoom
+    el.addEventListener('wheel', function (ev) {
+      if (!ev.ctrlKey) {
+        ev.preventDefault();
+      }
+    }, { passive: false });
+
+    lightboxEl = el;
+    lightboxImg = img;
+    lightboxCap = cap;
+    lightboxCloseBtn = closeBtn;
+    return el;
+  }
+
+  function openLightbox(sourceImg) {
+    const src = sourceImg.currentSrc || sourceImg.getAttribute('src') || '';
+    if (!src) return;
+    ensureLightboxDom();
+
+    lightboxTriggerEl = sourceImg;
+    lightboxReturnTarget = document.activeElement;
+    lightboxSourceArticle = sourceImg.closest('article.flux_content');
+    lightboxCloseBtn.setAttribute('aria-label', closeActionLabel());
+    lightboxImg.src = src;
+    lightboxImg.alt = sourceImg.getAttribute('alt') || '';
+
+    const fig = sourceImg.closest('figure');
+    const figCapText = fig && fig.querySelector('figcaption')
+      ? (fig.querySelector('figcaption').textContent || '').trim()
+      : '';
+    const altText = (sourceImg.getAttribute('alt') || '').trim();
+    const caption = figCapText || (altText.length > 1 && altText !== '✇' ? altText : '');
+    lightboxCap.textContent = caption;
+    lightboxEl.setAttribute('aria-label', caption || imagePreviewLabel());
+
+    document.documentElement.classList.add(LIGHTBOX_OPEN_CLS);
+    lightboxEl.hidden = false;
+    lightboxCloseBtn.focus({ preventScroll: true });
+  }
+
+  function closeLightbox(skipFocusRestore) {
+    if (!isLightboxOpen()) return;
+    lightboxEl.hidden = true;
+    document.documentElement.classList.remove(LIGHTBOX_OPEN_CLS);
+    lightboxImg.removeAttribute('src');
+    lightboxCap.textContent = '';
+
+    const trig = lightboxTriggerEl;
+    const ret = lightboxReturnTarget;
+    const art = lightboxSourceArticle;
+    lightboxTriggerEl = null;
+    lightboxReturnTarget = null;
+    lightboxSourceArticle = null;
+    if (skipFocusRestore) return;
+
+    if (trig && isEligibleLightboxImage(trig) && typeof trig.focus === 'function') {
+      if (!trig.hasAttribute('tabindex')) trig.setAttribute('tabindex', '0');
+      try {
+        trig.focus({ preventScroll: true });
+        if (document.activeElement === trig) return;
+      } catch (_) { /* fallback below */ }
+    }
+    if (ret && ret !== trig && ret !== document.body && ret !== document.documentElement && ret.isConnected && typeof ret.focus === 'function') {
+      try {
+        ret.focus({ preventScroll: true });
+        if (document.activeElement === ret) return;
+      } catch (_) { /* fallback below */ }
+    }
+    const overlay = document.getElementById('overlay');
+    const panel = document.getElementById('panel');
+    if (overlay && overlay.classList.contains('visible') && panel) {
+      if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+      try { panel.focus({ preventScroll: true }); return; } catch (_) { /* ignore */ }
+    }
+    if (art && art.isConnected && window.innerWidth > 840 && isZeroClone3PaneContext()) {
+      if (!art.hasAttribute('tabindex')) art.setAttribute('tabindex', '-1');
+      try { art.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+    }
+  }
+
+  function initImageLightbox() {
+    document.addEventListener('click', function (ev) {
+      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      const img = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text img');
+      if (!isEligibleLightboxImage(img)) return;
+      commitZoomableImageState(img, true);
+      const sel = window.getSelection ? window.getSelection() : null;
+      if (sel && !sel.isCollapsed) return;
+
+      ev.preventDefault();
+      ev.stopPropagation();
+      openLightbox(img);
+    });
+
+    // Capture phase so unmodified Enter / Space on focused zoomable images runs BEFORE
+    // FreshRSS main.js document-bubble shortcuts (where SPACE triggers `go_website`).
+    document.addEventListener('keydown', function (ev) {
+      if (ev.defaultPrevented || isLightboxOpen() || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const img = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text img[data-aurora-zoomable="1"]');
+      if (!isEligibleLightboxImage(img)) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (!ev.repeat) {
+        openLightbox(img);
+      }
+    }, true);
+  }
+
+  function ensureVisibleInScrollContainer(target, container) {
+    if (!target || !target.getBoundingClientRect) return;
+    const r = target.getBoundingClientRect();
+    if (container && container.contains(target)) {
+      const cr = container.getBoundingClientRect();
+      const pad = 12;
+      if (r.bottom > cr.bottom - pad) {
+        container.scrollTop += Math.ceil(r.bottom - (cr.bottom - pad));
+      } else if (r.top < cr.top + pad) {
+        container.scrollTop = Math.max(0, container.scrollTop - Math.ceil((cr.top + pad) - r.top));
+      }
+      return;
+    }
+    const topSafe = 54;
+    if (r.top < topSafe || r.bottom > window.innerHeight - 8) {
+      target.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  // Keyboard Enter on focused article title toggles inline/3-pane expansion when host
+  // `title_opens_website` is disabled (FreshRSS main.js otherwise only toggles on mouseup).
+  document.addEventListener('keydown', function (ev) {
+    if (ev.defaultPrevented || ev.key !== 'Enter' || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    if (isLightboxOpen()) return;
+    const titleEl = ev.target && ev.target.closest && ev.target.closest('ul.flux_header .item a.item-element.title');
+    if (!titleEl) return;
+    const opensWebsite = !!(
+      (window.context && window.context.title_opens_website) ||
+      (titleEl.closest('ul.flux_header') && titleEl.closest('ul.flux_header').querySelector('li.item.link > button'))
+    );
+    if (opensWebsite) return;
+    if (titleEl.parentElement && typeof titleEl.parentElement.click === 'function') {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      titleEl.parentElement.click();
+    }
+  }, true);
+
+  // === Global View (#overlay / #panel) Modal Focus Loop & Background Isolation ===
+  function isVisibleFocusable(el) {
+    if (el.closest('[inert]') || el.matches(':disabled') || !el.getClientRects().length) return false;
+    const st = getComputedStyle(el);
+    return st.visibility !== 'hidden' && st.display !== 'none';
+  }
+
+  function getFocusEdges(container) {
+    const candidates = container.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    // The browser handles intermediate stops. Recheck both edges on each Tab
+    // so expanded articles and late dropdown content need no invalidation cache.
+    let first = 0;
+    let last = candidates.length - 1;
+    while (first <= last && !isVisibleFocusable(candidates[first])) first++;
+    if (first > last) return null;
+    while (last > first && !isVisibleFocusable(candidates[last])) last--;
+    return { first: candidates[first], last: candidates[last] };
+  }
+
+  function initGlobalPanelAccessibility() {
+    const overlay = document.getElementById('overlay');
+    const panel = document.getElementById('panel');
+    if (!overlay || !panel || !document.body.classList.contains('global')) return;
+
+    let lastOpener = null;
+    let openedViaKeyboard = false;
+    let pendingOpen = false;
+    let savedGlobalScrollY = 0;
+    let wasVisible = overlay.classList.contains('visible');
+
+    const closeLink = overlay.querySelector(':scope > a.close');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    if (!overlay.getAttribute('aria-label')) {
+      overlay.setAttribute('aria-label', dialogFallbackLabel());
+    }
+    if (closeLink && !closeLink.getAttribute('aria-label')) {
+      closeLink.setAttribute('aria-label', closeActionLabel());
+    }
+
+    document.addEventListener('click', function (ev) {
+      const opener = ev.target && ev.target.closest && ev.target.closest('a.open-panel');
+      if (!opener) return;
+      // Match FreshRSS global_view.js `panel_loading` request-lifecycle lock (no arbitrary timer cap)
+      if (!overlay.classList.contains('visible') && pendingOpen) return;
+      pendingOpen = true;
+      lastOpener = opener;
+      openedViaKeyboard = lastInputWasKeyboard || ev.detail === 0;
+      savedGlobalScrollY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+      const openerName = (opener.textContent || '').replace(/\s+/g, ' ').trim();
+      overlay.setAttribute('aria-label', openerName || dialogFallbackLabel());
+    }, true);
+
+    function setGlobalBackgroundInert(inertState) {
+      const bgNodes = document.querySelectorAll(
+        'body > header.header, #global > nav.nav_menu, main#stream.global, footer.main-footer'
+      );
+      for (let i = 0; i < bgNodes.length; i++) {
+        const el = bgNodes[i];
+        if (inertState) {
+          if (!el.inert) {
+            el.inert = true;
+            el.setAttribute('data-aurora-inert', '1');
+          }
+        } else if (el.getAttribute('data-aurora-inert') === '1') {
+          el.inert = false;
+          el.removeAttribute('data-aurora-inert');
+        }
+      }
+    }
+
+    function syncOverlayModalState() {
+      const nowVisible = overlay.classList.contains('visible');
+      if (nowVisible === wasVisible) return;
+      wasVisible = nowVisible;
+      pendingOpen = false;
+
+      if (nowVisible) {
+        if (closeLink) closeLink.setAttribute('aria-label', closeActionLabel());
+        setGlobalBackgroundInert(true);
+        if (!overlay.contains(document.activeElement)) {
+          if (openedViaKeyboard) {
+            const firstArticleLink = panel.querySelector('.flux a.item-element.title');
+            const target = firstArticleLink || closeLink;
+            if (target && typeof target.focus === 'function') {
+              target.focus();
+              ensureVisibleInScrollContainer(target, panel);
+            }
+          } else {
+            if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+            panel.focus({ preventScroll: true });
+          }
+        }
+      } else {
+        closeLightbox(true);
+        setGlobalBackgroundInert(false);
+        if (savedGlobalScrollY > 0) {
+          window.scrollTo(0, savedGlobalScrollY);
+        }
+        const opener = lastOpener;
+        lastOpener = null;
+        if (opener && opener.isConnected && typeof opener.focus === 'function') {
+          try {
+            opener.focus();
+            ensureVisibleInScrollContainer(opener, null);
+          } catch (_) { /* ignore */ }
+        }
+      }
+    }
+
+    if (typeof MutationObserver === 'function') {
+      const mo = new MutationObserver(syncOverlayModalState);
+      mo.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (wasVisible) {
+      setGlobalBackgroundInert(true);
+    }
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Tab' || isLightboxOpen() || !overlay.classList.contains('visible')) return;
+      const edges = getFocusEdges(overlay);
+      if (!edges) return;
+      const { first, last } = edges;
+      const ae = document.activeElement;
+      if (ev.shiftKey) {
+        if (ae === first || ae === panel || !overlay.contains(ae)) {
+          ev.preventDefault();
+          last.focus();
+          ensureVisibleInScrollContainer(last, panel);
+        }
+      } else if (ae === last || !overlay.contains(ae)) {
+        ev.preventDefault();
+        first.focus();
+        ensureVisibleInScrollContainer(first, panel);
+      }
+    });
+  }
+
+  // Reset right-pane scroll, enhance tables/code blocks lazily, & hand keyboard scroll focus to the fixed reading pane
+  document.addEventListener('freshrss:openArticle', function (ev) {
+    closeLightbox(true);
+    const content = ev.target && ev.target.querySelector && ev.target.querySelector('article.flux_content');
+    if (!content) return;
+    enhanceArticleContent(content);
+    content.scrollTop = 0;
+
+    if (window.innerWidth <= 840 || !isZeroClone3PaneContext()) return;
+    const ae = document.activeElement;
+    if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
+
+    if (!content.hasAttribute('tabindex')) {
+      content.setAttribute('tabindex', '-1');
+    }
+    content.focus({ preventScroll: true });
+  });
+
+  document.addEventListener('freshrss:load-more', enhanceVisibleStreamContent);
+
+  // Mobile (<=840px) secondary toolbar (nav.nav_menu) scroll-away while reading downward;
+  // immediately reveals on upward scroll (including single-frame wheel/flick), top-of-page,
+  // open dropdown/drawer, or focus inside nav.
+  function initMobileToolbarScrollAway() {
+    const nav = document.querySelector('#global > nav.nav_menu, body > nav.nav_menu');
+    if (!nav) return;
+
+    const HIDDEN_CLS = 'aurora-mobile-nav-hidden';
+    const mobileMq = window.matchMedia('(max-width: 840px)');
+    let lastY = Math.max(0, window.scrollY || 0);
+    let anchorY = lastY;
+    let lastDir = 0;
+    let scrollRaf = 0;
+
+    function revealNav() {
+      document.documentElement.classList.remove(HIDDEN_CLS);
+    }
+
+    function updateMobileNav() {
+      scrollRaf = 0;
+      if (window.innerWidth > 840) {
+        revealNav();
+        return;
+      }
+      const y = Math.max(0, window.scrollY || 0);
+      if (
+        y <= 48 ||
+        openDropdownWrapper() ||
+        nav.contains(document.activeElement) ||
+        document.querySelector('.aside.visible')
+      ) {
+        revealNav();
+        lastY = y;
+        anchorY = y;
+        lastDir = 0;
+        return;
+      }
+
+      const prevY = lastY;
+      const delta = y - prevY;
+      lastY = y;
+      if (delta > 0) {
+        if (lastDir !== 1) {
+          lastDir = 1;
+          anchorY = prevY;
+        }
+        if (y - anchorY >= 16 && y > 72) {
+          document.documentElement.classList.add(HIDDEN_CLS);
+        }
+      } else if (delta < 0) {
+        if (lastDir !== -1) {
+          lastDir = -1;
+          anchorY = prevY;
+        }
+        if (anchorY - y >= 10) {
+          revealNav();
+        }
+      }
+    }
+
+    window.addEventListener('scroll', function () {
+      if (!mobileMq.matches) return;
+      if (!scrollRaf) {
+        scrollRaf = window.requestAnimationFrame(updateMobileNav);
+      }
+    }, { passive: true });
+
+    nav.addEventListener('focusin', revealNav);
+    window.addEventListener('hashchange', function () {
+      if (openDropdownWrapper()) revealNav();
+    });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 840) revealNav();
+    });
+  }
+
+  function openDropdownWrapper() {
+    const h = location.hash;
+    if (!h || h.length < 2) return null;
+    const target = document.getElementById(h.slice(1));
+    if (!target || !target.classList.contains('dropdown-target')) return null;
+    return target.closest('.dropdown');
+  }
+
+  let adjustedDropdownMenu = null;
+
+  function resetAdjustedDropdownPosition() {
+    if (!adjustedDropdownMenu) return;
+    adjustedDropdownMenu.classList.remove('arrow-bottom', 'aurora-align-end');
+    adjustedDropdownMenu.style.maxHeight = '';
+    adjustedDropdownMenu.style.left = '';
+    adjustedDropdownMenu.style.right = '';
+    adjustedDropdownMenu = null;
+  }
+
+  function getDropdownClipBounds(wrapper) {
+    let left = 8;
+    let right = window.innerWidth - 8;
+    let top = 54;
+    let bottom = window.innerHeight - 12;
+    const scroller = wrapper.closest('article.flux_content, #panel');
+    if (scroller) {
+      const st = getComputedStyle(scroller);
+      const r = scroller.getBoundingClientRect();
+      if (st.overflowX !== 'visible' && r.width > 0) {
+        left = Math.max(left, r.left + 8);
+        right = Math.min(right, r.right - 8);
+      }
+      if (st.overflowY !== 'visible' && r.height > 0) {
+        top = Math.max(top, r.top + 8);
+        bottom = Math.min(bottom, r.bottom - 8);
+      }
+    }
+    return { left, right, top, bottom };
+  }
+
+  // Keep open :target dropdowns inside their clipping container and viewport:
+  // 1) In-article `.tags` overflow menus clamp horizontally (left/right inside
+  //    article.flux_content / #panel / viewport) and flip vertically when near bottom.
+  // 2) Static-flow article footer dropdowns flip upward when opened near viewport bottom.
+  function syncOpenDropdownPosition() {
+    resetAdjustedDropdownPosition();
+    const wrapper = openDropdownWrapper();
+    if (!wrapper) return;
+    const menu = wrapper.querySelector(':scope > .dropdown-menu');
+    if (!menu) return;
+
+    const inArticleTags = !!wrapper.closest('article.flux_content > .content .list-tags');
+    if (inArticleTags) {
+      const bounds = getDropdownClipBounds(wrapper);
+      const toggleRect = wrapper.getBoundingClientRect();
+      let menuRect = menu.getBoundingClientRect();
+      if (menuRect.width <= 0 && menuRect.height <= 0) return;
+
+      // Horizontal: start-aligned by default; flip to end-aligned if overflowing,
+      // and pixel-clamp within clip bounds if neither edge fits on narrow panes.
+      if (menuRect.right > bounds.right || menuRect.left < bounds.left) {
+        menu.classList.add('aurora-align-end');
+        menuRect = menu.getBoundingClientRect();
+        if (menuRect.left < bounds.left || menuRect.right > bounds.right) {
+          menu.classList.remove('aurora-align-end');
+          const menuW = menuRect.width;
+          const availW = Math.max(120, bounds.right - bounds.left);
+          const clampedLeft = Math.max(bounds.left, Math.min(bounds.right - Math.min(menuW, availW), toggleRect.left));
+          menu.style.left = Math.round(clampedLeft - toggleRect.left) + 'px';
+          menu.style.right = 'auto';
+        }
+      }
+
+      // Vertical: flip upward if below space is too tight and above has more room.
+      const menuH = menu.offsetHeight;
+      const spaceBelow = Math.floor(bounds.bottom - toggleRect.bottom - 4);
+      const spaceAbove = Math.floor(toggleRect.top - bounds.top - 4);
+      if (menuH > 0 && spaceBelow < menuH && spaceAbove > spaceBelow) {
+        menu.classList.add('arrow-bottom');
+        if (spaceAbove < menuH) {
+          menu.style.maxHeight = Math.max(120, Math.min(320, spaceAbove)) + 'px';
+        }
+      } else if (menuH > 0 && spaceBelow < menuH) {
+        menu.style.maxHeight = Math.max(120, Math.min(320, spaceBelow)) + 'px';
+      }
+      adjustedDropdownMenu = menu;
+      return;
+    }
+
+    if (window.innerWidth <= 840) return;
+    if (!document.body.classList.contains('normal') || document.getElementById('threepanesviewcontainer') || isZeroClone3PaneContext()) {
+      return;
+    }
+    const footer = wrapper.closest('main#stream .flux > article.flux_content > footer');
+    if (!footer || getComputedStyle(footer).position !== 'static') return;
+
+    const toggleRect = wrapper.getBoundingClientRect();
+    const menuH = menu.offsetHeight;
+    if (menuH <= 0) return;
+
+    // Dynamic AJAX menus (e.g. "My labels") open with a short placeholder (~51px)
+    // before items stream in; reserve their scrollable ceiling (~360px) up front so
+    // side selection and viewport maxHeight bound the populated menu on first open.
+    const isDynamic = !!(wrapper.closest('li.item.labels') || menu.querySelector('.dropdown-menu-scrollable'));
+    const effectiveH = isDynamic ? Math.max(menuH, 360) : menuH;
+    const spaceBelow = Math.floor(window.innerHeight - toggleRect.bottom - 12);
+    const spaceAbove = Math.floor(toggleRect.top - 54);
+    if (spaceBelow < effectiveH && spaceAbove > spaceBelow) {
+      menu.classList.add('arrow-bottom');
+      if (spaceAbove < effectiveH) {
+        menu.style.maxHeight = Math.max(120, Math.min(480, spaceAbove)) + 'px';
+      }
+    } else if (spaceBelow < effectiveH) {
+      menu.style.maxHeight = Math.max(120, Math.min(480, spaceBelow)) + 'px';
+    }
+    adjustedDropdownMenu = menu;
+  }
+
+  window.addEventListener('hashchange', syncOpenDropdownPosition);
+  window.addEventListener('resize', syncOpenDropdownPosition);
+  syncOpenDropdownPosition();
+
+  // Re-click active dropdown toggle closes it
+  document.addEventListener('click', function (ev) {
+    const wrapper = openDropdownWrapper();
+    if (!wrapper) return;
+    const toggle = ev.target.closest('a.dropdown-toggle');
+    if (toggle && wrapper.contains(toggle)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      location.hash = '#close';
+    }
+  }, true);
+
+  // Unified modal/overlay keyboard capture hierarchy:
+  //   1. Image Lightbox (#aurora-lightbox) traps Tab, blocks background shortcuts, and closes first on Escape
+  //   2. Open :target dropdown closes second on Escape (before Global view dismisses #panel)
+  //   3. Global #panel closes last via FreshRSS global_view.js bubble listener
+  document.addEventListener('keydown', function (ev) {
+    if (isLightboxOpen()) {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        closeLightbox();
+        return;
+      }
+      if ((ev.key === ' ' || ev.key === 'Enter') && document.activeElement === lightboxCloseBtn) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (!ev.repeat) {
+          closeLightbox();
+        }
+        return;
+      }
+      if (ev.key === 'Tab') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (lightboxCloseBtn) lightboxCloseBtn.focus({ preventScroll: true });
+        return;
+      }
+      if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^F\d+$/.test(ev.key)) {
+        if (ev.key === ' ' || ev.key === 'PageDown' || ev.key === 'PageUp' || ev.key.startsWith('Arrow')) {
+          ev.preventDefault();
+        }
+        ev.stopImmediatePropagation();
+      }
+      return;
+    }
+
+    if (ev.key !== 'Escape') return;
+    if (!openDropdownWrapper()) return;
+    ev.stopImmediatePropagation();
+    location.hash = '#close';
+  }, true);
+
+  function mobileMoreLabels() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) {
+      return {
+        more: '更多操作',
+        views: '檢視模式',
+        tools: '篩選與排序',
+        readMore: '更多標記已讀選項',
+        sort: '排序方式',
+        queries: '我的查詢',
+        nonStarred: '未收藏文章',
+      };
+    }
+    if (lang.startsWith('zh')) {
+      return {
+        more: '更多操作',
+        views: '视图模式',
+        tools: '筛选与排序',
+        readMore: '更多标记已读选项',
+        sort: '排序方式',
+        queries: '我的查询',
+        nonStarred: '未收藏文章',
+      };
+    }
+    return {
+      more: 'More actions',
+      views: 'View mode',
+      tools: 'Filter & sort',
+      readMore: 'More mark-read options',
+      sort: 'Sort order',
+      queries: 'User queries',
+      nonStarred: 'Non-starred articles',
+    };
+  }
+
+  // Inject mobile-only [⋯] native :target overflow dropdown inside primary nav.nav_menu so
+  // <=840px stays a clean 8-icon single row while keeping every FreshRSS view/sort/query/read
+  // option 1 tap away without moving native DOM nodes out of their host containers.
+  function initMobileToolbarOverflow() {
+    const nav = document.querySelector('#global > nav.nav_menu:not(.nav_mobile), body > nav.nav_menu:not(.nav_mobile)');
+    if (!nav || document.getElementById('aurora-mobile-more-wrap')) return;
+
+    const viewsBox = nav.querySelector('#nav_menu_views');
+    const nonStarred = nav.querySelector('#toggle-non-starred');
+    const readDrop = nav.querySelector('#nav_menu_read');
+    const sortDrop = nav.querySelector('#nav_menu_sort .dropdown');
+    const queriesDrop = nav.querySelector('#nav_menu_queries');
+    if (!viewsBox && !nonStarred && !readDrop && !sortDrop && !queriesDrop) return;
+
+    const readAllBtn = nav.querySelector('.mark-read-menu .read_all.btn');
+    if (readAllBtn && !readAllBtn.getAttribute('title')) {
+      const txt = (readAllBtn.textContent || '').trim();
+      if (txt) readAllBtn.setAttribute('title', txt);
+    }
+
+    const labels = mobileMoreLabels();
+    const wrap = document.createElement('div');
+    wrap.id = 'aurora-mobile-more-wrap';
+    wrap.className = 'dropdown only-mobile';
+
+    const target = document.createElement('div');
+    target.id = 'dropdown-aurora-more';
+    target.className = 'dropdown-target';
+
+    const toggle = document.createElement('a');
+    toggle.id = 'toggle-aurora-more';
+    toggle.className = 'dropdown-toggle btn';
+    toggle.href = '#dropdown-aurora-more';
+    toggle.setAttribute('title', labels.more);
+    toggle.setAttribute('aria-label', labels.more);
+
+    const menu = document.createElement('ul');
+    menu.className = 'dropdown-menu';
+
+    const addHeader = function (text) {
+      const li = document.createElement('li');
+      li.className = 'dropdown-header';
+      li.textContent = text;
+      menu.appendChild(li);
+    };
+
+    const addLinkItem = function (href, text, opts) {
+      const li = document.createElement('li');
+      li.className = 'item' + (opts && opts.separator ? ' separator' : '');
+      const a = document.createElement('a');
+      a.href = href;
+      if (opts && opts.active) a.className = 'active';
+      const span = document.createElement('span');
+      span.textContent = text;
+      a.appendChild(span);
+      if (opts && opts.chevron) {
+        const ch = document.createElement('span');
+        ch.className = 'aurora-more-chevron';
+        ch.setAttribute('aria-hidden', 'true');
+        ch.textContent = '›';
+        a.appendChild(ch);
+      } else if (opts && opts.active) {
+        const ck = document.createElement('span');
+        ck.setAttribute('aria-hidden', 'true');
+        ck.textContent = '✓';
+        a.appendChild(ck);
+      }
+      li.appendChild(a);
+      menu.appendChild(li);
+    };
+
+    const viewLinks = viewsBox ? viewsBox.querySelectorAll('a[href]') : [];
+    if (viewLinks.length) {
+      addHeader(labels.views);
+      for (let i = 0; i < viewLinks.length; i++) {
+        const v = viewLinks[i];
+        const txt = (v.getAttribute('title') || v.textContent || '').trim();
+        if (!txt) continue;
+        addLinkItem(v.getAttribute('href'), txt, { active: v.classList.contains('active') });
+      }
+    }
+
+    const hasTools = !!(nonStarred || sortDrop || readDrop || queriesDrop);
+    if (hasTools) {
+      addHeader(labels.tools);
+      if (readDrop && readDrop.querySelector('#dropdown-read')) {
+        addLinkItem('#dropdown-read', labels.readMore, { chevron: true });
+      }
+      if (sortDrop && sortDrop.querySelector('#dropdown-sort')) {
+        const sortToggle = sortDrop.querySelector('.dropdown-toggle');
+        const rawSort = (sortToggle && sortToggle.getAttribute('title') || '').trim();
+        const useLocalizedSort = !rawSort || (getDocLang().startsWith('zh') && !/[\u4e00-\u9fff]/.test(rawSort));
+        addLinkItem('#dropdown-sort', useLocalizedSort ? labels.sort : rawSort, { chevron: true });
+      }
+      if (queriesDrop && queriesDrop.querySelector('#dropdown-query')) {
+        const qToggle = queriesDrop.querySelector('.dropdown-toggle');
+        const txt = (qToggle && qToggle.getAttribute('title')) || labels.queries;
+        addLinkItem('#dropdown-query', txt, { chevron: true });
+      }
+      if (nonStarred && nonStarred.getAttribute('href')) {
+        const txt = (nonStarred.getAttribute('title') || labels.nonStarred).trim();
+        addLinkItem(nonStarred.getAttribute('href'), txt, {
+          active: nonStarred.classList.contains('active'),
+        });
+      }
+    }
+
+    const close = document.createElement('a');
+    close.className = 'dropdown-close';
+    close.href = '#close';
+    close.textContent = '×';
+
+    wrap.appendChild(target);
+    wrap.appendChild(toggle);
+    wrap.appendChild(menu);
+    wrap.appendChild(close);
+    nav.appendChild(wrap);
+  }
+
+  // Sync `.aurora-dropdown-open` onto open :target dropdown ancestors on hashchange
+  // so hot desktop hover paths in #stream and #aside_feed stay 100% free of :has() selectors.
+  // Row backgrounds highlight instantaneously via native CSS :hover (zero 1-frame lag,
+  // zero main-thread layout), while clickable right-edge row actions and sidebar gears
+  // activate after a brief 45ms hover-intent (.aurora-row-actions / .aurora-feed-actions).
+  function initDesktopHoverIntentAndDropdownSync() {
+    const openEls = [];
+    const syncTargetDropdownParents = function () {
+      for (let i = 0; i < openEls.length; i++) {
+        openEls[i].classList.remove('aurora-dropdown-open');
+      }
+      openEls.length = 0;
+      const hash = window.location.hash;
+      if (!hash || hash.length < 2) return;
+      let id = hash.slice(1);
+      try {
+        id = decodeURIComponent(id);
+      } catch (_) {}
+      const target = document.getElementById(id);
+      if (!target || !target.classList.contains('dropdown-target')) return;
+      const selectors = [
+        'li.item.labels, li.item.share',
+        'ul.flux_header',
+        '.flux',
+        'li.item.feed',
+        'ul.tree-folder-items',
+        '#aside_feed',
+      ];
+      for (let i = 0; i < selectors.length; i++) {
+        const el = target.closest(selectors[i]);
+        if (el && !el.classList.contains('aurora-dropdown-open')) {
+          el.classList.add('aurora-dropdown-open');
+          openEls.push(el);
+        }
+      }
+    };
+
+    syncTargetDropdownParents();
+    window.addEventListener('hashchange', syncTargetDropdownParents);
+    document.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('a.dropdown-toggle, a.dropdown-close')) {
+        window.setTimeout(syncTargetDropdownParents, 0);
+      }
+    });
+
+    const desktopFineMq = window.matchMedia('(min-width: 841px) and (hover: hover) and (pointer: fine)');
+    const INTENT_MS = 45;
+    const SCROLL_IDLE_MS = 60;
+
+    let activeHeader = null;
+    let pendingHeader = null;
+    let rowIntentTimer = 0;
+
+    let activeAsideItem = null;
+    let pendingAsideItem = null;
+    let asideIntentTimer = 0;
+
+    const clearRowActions = function () {
+      if (rowIntentTimer) {
+        window.clearTimeout(rowIntentTimer);
+        rowIntentTimer = 0;
+      }
+      pendingHeader = null;
+      if (activeHeader) {
+        activeHeader.classList.remove('aurora-row-actions');
+        activeHeader = null;
+      }
+    };
+
+    const clearAsideActions = function () {
+      if (asideIntentTimer) {
+        window.clearTimeout(asideIntentTimer);
+        asideIntentTimer = 0;
+      }
+      pendingAsideItem = null;
+      if (activeAsideItem) {
+        activeAsideItem.classList.remove('aurora-feed-actions');
+        activeAsideItem = null;
+      }
+    };
+
+    const clearAllHover = function () {
+      clearRowActions();
+      clearAsideActions();
+    };
+
+    const activateRow = function (header) {
+      if (activeHeader === header) return;
+      if (activeHeader) activeHeader.classList.remove('aurora-row-actions');
+      activeHeader = header;
+      activeHeader.classList.add('aurora-row-actions');
+    };
+
+    const activateAsideItem = function (item) {
+      if (activeAsideItem === item) return;
+      if (activeAsideItem) activeAsideItem.classList.remove('aurora-feed-actions');
+      activeAsideItem = item;
+      activeAsideItem.classList.add('aurora-feed-actions');
+    };
+
+    let isScrolling = false;
+    let scrollIdleTimer = 0;
+    let lastClientX = -1;
+    let lastClientY = -1;
+    const markScrollIdle = function () {
+      scrollIdleTimer = 0;
+      isScrolling = false;
+      if (!desktopFineMq.matches) return;
+      const hoveredHeader = document.querySelector('#stream .flux > ul.flux_header:hover, #panel .flux > ul.flux_header:hover');
+      if (hoveredHeader) {
+        activateRow(hoveredHeader);
+        return;
+      }
+      const hoveredAside = document.querySelector('#aside_feed li.item.feed:hover');
+      if (hoveredAside) {
+        activateAsideItem(hoveredAside);
+      }
+    };
+
+    document.addEventListener('pointerover', function (ev) {
+      if (ev.pointerType === 'touch' || !desktopFineMq.matches) return;
+      if (isScrolling) {
+        if (Math.abs(ev.clientX - lastClientX) < 3 && Math.abs(ev.clientY - lastClientY) < 3) {
+          return;
+        }
+        isScrolling = false;
+        if (scrollIdleTimer) {
+          window.clearTimeout(scrollIdleTimer);
+          scrollIdleTimer = 0;
+        }
+      }
+      lastClientX = ev.clientX;
+      lastClientY = ev.clientY;
+      const t = ev.target;
+      if (!t || !t.closest) return;
+
+      const header = t.closest('#stream .flux > ul.flux_header, #panel .flux > ul.flux_header');
+      if (header) {
+        if (activeAsideItem || pendingAsideItem) clearAsideActions();
+        if (header === activeHeader || header === pendingHeader) return;
+        if (activeHeader) {
+          activeHeader.classList.remove('aurora-row-actions');
+          activeHeader = null;
+        }
+        if (rowIntentTimer) window.clearTimeout(rowIntentTimer);
+        pendingHeader = header;
+        rowIntentTimer = window.setTimeout(function () {
+          rowIntentTimer = 0;
+          if (pendingHeader === header && header.isConnected && desktopFineMq.matches) {
+            activateRow(header);
+          }
+        }, INTENT_MS);
+        return;
+      }
+
+      if (activeHeader || pendingHeader) clearRowActions();
+
+      const asideItem = t.closest('#aside_feed li.item.feed');
+      if (asideItem) {
+        if (asideItem === activeAsideItem || asideItem === pendingAsideItem) return;
+        if (activeAsideItem) {
+          activeAsideItem.classList.remove('aurora-feed-actions');
+          activeAsideItem = null;
+        }
+        if (asideIntentTimer) window.clearTimeout(asideIntentTimer);
+        pendingAsideItem = asideItem;
+        asideIntentTimer = window.setTimeout(function () {
+          asideIntentTimer = 0;
+          if (pendingAsideItem === asideItem && asideItem.isConnected && desktopFineMq.matches) {
+            activateAsideItem(asideItem);
+          }
+        }, INTENT_MS);
+        return;
+      }
+
+      if (activeAsideItem || pendingAsideItem) clearAsideActions();
+    });
+
+    document.documentElement.addEventListener('pointerleave', clearAllHover);
+    window.addEventListener('blur', clearAllHover);
+    window.addEventListener('scroll', function () {
+      isScrolling = true;
+      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(markScrollIdle, SCROLL_IDLE_MS);
+      if (activeHeader || pendingHeader) clearRowActions();
+      if (activeAsideItem || pendingAsideItem) clearAsideActions();
+    }, { passive: true, capture: true });
+  }
+
+  function boot() {
+    initRootLayoutAndEmptyPrompt();
+    initSplitter();
+    initMobileToolbarOverflow();
+    initRelativeTime();
+    enhanceVisibleStreamContent();
+    initImageLightbox();
+    initGlobalPanelAccessibility();
+    initMobileToolbarScrollAway();
+    initDesktopHoverIntentAndDropdownSync();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();

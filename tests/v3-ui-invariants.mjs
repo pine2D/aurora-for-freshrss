@@ -1,0 +1,252 @@
+/**
+ * Aurora v3 — Reusable Playwright Visual & Geometric Invariant Assertions.
+ * Shared across Batch 1–5 verification scripts so interactive state collisions
+ * (hover overlays vs pseudo-element dots) and micro-alignment drifts (inline-flex
+ * descender struts) are caught automatically before human screenshot review.
+ */
+
+function parsePx(val) {
+  const n = parseFloat(val);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Inspects a hovered/active row to confirm that an overlay control (e.g. hover gear)
+ * does NOT visually collide with any visible ::before / ::after pseudo-element on a
+ * sibling/child host (e.g. unread status dot).
+ */
+export async function checkPseudoOverlayMutualExclusion(page, {
+  rowSelector,
+  pseudoHostSelector,
+  overlaySelector,
+  pseudo = '::after',
+}) {
+  return page.evaluate(({ rowSelector, pseudoHostSelector, overlaySelector, pseudo }) => {
+    const row = document.querySelector(rowSelector);
+    if (!row) return { ok: false, reason: `row not found: ${rowSelector}` };
+    const host = row.querySelector(pseudoHostSelector);
+    const overlay = row.querySelector(overlaySelector);
+    if (!host || !overlay) {
+      return { ok: false, reason: `missing host(${!!host}) or overlay(${!!overlay})` };
+    }
+
+    const pStyle = getComputedStyle(host, pseudo);
+    const oStyle = getComputedStyle(overlay);
+    const pOpacity = parseFloat(pStyle.opacity || '0');
+    const oOpacity = parseFloat(oStyle.opacity || '0');
+    const pContent = pStyle.content;
+    const pVisible = pContent && pContent !== 'none' && pContent !== 'normal'
+      && pStyle.display !== 'none' && pStyle.visibility !== 'hidden' && pOpacity > 0.05;
+    const oVisible = oStyle.display !== 'none' && oStyle.visibility !== 'hidden' && oOpacity > 0.05;
+
+    if (!oVisible) {
+      return { ok: false, reason: 'overlay did not become visible on interaction', oOpacity, pOpacity };
+    }
+    if (!pVisible) {
+      return { ok: true, pOpacity, oOpacity, collision: false };
+    }
+
+    // Both pseudo-element and overlay are simultaneously visible — compute bounding boxes
+    const hostRect = host.getBoundingClientRect();
+    const oRect = overlay.getBoundingClientRect();
+    const pW = parseFloat(pStyle.width) || 0;
+    const pH = parseFloat(pStyle.height) || 0;
+
+    let pLeft = hostRect.left;
+    let pTop = hostRect.top;
+    if (pStyle.position === 'absolute') {
+      const right = parseFloat(pStyle.right);
+      const left = parseFloat(pStyle.left);
+      const top = parseFloat(pStyle.top);
+      if (Number.isFinite(right) && pStyle.right !== 'auto') {
+        pLeft = hostRect.right - right - pW;
+      } else if (Number.isFinite(left)) {
+        pLeft = hostRect.left + left;
+      }
+      if (Number.isFinite(top)) {
+        pTop = hostRect.top + top - (pStyle.transform !== 'none' ? pH / 2 : 0);
+      }
+    }
+
+    const pRight = pLeft + pW;
+    const pBottom = pTop + pH;
+    const ix = Math.max(0, Math.min(pRight, oRect.right) - Math.max(pLeft, oRect.left));
+    const iy = Math.max(0, Math.min(pBottom, oRect.bottom) - Math.max(pTop, oRect.top));
+    const collision = ix > 0.5 && iy > 0.5;
+
+    return {
+      ok: !collision,
+      collision,
+      pOpacity,
+      oOpacity,
+      pseudoBox: { x: Math.round(pLeft), y: Math.round(pTop), w: Math.round(pW), h: Math.round(pH) },
+      overlayBox: { x: Math.round(oRect.left), y: Math.round(oRect.top), w: Math.round(oRect.width), h: Math.round(oRect.height) },
+    };
+  }, { rowSelector, pseudoHostSelector, overlaySelector, pseudo });
+}
+
+/**
+ * Verifies that all specified visible elements within a horizontal row share
+ * the same vertical center line within `maxDeltaPx` (catches inline-flex descender
+ * struts, mismatched line-heights, and icon baseline offsets).
+ */
+export async function checkRowVerticalAlignment(page, {
+  rowSelector,
+  childSelectors,
+  maxDeltaPx = 1.5,
+}) {
+  return page.evaluate(({ rowSelector, childSelectors, maxDeltaPx }) => {
+    const row = document.querySelector(rowSelector);
+    if (!row) return { ok: false, reason: `row not found: ${rowSelector}` };
+
+    const items = [];
+    for (const sel of childSelectors) {
+      const el = row.querySelector(sel);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      items.push({
+        sel,
+        cy: Number((r.top + r.height / 2).toFixed(2)),
+        top: Number(r.top.toFixed(2)),
+        h: Number(r.height.toFixed(2)),
+      });
+    }
+
+    if (items.length < 2) {
+      return { ok: false, reason: 'fewer than 2 visible items to compare', items };
+    }
+
+    const cys = items.map((i) => i.cy);
+    const delta = Number((Math.max(...cys) - Math.min(...cys)).toFixed(2));
+    return { ok: delta <= maxDeltaPx, delta, maxDeltaPx, items };
+  }, { rowSelector, childSelectors, maxDeltaPx });
+}
+
+/**
+ * Verifies that visible sibling interactive controls within a container never overlap
+ * and that the expected controls are actually present and visible (preventing false
+ * greens when selectors match 0 elements).
+ */
+export async function checkNoControlOverlap(page, containerSelector, itemSelector, {
+  minCount = 2,
+  requiredSelectors = [],
+} = {}) {
+  return page.evaluate(({ containerSelector, itemSelector, minCount, requiredSelectors }) => {
+    const container = document.querySelector(containerSelector);
+    if (!container) return { ok: false, reason: `container not found: ${containerSelector}` };
+    const boxes = [...container.querySelectorAll(itemSelector)]
+      .map((el) => ({ el, r: el.getBoundingClientRect(), style: getComputedStyle(el) }))
+      .filter(({ r, style }) =>
+        r.width > 1 && r.height > 1 &&
+        style.display !== 'none' &&
+        style.visibility !== 'hidden' &&
+        parseFloat(style.opacity || '1') > 0.05
+      );
+
+    // Every requiredSelector MUST match at least one element inside the measured
+    // `boxes` set so a DOM wrapper change cannot pass presence while escaping
+    // overlap geometry measurement.
+    const measuredSet = new Set(boxes.map((b) => b.el));
+    const missingRequired = [];
+    for (const reqSel of requiredSelectors) {
+      const found = [...container.querySelectorAll(reqSel)].some((el) => measuredSet.has(el));
+      if (!found) missingRequired.push(reqSel);
+    }
+
+    if (boxes.length < minCount) {
+      return {
+        ok: false,
+        reason: `expected at least ${minCount} visible controls, found ${boxes.length}`,
+        checked: boxes.length,
+        minCount,
+        missingRequired,
+        overlaps: [],
+      };
+    }
+
+    const overlaps = [];
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        const ix = Math.max(0, Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left));
+        const iy = Math.max(0, Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top));
+        if (ix > 1 && iy > 1) {
+          overlaps.push({
+            a: a.el.tagName + (a.el.id ? '#' + a.el.id : '.' + a.el.className),
+            b: b.el.tagName + (b.el.id ? '#' + b.el.id : '.' + b.el.className),
+            ix: Math.round(ix),
+            iy: Math.round(iy),
+          });
+        }
+      }
+    }
+    return {
+      ok: overlaps.length === 0 && missingRequired.length === 0,
+      checked: boxes.length,
+      minCount,
+      missingRequired,
+      overlaps,
+    };
+  }, { containerSelector, itemSelector, minCount, requiredSelectors });
+}
+
+/**
+ * Verifies that focusing a control (e.g. input inside a composite .stick shell)
+ * produces EXACTLY ONE visual focus-ring owner (no double/inner green border
+ * leaking from a global input:focus rule inside a :focus-within wrapper, while
+ * ignoring static elevation drop-shadows on ancestor modals/cards).
+ */
+export async function checkSingleFocusRing(page, focusSelector) {
+  const before = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    if (document.activeElement && el.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    const shadows = [];
+    let cur = el;
+    let depth = 0;
+    while (cur && cur.nodeType === 1 && depth < 5) {
+      const s = getComputedStyle(cur);
+      shadows.push({ boxShadow: s.boxShadow, outline: `${s.outlineWidth} ${s.outlineStyle}` });
+      cur = cur.parentElement;
+      depth++;
+    }
+    return shadows;
+  }, focusSelector);
+
+  if (!before) return { ok: false, reason: `element not found: ${focusSelector}` };
+
+  await page.locator(focusSelector).first().focus();
+  await page.waitForTimeout(80);
+
+  return page.evaluate(({ sel, before }) => {
+    const el = document.querySelector(sel);
+    if (!el) return { ok: false, reason: `element not found: ${sel}` };
+    const ringOwners = [];
+    let cur = el;
+    let depth = 0;
+    while (cur && cur.nodeType === 1 && depth < 5) {
+      const s = getComputedStyle(cur);
+      const prev = before[depth] || { boxShadow: 'none', outline: '0px none' };
+      const curOutline = `${s.outlineWidth} ${s.outlineStyle}`;
+      const shadowAdded = s.boxShadow && s.boxShadow !== 'none' && s.boxShadow !== prev.boxShadow;
+      const outlineAdded = s.outlineStyle && s.outlineStyle !== 'none' && parseFloat(s.outlineWidth || '0') > 0 && curOutline !== prev.outline;
+      if (shadowAdded || outlineAdded) {
+        ringOwners.push({
+          tag: cur.tagName.toLowerCase(),
+          id: cur.id || '',
+          cls: typeof cur.className === 'string' ? cur.className : '',
+          boxShadow: s.boxShadow,
+          outline: outlineAdded ? curOutline : 'none',
+        });
+      }
+      cur = cur.parentElement;
+      depth++;
+    }
+    return { ok: ringOwners.length === 1, count: ringOwners.length, ringOwners };
+  }, { sel: focusSelector, before });
+}

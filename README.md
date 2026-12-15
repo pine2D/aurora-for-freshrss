@@ -1,0 +1,41 @@
+# Aurora for FreshRSS
+
+English · [简体中文](README.zh-CN.md)
+
+A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, a three-pane desktop layout and room for long reads.
+
+**[Download Aurora 3.1.0](https://github.com/pine2D/aurora-for-freshrss/releases/download/v3.1.0/Aurora-3.1.0.zip)** · Tested on FreshRSS 1.31.0 · [GPL-3.0-or-later](LICENSE)
+
+![Feeds, articles and an open story in Aurora’s light theme](docs/screenshots/v3-desktop-light.png)
+
+## Reading with Aurora
+
+- Keep your feeds, article list and current story side by side. Drag the divider to resize the list.
+- Switch between warm paper and charcoal with FreshRSS’s automatic dark mode.
+- Read Chinese and English side by side, enlarge images and copy code in one click.
+- Browse on a phone with a compact toolbar that slips away as you scroll.
+
+<details>
+<summary>Dark mode and mobile previews</summary>
+
+![The same story in dark mode](docs/screenshots/v3-desktop-dark.png)
+
+<img src="docs/screenshots/v3-mobile-375.png" width="42%" alt="Mobile article list"> <img src="docs/screenshots/v3-mobile-article.png" width="42%" alt="Mobile reading view">
+
+</details>
+
+## Install
+
+1. For a standard installation, unzip the download and copy the **Aurora** folder into your FreshRSS installation’s `p/themes/` directory. No build tools or extensions are required. Skip to step 3.
+2. **Using Docker?** Unzip the download and place `Aurora/` next to your Compose file. Add this entry to the FreshRSS service’s existing volumes and redeploy that service with your usual Compose settings.
+
+   ```yaml
+   volumes:
+     - ./Aurora:/var/www/FreshRSS/p/themes/Aurora:ro
+   ```
+
+3. In **Configuration → Display → Theme**, select **Aurora** and click **Submit**.
+
+For three panes, use normal view with articles collapsed on a screen wider than 840 px. Disable **ThreePanesView** if installed. Expanded articles and right-to-left layouts use a single stream.
+
+[Updates and troubleshooting](docs/INSTALL.md) · [Customise with User CSS](docs/CUSTOM_CSS.md) · [Changes](CHANGELOG.md) · [Report an issue](https://github.com/pine2D/aurora-for-freshrss/issues) · [Contribute](docs/CONTRIBUTING.md)

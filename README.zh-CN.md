@@ -1,0 +1,41 @@
+# Aurora for FreshRSS
+
+[English](README.md) · 简体中文
+
+Aurora 是一款 [FreshRSS](https://freshrss.org/) 原生主题。温暖的纸张色调，桌面三栏布局，让你从浏览订阅到细读长文都能留在同一页。
+
+**[下载 Aurora 3.1.0](https://github.com/pine2D/aurora-for-freshrss/releases/download/v3.1.0/Aurora-3.1.0.zip)** · 已在 FreshRSS 1.31.0 上测试 · [GPL-3.0-or-later](LICENSE)
+
+![浅色模式下并排显示订阅源、文章列表和正文](docs/screenshots/v3-desktop-light.png)
+
+## 阅读体验
+
+- **三栏阅读**　订阅源、文章列表和正文并排显示，拖动分隔线就能调整列表宽度。
+- **明暗切换**　跟随 FreshRSS 的自动深色模式，在暖白和炭黑之间切换。
+- **正文排版**　兼顾中英文混排，支持放大图片、一键复制代码。
+- **手机阅读**　工具栏只占一行，向下阅读时自动收起。
+
+<details>
+<summary>查看深色模式和手机预览</summary>
+
+![同一篇文章在深色模式下的效果](docs/screenshots/v3-desktop-dark.png)
+
+<img src="docs/screenshots/v3-mobile-375.png" width="42%" alt="手机文章列表"> <img src="docs/screenshots/v3-mobile-article.png" width="42%" alt="手机正文阅读">
+
+</details>
+
+## 安装
+
+1. **普通安装**　解压安装包，将 **Aurora** 文件夹复制到 FreshRSS 安装目录下的 `p/themes/`。无需编译或安装扩展。完成后跳到第 3 步。
+2. **使用 Docker 时**，解压安装包，将 `Aurora/` 放在 Compose 文件旁。在 FreshRSS 服务已有的挂载列表中加入下面这一项，沿用原有配置重新部署该服务。
+
+   ```yaml
+   volumes:
+     - ./Aurora:/var/www/FreshRSS/p/themes/Aurora:ro
+   ```
+
+3. 打开 **配置 → 显示 → 主题**，选择 **Aurora**，点击 **提交**。
+
+要使用三栏布局，请在宽度超过 840 像素的窗口中使用普通视图，保持文章默认折叠。如果已安装 **ThreePanesView**，请先停用。默认展开文章或使用从右到左的界面时，正文按单栏排列。
+
+[更新与排障](docs/INSTALL.md#中文) · [自定义样式](docs/CUSTOM_CSS.md) · [更新日志](CHANGELOG.zh-CN.md) · [反馈问题](https://github.com/pine2D/aurora-for-freshrss/issues) · [参与贡献](docs/CONTRIBUTING.md)

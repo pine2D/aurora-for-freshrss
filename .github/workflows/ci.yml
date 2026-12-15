@@ -1,0 +1,92 @@
+name: Aurora v3 CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'aurora-*'
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  static-and-gates:
+    name: Static Gate (17 Rules) & Gate Unit Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run 17-rule static CSS/JS/host-contract/WCAG/token gate
+        run: npm run audit:static
+
+      - name: Check install archive
+        run: |
+          python3 -B tests/package_test.py
+          npm run package:theme
+          cd dist && sha256sum -c Aurora-*.zip.sha256
+
+      - name: Install Playwright Chromium for UI invariant self-tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Run static & UI invariant gate unit tests
+        run: npm run test:gates
+
+  live-freshrss-verify:
+    name: Live FreshRSS 1.31.0 Verification (Chromium + Firefox + WebKit)
+    needs: static-and-gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install poppler-utils (pdftotext for print pagination assertions)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers (Chromium, Firefox, WebKit)
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Start isolated FreshRSS 1.31.0 sandbox & seed deterministic corpus
+        run: npm run sandbox:up
+
+      - name: Run full verification suite across all routes & engines
+        run: npm run verify:all
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurora-v3-failure-screenshots
+          path: tests/.shots/**/*.png
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Tear down isolated FreshRSS sandbox
+        if: always()
+        run: npm run sandbox:down

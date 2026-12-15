@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+# Aurora v3 — pre-commit static invariant gate (17 AST, JS, host-contract, WCAG & token rules).
+# Browser-based live FreshRSS 1.31.0 verification runs via `npm run verify:all`.
+set -e
+
+echo "[pre-commit] running Aurora v3 static gate (17 rules)..."
+npm run --silent audit:static
+echo "[pre-commit] OK"

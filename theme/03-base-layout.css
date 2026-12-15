@@ -1,0 +1,788 @@
+@charset "UTF-8";
+/* ==========================================================================
+ * Aurora v3 — 03-base-layout.css
+ * Base typography/focus/scrollbars + Desktop single-row Grid chrome +
+ * Zero-clone native 3-pane shell (>840px) + first-class mobile (<=840px).
+ * ========================================================================== */
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: 1.5;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Match FreshRSS base-theme/frss.css (`html { height: 100% }`) on screen so
+   * document.scrollingElement.offsetHeight equals the viewport height rather than
+   * full document height, preventing main.js auto_load_more from firing at scrollY=0.
+   * Scoped to @media screen so @media print paginates full multi-page documents. */
+  @media screen {
+    html {
+      height: 100%;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--fs-body);
+    color: var(--text-primary);
+    background: var(--bg-canvas);
+    min-height: 100dvh;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* Unified icon sizing & dark-mode handling (only monochrome theme icons invert;
+   * semantic color SVGs match exact trailing "/<name>.svg" to avoid matching
+   * non-starred.svg). */
+  img.icon {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    vertical-align: middle;
+    opacity: var(--icon-opacity);
+    filter: var(--icon-filter);
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+
+  img.icon[src$="/starred.svg"],
+  img.icon[src$="/error.svg"],
+  img.icon[src$="/warning.svg"] {
+    filter: none;
+    opacity: 1;
+  }
+
+  /* Harmonize FreshRSS bright-red unread.svg to calm monochrome ink matching read.svg */
+  img.icon[src$="/unread.svg"] {
+    filter: grayscale(1);
+  }
+
+  img.favicon {
+    width: 15px;
+    height: 15px;
+    min-width: 15px;
+    border-radius: 3px;
+    vertical-align: middle;
+    object-fit: contain;
+  }
+
+  @media screen and (prefers-color-scheme: dark) {
+    html.darkMode_auto img.icon[src$="/unread.svg"] {
+      filter: grayscale(1) invert(1);
+    }
+
+    /* Keep transparent black-glyph & dark-square favicons legible on dark charcoal surfaces */
+    html.darkMode_auto img.favicon {
+      background-color: rgba(255, 255, 255, 0.84);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+    }
+  }
+
+  time,
+  .date,
+  .nb-articles,
+  #nav_entries_summary {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-solid);
+    outline-offset: 2px;
+    border-radius: var(--r-sm);
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--text-primary);
+  }
+
+  /* Subtle, non-intrusive scrollbars scoped to real scroll containers
+   * (avoids universal `*` / `*:hover` ancestor invalidation churn on every mousemove). */
+  :where(
+    #aside_feed ul#sidebar,
+    article.flux_content,
+    article.flux_content > footer .dropdown-menu,
+    .dropdown-menu-scrollable,
+    header.header .item.configure .dropdown-menu,
+    main#stream.global ul.box-content,
+    .drop-section ul.box-content,
+    form.draggableList ul.box-content,
+    main.post > .box > ul.box-content,
+    main.post .stat > .box > ul.box-content,
+    article.flux_content .text pre,
+    article.flux_content .text table,
+    .table-wrapper,
+    #slider,
+    #panel,
+    nav.nav-list.aside > ul,
+    select[multiple],
+    select[size]:not([size="1"])
+  ) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: var(--r-pill);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+
+  /* A captured drag stays on the splitter. Changing inherited properties on
+   * html restyles the entire stream, so reserve that for failed capture. */
+  html.aurora-resizing-fallback {
+    user-select: none;
+    cursor: col-resize;
+  }
+
+  html.aurora-resizing iframe {
+    pointer-events: none;
+  }
+
+  /* Screen-only root scroll lock while image lightbox is open (leaves @media print untouched) */
+  @media screen {
+    html.aurora-lightbox-open,
+    html.aurora-lightbox-open body {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+  }
+
+  .aurora-sr-only {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0s !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer layout {
+  /* ========================================================================
+   * Desktop single-row 46px chrome + sticky rail + document-flow content
+   * ======================================================================== */
+  @media (min-width: 841px) {
+    body {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: var(--chrome-h);
+      grid-auto-rows: max-content;
+      align-content: start;
+      align-items: start;
+      /* Live-clamped list width computed on body (where --aside-actual-w updates)
+       * reserving 376px (360px reader + 16px classic scrollbar headroom) so a saved
+       * wide preference can NEVER crush the right reading pane below 360px. */
+      --list-w: clamp(240px, var(--list-w-pref), min(640px, calc(100vw - var(--aside-actual-w) - 376px)));
+      --reader-w: calc(100vw - var(--aside-actual-w) - var(--list-w));
+    }
+
+    #global {
+      display: contents;
+    }
+
+    /* Driven by lightweight root state classes synced by aurora.js (zero body :has()
+     * subtree invalidation across hundreds of articles). */
+    body.aurora-no-aside,
+    body.global,
+    body.reader:not(.aurora-aside-open) {
+      --aside-actual-w: 0px;
+    }
+
+    /* 1. Left navigation rail (#aside_feed) */
+    #aside_feed {
+      grid-column: 1;
+      grid-row: 1 / span 16;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      width: var(--aside-w);
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-rail);
+      border-inline-end: 1px solid var(--border-subtle);
+      min-width: 0;
+    }
+
+    /* Lift sidebar stacking context while a feed/label gear menu is open (synced via
+     * hashchange in aurora.js so hovering feeds never triggers ancestor :has() checks). */
+    #aside_feed.aurora-dropdown-open {
+      z-index: var(--z-dropdown);
+    }
+
+    body.global #aside_feed,
+    body.reader #aside_feed:not(.visible),
+    #aside_feed.is-hidden {
+      display: none;
+    }
+
+    #aside_feed > .mark-read-aside {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ul#sidebar owns vertical scrolling — preserves FreshRSS scrollTop restore */
+    #aside_feed ul#sidebar {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      list-style: none;
+      padding: var(--sp-2) var(--sp-2) 60px;
+    }
+
+    /* 2. Middle top toolbar (nav.nav_menu) — overflow MUST stay visible for dropdowns */
+    nav.nav_menu {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: 0;
+      z-index: var(--z-chrome);
+      height: var(--chrome-h);
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      padding: 0 var(--sp-3);
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-subtle);
+      min-width: 0;
+      overflow: visible;
+    }
+
+    /* 3. Intact <header class="header"> landmark in top-right slot */
+    header.header {
+      grid-column: 3;
+      grid-row: 1;
+      position: sticky;
+      top: 0;
+      z-index: var(--z-chrome);
+      height: var(--chrome-h);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 0 var(--sp-3) 0 var(--sp-2);
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    body.aurora-wide-header > header.header {
+      grid-column: 2 / -1;
+    }
+
+    nav.nav_menu.nav_mobile,
+    nav.nav_menu .nav_mobile {
+      display: none;
+    }
+
+    header.header > .item.title {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    header.header > .item.title a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--r-md);
+      transition: background-color var(--dur-fast) var(--ease);
+    }
+
+    header.header > .item.title a:hover {
+      background: var(--bg-hover);
+    }
+
+    header.header > .item.title .logo {
+      width: 17px;
+      height: 17px;
+      object-fit: contain;
+      display: block;
+      filter: var(--icon-filter);
+      opacity: var(--icon-opacity);
+    }
+
+    /* 4. Primary content slots (cover every FreshRSS controller template).
+     * Always reserving min-height: calc(100dvh - var(--chrome-h)) paired with
+     * `grid-auto-rows: max-content` on body handles 0..N stacked top-level `.alert`
+     * banners synchronously in pure CSS Grid with zero `body:has()` invalidation. */
+    main#stream,
+    main.post,
+    div.post,
+    main.prompt {
+      grid-column: 2 / -1;
+      min-width: 0;
+      min-height: calc(100dvh - var(--chrome-h));
+    }
+
+    body > .alert,
+    #global > .alert {
+      grid-column: 2 / -1;
+      order: -1;
+      position: relative;
+      z-index: calc(var(--z-reader) + 1);
+      margin: var(--sp-2) var(--sp-3) 0;
+    }
+
+    /* In desktop 3-pane folded mode, keep top-level alerts inside the stream column so they
+     * stay 100% visible above the list without occluding the fixed right reading pane. */
+    html.aurora-3pane:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal > .alert,
+    html.aurora-3pane:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal > #global > .alert {
+      max-width: calc(var(--list-w) - var(--sp-4));
+      margin: var(--sp-2) var(--sp-2) 0;
+    }
+
+    footer.main-footer {
+      grid-column: 2 / -1;
+      padding: var(--sp-4) var(--sp-6);
+      text-align: center;
+      font-size: var(--fs-meta);
+      color: var(--text-muted);
+    }
+
+    /* Bottom-left (or bottom-right in RTL) prev/up/next nav bar anchored inside the sidebar foot */
+    nav#nav_entries {
+      position: fixed;
+      inset-inline-start: 0;
+      bottom: 0;
+      width: var(--aside-actual-w);
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      background: var(--bg-rail);
+      border-top: 1px solid var(--border-subtle);
+      border-inline-end: 1px solid var(--border-subtle);
+      z-index: calc(var(--z-chrome) - 5);
+    }
+
+    body.aurora-no-aside nav#nav_entries,
+    #aside_feed.is-hidden ~ nav#nav_entries,
+    body.global nav#nav_entries,
+    body.reader #aside_feed:not(.visible) ~ nav#nav_entries {
+      display: none;
+    }
+
+    /* === Zero-Clone Native 3-Pane Workspace on folded body.normal (#stream.hide_posts) ===
+     * Pure descendant selectors (zero `body:has()` invalidation!) scoped to LTR so RTL
+     * UIs safely fall back to FreshRSS's native folded list + in-place expansion. */
+    html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal main#stream.hide_posts {
+      width: var(--list-w);
+      min-height: calc(100dvh - var(--chrome-h));
+      background: var(--bg-list);
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    /* Keep idle folded .flux rows free of contain:paint / position:relative so
+     * scrolling stays on a single flat document layer (zero per-row PaintLayers). */
+    html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > article.flux_content {
+      display: none;
+    }
+
+    html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux.current.active > article.flux_content {
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: var(--chrome-h);
+      right: 0;
+      bottom: 0;
+      left: calc(var(--aside-actual-w) + var(--list-w));
+      background: var(--bg-canvas);
+      box-shadow: -1px 0 0 var(--border-subtle);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      z-index: var(--z-reader);
+    }
+
+    /* Programmatic focus handoff on keyboard open must not paint a full-pane outline */
+    article.flux_content:focus {
+      outline: none;
+      box-shadow: none;
+    }
+
+    /* Dedicated fixed empty-pane placeholder sitting directly behind active article.flux_content:
+     * zero `body:has()` invalidation and zero DOM mutation when opening, switching, or closing articles. */
+    #aurora-reader-empty {
+      position: fixed;
+      top: var(--chrome-h);
+      right: 0;
+      bottom: 0;
+      left: calc(var(--aside-actual-w) + var(--list-w));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--fs-ui);
+      color: var(--text-muted);
+      pointer-events: none;
+      z-index: calc(var(--z-reader) - 1);
+      contain: strict;
+    }
+
+    #aurora-reader-empty[hidden],
+    html[dir="rtl"] #aurora-reader-empty,
+    html.aurora-ext-threepanes #aurora-reader-empty,
+    html:not(.aurora-3pane) #aurora-reader-empty {
+      display: none;
+    }
+
+    /* Respect FreshRSS "display articles expanded" preference (no .hide_posts):
+     * clean single-column stream without capping article .content_* width tiers;
+     * keep overflow:visible so upward footer dropdown menus on short articles never clip. */
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) {
+      width: 100%;
+      padding: var(--sp-4) var(--sp-5);
+      background: var(--bg-canvas);
+    }
+
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-lg);
+      background: var(--bg-surface);
+      margin-bottom: var(--sp-4);
+      overflow: visible;
+    }
+
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux.aurora-dropdown-open,
+    html[dir="rtl"]:not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux.aurora-dropdown-open {
+      position: relative;
+      z-index: var(--z-dropdown);
+    }
+
+    html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux > article.flux_content {
+      display: block;
+      position: static;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    #aurora-splitter {
+      position: fixed;
+      top: var(--chrome-h);
+      bottom: 0;
+      left: calc(var(--aside-actual-w) + var(--list-w) - 3px);
+      width: 6px;
+      cursor: col-resize;
+      user-select: none;
+      touch-action: none;
+      z-index: var(--z-splitter);
+      background: transparent;
+      transition: background-color var(--dur-fast) var(--ease);
+    }
+
+    #aurora-splitter:hover,
+    #aurora-splitter:focus-visible,
+    #aurora-splitter.dragging {
+      background: var(--accent-soft);
+      outline: none;
+    }
+
+    #aurora-splitter::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 2px;
+      width: 2px;
+      background: transparent;
+      transition: background-color var(--dur-fast) var(--ease);
+    }
+
+    #aurora-splitter:hover::after,
+    #aurora-splitter:focus-visible::after,
+    #aurora-splitter.dragging::after {
+      background: var(--accent-solid);
+    }
+
+    #aurora-splitter.dragging::after {
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    @media (forced-colors: active) {
+      #aurora-splitter:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+
+      #aurora-splitter:hover::after,
+      #aurora-splitter:focus-visible::after,
+      #aurora-splitter.dragging::after {
+        forced-color-adjust: none;
+        background: Highlight;
+      }
+    }
+  }
+
+  /* Tight desktop band (841px–1140px): compress rail & chrome smoothly so zero overflow */
+  @media (min-width: 841px) and (max-width: 1140px) {
+    :root {
+      --aside-w: 200px;
+      --list-w-pref: clamp(256px, 30vw, 340px);
+    }
+
+    nav.nav_menu {
+      gap: 3px;
+      padding: 0 6px;
+    }
+
+    header.header {
+      gap: 4px;
+      padding: 0 8px 0 4px;
+    }
+  }
+
+  /* ========================================================================
+   * Narrow / Mobile (<= 840px) — single-column flow + slide-out drawer
+   * ======================================================================== */
+  @media (max-width: 840px) {
+    body {
+      display: block;
+    }
+
+    header.header {
+      position: sticky;
+      top: 0;
+      z-index: calc(var(--z-chrome) + 2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      height: var(--chrome-h);
+      padding: 0 var(--sp-3);
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    header.header > .item.search form {
+      display: none;
+    }
+
+    header.header > .item.title a {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 4px;
+    }
+
+    header.header > .item.title .logo {
+      width: 18px;
+      height: 18px;
+      display: block;
+      filter: var(--icon-filter);
+      opacity: var(--icon-opacity-strong);
+    }
+
+    header.header > .item.title a::after {
+      content: "FreshRSS";
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    /* Mobile toolbar: strict single-row 42px bar (8 evenly spaced icon actions + [⋯] overflow)
+     * with overflow:visible so native :target dropdown sheets stay viewport-fixed.
+     * Keep resting transform:none; slide away purely on compositor while scrolling down. */
+    nav.nav_menu {
+      position: sticky;
+      top: var(--chrome-h);
+      z-index: var(--z-chrome);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      row-gap: 4px;
+      column-gap: 6px;
+      padding: 6px 10px;
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-subtle);
+      overflow: visible;
+    }
+
+    nav.nav_menu:not(#panel > nav.nav_menu) {
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      gap: 2px;
+      height: 42px;
+      padding: 0 6px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      nav.nav_menu:not(#panel > nav.nav_menu) {
+        transition: transform var(--dur-base) var(--ease),
+                    opacity var(--dur-fast) var(--ease);
+      }
+    }
+
+    html.aurora-mobile-nav-hidden nav.nav_menu:not(#panel > nav.nav_menu) {
+      transform: translateY(calc(-100% - 2px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Pure sibling combinator + root fallback keeps drawer override 100% synchronous
+     * with zero `html:has(.aside.visible)` document-wide style invalidation. */
+    html.aurora-mobile-nav-hidden .aside.visible ~ nav.nav_menu:not(#panel > nav.nav_menu),
+    html.aurora-mobile-nav-hidden.aurora-aside-open nav.nav_menu:not(#panel > nav.nav_menu) {
+      transform: none;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    main#stream {
+      padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    }
+
+    body.normal main#stream.hide_posts {
+      background: var(--bg-list);
+      min-height: calc(100dvh - var(--chrome-h) - 42px);
+    }
+
+    @keyframes aurora-fade-in {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    /* Off-canvas drawer for BOTH feed tree and settings/subscription nav.
+     * Keep display:flex + fixed width + translateX(-100%) + visibility:hidden when
+     * closed so FreshRSS main.js initializes drawer toggle on 1st click, opening runs
+     * purely on the compositor with zero per-frame width reflow (settling to
+     * transform:none), and closing immediately removes drawer links from Tab order. */
+    .aside {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: min(312px, 86vw);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateX(-100%);
+      background: var(--bg-rail);
+      border-right: 1px solid var(--border-subtle);
+      z-index: var(--z-drawer);
+    }
+
+    .aside.visible {
+      visibility: visible;
+      pointer-events: auto;
+      transform: none;
+      overflow-y: auto;
+      box-shadow: var(--shadow-drawer);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .aside.visible {
+        transition: transform var(--dur-panel) var(--ease);
+      }
+    }
+
+    .aside > .mark-read-aside {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .aside ul#sidebar {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      list-style: none;
+      padding: var(--sp-2) var(--sp-2) calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
+    }
+
+    .aside + .close-aside {
+      display: none;
+    }
+
+    .aside.visible + .close-aside {
+      display: block;
+      position: fixed;
+      inset: 0;
+      background: var(--backdrop);
+      z-index: var(--z-drawer-backdrop);
+      font-size: 0;
+      color: transparent;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .aside.visible + .close-aside {
+        animation: aurora-fade-in var(--dur-fast) var(--ease);
+      }
+    }
+
+    .aside .toggle_aside {
+      flex: 0 0 44px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      height: 44px;
+      padding: 0 var(--sp-3);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    #aurora-splitter,
+    #aurora-reader-empty {
+      display: none;
+    }
+
+    nav#nav_entries {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: calc(44px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      background: var(--bg-canvas);
+      border-top: 1px solid var(--border-subtle);
+      z-index: var(--z-chrome);
+    }
+  }
+}

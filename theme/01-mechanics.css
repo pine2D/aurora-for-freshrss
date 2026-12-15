@@ -1,0 +1,487 @@
+@charset "UTF-8";
+/* ==========================================================================
+ * Aurora v3 — 01-mechanics.css
+ * Minimal reset + FreshRSS 1.31.0 behavioral/state contracts formerly in
+ * base-theme/frss.css. Pure mechanics only — visual styling lives in later
+ * layers. Breakpoint strictly locked to 840px to match FreshRSS main.js.
+ * ========================================================================== */
+
+@layer reset {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+
+  ul, ol, dd, figure {
+    margin: 0;
+    padding: 0;
+  }
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  img, video, audio, iframe, embed, object {
+    max-width: 100%;
+  }
+
+  img {
+    height: auto;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+@layer mechanics {
+  /* === Visibility & host utility hooks === */
+  .hidden,
+  [hidden],
+  .title_hidden,
+  .alert.hide,
+  p.error:empty,
+  .btn-state1.hide,
+  .btn-state2,
+  input#favicon-upload,
+  #notification.closed,
+  #new-article[hidden] {
+    display: none;
+  }
+
+  .btn-state2.show {
+    display: inline-flex;
+  }
+
+  input.ignore-auto-complete {
+    position: absolute;
+    left: -9999px;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* === Responsive visibility synced to FreshRSS 1.31.0 main.js (840px) === */
+  @media (min-width: 841px) {
+    .only-mobile {
+      display: none !important;
+    }
+
+    .aside.is-hidden {
+      display: none;
+    }
+
+    .aside + .close-aside,
+    .aside .toggle_aside {
+      display: none;
+    }
+  }
+
+  @media (max-width: 840px) {
+    .no-mobile {
+      display: none !important;
+    }
+
+    .only-mobile {
+      display: unset;
+    }
+  }
+
+  /* === Category tree collapse (MUST keep measurable offsetHeight!) ===
+   * FreshRSS main.js measures ul.children[i].offsetHeight BEFORE toggling
+   * .active and writes inline max-height. Never use display:none here.
+   * Keep padding-left intact while collapsing so labels never jump horizontally;
+   * hide collapsed rows via visibility:hidden (preserves offsetHeight while keeping
+   * collapsed feed links/gears out of Tab order) and allow overflow:visible ONLY on
+   * an expanded (.active) list when a nested per-feed dropdown is open. */
+  .aside_feed .tree-folder-items {
+    overflow: hidden;
+  }
+
+  .aside_feed .tree-folder-items.active.aurora-dropdown-open {
+    overflow: visible;
+  }
+
+  .aside_feed .tree-folder-items:not(.active) {
+    margin: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    max-height: 0;
+    border: none;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .aside_feed .tree-folder-items {
+      transition: max-height var(--dur-fast) var(--ease);
+    }
+
+    .aside_feed .tree-folder-items.active {
+      transition: max-height var(--dur-base) var(--ease);
+    }
+  }
+
+  /* Unread-only filter mode in sidebar */
+  .aside_feed.state_unread .tree-folder.category:not(.active):not(.all):not(.important):not(.favorites)[data-unread="0"],
+  .aside_feed.state_unread .item.feed:not(.active)[data-unread="0"] {
+    display: none;
+  }
+
+  /* === Folded posts in normal view === */
+  .hide_posts > .flux:not(.active) > .flux_content {
+    display: none;
+  }
+
+  /* === Native :target dropdown & click-outside close overlay === */
+  .dropdown {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .dropdown-target {
+    display: none;
+  }
+
+  .dropdown-menu {
+    display: none;
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc(100% + 4px);
+    z-index: var(--z-dropdown);
+    scroll-margin-top: 2rem;
+    scroll-margin-bottom: 2rem;
+  }
+
+  .dropdown-target:target ~ .dropdown-menu {
+    display: block;
+  }
+
+  .dropdown-menu + .dropdown-close {
+    display: none;
+  }
+
+  .dropdown-target:target ~ .dropdown-close {
+    display: block;
+    font-size: 0;
+    color: transparent;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-dropdown-backdrop);
+    cursor: default;
+    background: transparent;
+  }
+
+  /* === Slide-out edit panel (#slider) ===
+   * Keep display:none when closed to block Tab focus after dirty archiving discard
+   * (extra.js may leave inline visibility:visible on inner rows). Use @starting-style
+   * compositor slide-in on open with steady-state transform:none and instant close. */
+  html.slider-active {
+    overflow: hidden;
+  }
+
+  #slider {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(680px, 92vw);
+    overflow: hidden;
+    visibility: hidden;
+    z-index: var(--z-slider);
+    pointer-events: none;
+  }
+
+  #slider.active:target {
+    display: block;
+    width: min(680px, 92vw);
+    overflow-y: auto;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  #close-slider {
+    position: fixed;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    cursor: pointer;
+    font-size: 0;
+    color: transparent;
+  }
+
+  #slider.active:target + #close-slider {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    z-index: var(--z-slider-backdrop);
+  }
+
+  #close-slider img {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #slider.active:target {
+      opacity: 1;
+      transform: none;
+      transition: opacity var(--dur-panel) var(--ease),
+                  transform var(--dur-panel) var(--ease);
+    }
+
+    @starting-style {
+      #slider.active:target {
+        opacity: 0;
+        transform: translateX(24px);
+      }
+    }
+
+    #slider.active:target + #close-slider {
+      transition: opacity var(--dur-panel) var(--ease);
+    }
+  }
+
+  /* === Global view article overlay (#overlay / #panel) ===
+   * FreshRSS global_view.js clears panel.innerHTML = '' BEFORE removing .visible,
+   * so exit MUST be immediate (zero transition on base state) to avoid leaving a
+   * blank paper shell blocking viewport clicks. Enter uses one-way compositor fade/lift
+   * settling to transform:none so inner :target dropdown backdrops stay viewport-fixed. */
+  #overlay {
+    position: fixed;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: var(--z-drawer-backdrop);
+  }
+
+  #overlay.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  #overlay .close {
+    position: fixed;
+    inset: 0;
+    display: block;
+    font-size: 0;
+  }
+
+  #panel {
+    display: none;
+    position: fixed;
+    inset: 24px 3vw;
+    overflow-y: auto;
+    z-index: var(--z-drawer);
+  }
+
+  #global #panel {
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #global #panel.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #overlay.visible {
+      transition: opacity var(--dur-base) var(--ease);
+    }
+
+    #global #panel {
+      transform: translateY(6px);
+    }
+
+    #global #panel.visible {
+      transform: none;
+      transition: opacity var(--dur-base) var(--ease),
+                  transform var(--dur-base) var(--ease);
+    }
+  }
+
+  /* === Popup (feed CSS selector preview iframe — opened by feed.js inline display:block) === */
+  #popup {
+    display: none;
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    z-index: var(--z-modal);
+  }
+
+  .popup-row {
+    display: table-row;
+    width: 100%;
+  }
+
+  #popup-iframe-container {
+    display: none;
+    height: 100%;
+  }
+
+  /* === Theme preview switcher in Display settings === */
+  .theme-preview-list {
+    list-style: none;
+  }
+
+  .theme-preview-list .preview-container:not(.picked) {
+    display: none;
+  }
+
+  /* === Stats toggle targets === */
+  .target-hidden {
+    display: none;
+  }
+
+  /* === Drag-and-drop states === */
+  .drag-hover {
+    outline: 2px dashed var(--accent-solid);
+    outline-offset: -2px;
+  }
+
+  /* === Print === */
+  @media print {
+    header.header,
+    nav.nav_menu,
+    nav.aside,
+    #nav_entries,
+    #aurora-splitter,
+    #aurora-reader-empty,
+    #aurora-lightbox,
+    .aurora-copy-btn,
+    #overlay:not(.visible),
+    #panel:not(.visible),
+    #slider,
+    #close-slider,
+    #notification,
+    main#stream:not(.hide_posts) .flux_header,
+    main#stream.hide_posts:has(.flux.active) .flux_header,
+    main#stream.hide_posts:has(.flux.active) .transition,
+    #panel.visible:has(.flux.active) .flux_header,
+    #panel.visible:has(.flux.active) .transition,
+    .flux footer,
+    .stream-footer,
+    .dropdown-close {
+      display: none !important;
+    }
+
+    html.slider-active {
+      overflow: visible !important;
+    }
+
+    body {
+      display: block !important;
+      background: #fff !important;
+      color: #000 !important;
+    }
+
+    main#stream {
+      width: 100% !important;
+      border: 0 !important;
+      padding: 0 !important;
+      background: #fff !important;
+    }
+
+    /* Global view with open article modal (#overlay.visible / #panel.visible):
+     * hide background category cards and unfix overlay/panel so long articles
+     * paginate completely across multiple pages instead of truncating to page 1. */
+    body.global:has(#panel.visible) main#stream.global,
+    body.global:has(#panel.visible) #overlay > a.close,
+    body.global:has(#panel.visible) #overlay > a.close::before,
+    body.global:has(#panel.visible) #panel > nav.nav_menu {
+      display: none !important;
+    }
+
+    body.global #overlay.visible,
+    body.global #panel.visible {
+      position: static !important;
+      inset: auto !important;
+      width: 100% !important;
+      max-width: none !important;
+      height: auto !important;
+      overflow: visible !important;
+      background: #fff !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    article.flux_content {
+      position: static !important;
+      overflow: visible !important;
+      height: auto !important;
+      width: 100% !important;
+      background: #fff !important;
+    }
+
+    /* Ink-friendly code blocks and clean page-break hygiene */
+    article.flux_content .text pre {
+      background: #f6f6f6 !important;
+      color: #111 !important;
+      border: 1px solid #ccc !important;
+      white-space: pre-wrap !important;
+      overflow-wrap: anywhere !important;
+      overflow-x: visible !important;
+      break-inside: avoid;
+    }
+
+    article.flux_content .text pre code {
+      color: #111 !important;
+    }
+
+    .table-wrapper {
+      overflow: visible !important;
+    }
+
+    .content .text table,
+    article.flux_content .text table {
+      display: table !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      table-layout: auto !important;
+    }
+
+    .content .text .table-wrapper th,
+    .content .text th,
+    .content .text td,
+    article.flux_content .text .table-wrapper th,
+    article.flux_content .text th,
+    article.flux_content .text td {
+      min-width: 0 !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+    }
+
+    article.flux_content .text h1,
+    article.flux_content .text h2,
+    article.flux_content .text h3,
+    article.flux_content .text h4 {
+      break-after: avoid;
+    }
+
+    article.flux_content .text blockquote,
+    article.flux_content .text figure,
+    article.flux_content .text img {
+      break-inside: avoid;
+    }
+  }
+}
+
+/* HTML [hidden] state always outranks layered component/layout display rules (no !important needed) */
+[hidden] {
+  display: none;
+}

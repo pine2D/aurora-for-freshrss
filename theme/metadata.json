@@ -1,0 +1,20 @@
+{
+	"name": "Aurora",
+	"author": "pine2D",
+	"description": "A warm, paper-inspired FreshRSS theme with adjustable reading panes, dark mode and a compact mobile layout.",
+	"version": "3.1.0",
+	"files": [
+		"00-layers.css",
+		"01-mechanics.css",
+		"02-tokens.css",
+		"03-base-layout.css",
+		"04-components.css",
+		"05-views.css",
+		"06-enhancements.css",
+		"aurora.js"
+	],
+	"theme-color": {
+		"light": "#FBF9F4",
+		"dark": "#1D1B18"
+	}
+}

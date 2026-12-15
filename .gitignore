@@ -1,0 +1,33 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Logs / temp
+*.log
+*.tmp
+.superpowers/
+
+# Playwright
+node_modules/
+tests/test-results/
+tests/playwright-report/
+tests/playwright/.cache/
+tests/.auth/
+tests/.shots/
+tests/_artifacts/
+tests/sandbox/.cache/
+.playwright-mcp/
+
+# Local settings and generated files
+.env*
+!.env.example
+dist/
+.claude/
+.codex/
+.agents/
+.aws/

@@ -1,0 +1,89 @@
+# Aurora v3 Verification Suite
+
+Aurora v3 validates directly against **real FreshRSS 1.31.0 DOM** (no static HTML mockups) plus a fast PostCSS static invariant gate.
+
+## Prerequisites
+
+Use Node.js 22 on Linux or WSL2 (Linux filesystem), Docker Compose v2, curl, tar, Python 3.9+, unzip and Poppler. CI runs on Ubuntu. Static checks do not need Docker. Browser tests download Playwright engines, the FreshRSS image and a pinned MarkPreviousAsRead extension unless cached. Use disposable test credentials only.
+
+Each checkout owns a separate Compose project. **Reset and down delete that project’s test data.** For parallel checkouts set a distinct V3_TEST_PORT for each shell. Use npm scripts for all sandbox operations. V3_SHOT_DIR overrides the default screenshot root.
+
+```bash
+npm ci
+# If your npm policy skips lifecycle scripts, install the local commit hook explicitly.
+npm run prepare
+npx playwright install chromium firefox webkit
+```
+
+> Batch 2 PDF pagination verification (`tests/v3-batch2-verify.mjs`) also requires `pdftotext` (`poppler-utils`) in `PATH`.
+
+## 1. Static CSS, JS & Token Gate + Gate Self-Tests (no container)
+
+`.husky/pre-commit` automatically runs `npm run audit:static` on every commit (fast static gate, ~50ms). Run `npm run test:gates` whenever changing static rules, invariants, or sandbox target parsing:
+
+```bash
+npm run audit:static   # Run on every commit via .husky/pre-commit
+npm run test:gates     # Positive/negative unit tests for Rules 1–17, UI invariants, target resolver, metadata sync
+```
+
+Checks 17 static invariants (`tests/v3-static-check.mjs`), backed by positive/negative unit tests (`tests/v3-static-check.test.mjs`, `tests/v3-ui-invariants.test.mjs`, `tests/v3-test-helpers.test.mjs`):
+1. `theme/metadata.json` valid JSON object, zero `_frss.css`, all manifest files exist
+2. Clean PostCSS syntax across all stylesheets
+3. Zero dead non-`darkMode_auto` `darkMode_*` selectors (FreshRSS 1.31.0 only emits `html.darkMode_auto` or nothing)
+4. Zero ambiguous `[src$="starred.svg"]` suffix selectors (must include leading `/`)
+5. Zero external `@import` font requests
+6. `!important` restricted to `01-mechanics.css` mobile hooks, `@media print`, and `prefers-reduced-motion`
+7. Same-`@layer` overlapping-`@media` state specificity inversion guard (skips mutually exclusive `:not(.X)` vs `.X` rules)
+8. Per-container composite `:focus-within` single-ring guard (each `:focus-within` box-shadow shell requires its own scoped, media-compatible inner `input`/`select`/`textarea` `:focus { box-shadow: none }`)
+9. Undefined CSS custom property `var(--*)` guard
+10. Motion hygiene guard (no `transition: all`, no layout-thrashing `width` transition on `.aside` or `#slider`)
+11. Manifest JavaScript syntax guard (`vm.Script` parse on every `.js` listed in `metadata.json`)
+12. Programmatic WCAG AA contrast guard (`>= 4.5:1`) on exact `:root` & `html.darkMode_auto` token pairs in `theme/02-tokens.css`
+13. Z-index token discipline (values outside local `-10..20` bounds must reference declared `--z-*` tokens from `02-tokens.css`; defining `--z-*` outside `02-tokens.css` is disallowed)
+14. Root-scope `:has()` performance guard (forbids `:has()` on `html`, `body`, or `:root` outside print-only `@media` so large-stream interactions never trigger full-document layout invalidation)
+15. `.flux` / `ul.flux_header` / `.dropdown.no-mobile` containing-block & PaintLayer guard (forbids non-reset `content-visibility`, `contain`, `transform`, `filter`, `will-change`, or `container-type` on list rows and sidebar gear dropdowns; `container-type: inline-size` remains restricted to leaf `li.item.titleAuthorSummaryDate`)
+16. Host CSS load-bearing contract & image raster guard (requires screen-scoped `html { height: 100% }` for FreshRSS `auto_load_more` and unlayered `[hidden] { display: none }` in `01-mechanics.css`; forbids non-`none` `filter` on scrolling article body `img`)
+17. `#stream` shallow `MutationObserver` guard (forbids `subtree: true` on `#stream` observers in `aurora.js` so streaming extension writes inside `article.flux_content` never wake list-row observers)
+
+## 2. Reproducible Isolated Sandbox & Live Browser Suites (~30 Routes)
+
+Start a clean, deterministic FreshRSS 1.31.0 sandbox bound strictly to `127.0.0.1:18082` (isolated volume `aurora_sandbox_data`, never touches production `:8082`):
+
+```bash
+# Bring up (or cleanly rebuild) the isolated FreshRSS 1.31.0 sandbox with deterministic seed data
+npm run sandbox:reset
+
+# Run static gate + all live suites sequentially (writes screenshots to tests/.shots/)
+V3_TEST_URL=http://127.0.0.1:18082 npm run verify:all
+
+# Tear down the isolated sandbox container & volume when finished
+npm run sandbox:down
+```
+
+Environment overrides for `sandbox:*` and `verify:*`:
+- `V3_TEST_PORT` (default `18082`), `V3_TEST_URL` (default `http://127.0.0.1:18082`)
+- `V3_TEST_USER` (default `tester`), `V3_TEST_PASS` (default `testpass`)
+- `V3_FRESHRSS_IMAGE` (auto-detects local `1.31.0` image, otherwise pulls `freshrss/freshrss:1.31.0`)
+- `V3_EXTENSIONS_DIR` (optional offline directory copy containing `xExtension-MarkPreviousAsRead/` with `0755`/`0644` world-readable modes so container Apache `www-data` can traverse the `:ro` bind-mount; use a dedicated single-extension copy rather than loosening permissions on a shared extensions folder)
+
+Or run a single batch:
+
+```bash
+npm run verify:b1   # Core 3-pane, splitter, reader 4 widths, mobile 375/414px, relative time & hover actions
+npm run verify:b2   # Global view & #panel, dynamic tags, dropdowns, MarkPreviousAsRead, search, tags
+npm run verify:b3   # Configure (x8), profile, subscriptions, category/feed update, mobile settings drawer
+npm run verify:b4       # Extensions, stats (x4), import/export, bookmarklet, logs, about, reauth, admin, 404
+npm run verify:perf     # Hover, V2EX tables, dark images, simulated extension writes, live dates and Reader updates
+npm run verify:engines  # Sequential Firefox & WebKit cross-engine core smoke suite
+```
+
+> Note: Batch 2 intentionally accepts one `MarkPreviousAsRead` confirmation dialog in feed #1 to verify same-feed scoping, so run `npm run sandbox:reset` before re-running `npm run verify:all`.
+
+The hover probe observes the class on `ul.flux_header` through a rapid sweep, a real dwell and a wheel scroll with the pointer stationary. It must see both positive activations. CDP style, layout, script and task durations are diagnostic and can overlap. CI gates on behavior and counts. The streaming fixture runs without the AI extension and tests the theme's own observers. Reader checks include a second enhancement pass and late additions to an existing article.
+
+## 3. Shared Interactive Geometry Invariants (`tests/v3-ui-invariants.mjs`)
+
+- `checkPseudoOverlayMutualExclusion` — hover overlays (e.g. sidebar gear) never collide with `::before`/`::after` status dots
+- `checkRowVerticalAlignment` — horizontal row items share vertical centerline within `<= 1.5px`
+- `checkNoControlOverlap` — visible sibling interactive controls never overlap, and fails if fewer than `minCount` (default `2`) or any `requiredSelectors` are missing
+- `checkSingleFocusRing` — focusing an input inside a composite `.stick` shell produces exactly 1 focus-ring owner

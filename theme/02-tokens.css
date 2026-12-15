@@ -1,0 +1,200 @@
+@charset "UTF-8";
+/* ==========================================================================
+ * Aurora v3 — 02-tokens.css
+ * Locked Palette: Refined Paper (清透亚麻米纸 + 深松针绿 / 深暖炭纸 + 松针绿)
+ * All paired text/surface and button label/fill ratios clear WCAG AA (>= 4.5:1).
+ *
+ * Dark mode strictly honors FreshRSS 1.31.0 contract:
+ *   - darkMode=auto -> html.darkMode_auto + prefers-color-scheme: dark
+ *   - darkMode=no   -> no darkMode_* class -> ALWAYS stays light
+ * ========================================================================== */
+
+@layer tokens {
+  :root {
+    /* === Typography (zero external network requests, zero SimSun fallback) === */
+    --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "MiSans",
+                 "HarmonyOS Sans SC", "PingFang SC", "Hiragino Sans GB",
+                 "Noto Sans SC", "Microsoft YaHei UI", "Segoe UI",
+                 system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", "Fira Code",
+                 ui-monospace, Consolas, monospace;
+
+    /* 4 practical typographic scales — rem-based so root browser/CustomCSS font scaling works proportionally */
+    --fs-h1:      1.5rem;      /* 24px @ 16px */
+    --fs-h2:      1.1875rem;   /* 19px @ 16px */
+    --fs-h3:      1rem;        /* 16px @ 16px */
+    --fs-body:    0.96875rem;  /* 15.5px @ 16px */
+    --fs-list:    0.84375rem;  /* 13.5px @ 16px */
+    --fs-ui:      0.8125rem;   /* 13px @ 16px */
+    --fs-meta:    0.75rem;     /* 12px @ 16px */
+    --fs-code:    0.8125rem;   /* 13px @ 16px */
+
+    /* === Spacing (4px grid) === */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 24px;
+    --sp-6: 32px;
+    --sp-7: 48px;
+
+    /* === Radii === */
+    --r-sm:   4px;
+    --r-md:   6px;
+    --r-lg:   10px;
+    --r-pill: 9999px;
+
+    /* === Motion === */
+    --dur-press: 80ms;
+    --dur-fast:  110ms;
+    --dur-base:  160ms;
+    --dur-panel: 180ms;
+    --ease:      cubic-bezier(0.2, 0, 0, 1);
+
+    /* === Layout dimensions === */
+    --chrome-h:       46px;
+    --aside-w:        240px;
+    --aside-actual-w: var(--aside-w);
+    --list-w-pref:    clamp(320px, 31vw, 460px);
+    --list-w:         var(--list-w-pref);
+    --control-h:      32px;
+    --input-h:        34px;
+
+    /* === 5-Tier Z-index scale === */
+    --z-reader:             10;
+    --z-chrome:             30;
+    --z-splitter:           35;
+    --z-drawer-backdrop:   100;
+    --z-drawer:            110;
+    --z-slider-backdrop:   200;
+    --z-slider:            210;
+    --z-dropdown-backdrop: 300;
+    --z-dropdown:          310;
+    --z-modal:             350;
+    --z-toast:             400;
+    --z-lightbox:          420;
+
+    /* === Color: Light (Refined Paper — Linen & Forest Pine) === */
+    --bg-canvas:        #FBF9F4;
+    --bg-rail:          #F2EEE5;
+    --bg-list:          #F6F3EB;
+    --bg-surface:       #FFFDF9;
+    --bg-hover:         #E9E3D6;
+    --bg-press:         #DFD8C8;
+    --bg-active:        #E4EFE9;
+    --bg-code:          #EFEAE0;
+    --bg-pre:           #1E1C19;
+    --fg-pre:           #ECE7DD;
+    --backdrop:         rgba(24, 22, 18, 0.36);
+
+    --text-primary:     #1F1D1A;   /* on #FBF9F4: 15.98:1 */
+    --text-secondary:   #4B463D;   /* on #FBF9F4:  8.52:1 */
+    --text-muted:       #666054;   /* on #F6F3EB:  5.63:1 */
+    --text-read:        #6B6458;   /* on #F6F3EB:  5.21:1 */
+
+    --border-subtle:    #E3DCCE;
+    --border-strong:    #CAC1B0;
+
+    --accent-solid:       #22684F; /* #fff contrast: 6.64:1 */
+    --accent-solid-hover: #1A523E; /* #fff contrast: 9.02:1 */
+    --accent-text:        #1E5E47; /* on #FBF9F4:    7.26:1 */
+    --on-accent:          #FFFFFF;
+    --accent-soft:        rgba(34, 104, 79, 0.11);
+    --focus-ring:         rgba(34, 104, 79, 0.36);
+
+    --danger-solid:       #C62828; /* #fff contrast: 5.62:1 */
+    --danger-solid-hover: #A51D1D;
+    --danger-text:        #B71C1C;
+    --on-danger:          #FFFFFF;
+    --danger-soft:        rgba(198, 40, 40, 0.09);
+
+    --success-text:       #166534;
+    --success-soft:       rgba(22, 101, 52, 0.09);
+    --warn-text:          #92400E;
+    --warn-soft:          rgba(146, 64, 14, 0.10);
+
+    --shadow-pop:    0 2px 6px rgba(24, 20, 14, 0.08),
+                     0 12px 32px rgba(24, 20, 14, 0.12);
+    --shadow-drawer: 0 8px 36px rgba(24, 20, 14, 0.18);
+
+    --icon-filter: none;
+    --icon-opacity: 0.72;
+    --icon-opacity-strong: 0.94;
+    --list-icon-opacity: 0.28;       /* Whisper-quiet resting opacity for touch/inline row icons (starred gold stays 1) */
+    --list-icon-opacity-hover: 0.92;
+    --scrollbar-thumb: rgba(31, 29, 26, 0.18);
+    --scrollbar-thumb-hover: rgba(31, 29, 26, 0.34);
+
+    color-scheme: light;
+  }
+
+  /* === Color: Dark (Refined Paper — Warm Charcoal & Pine Mist) === */
+  /* Scoped to `screen` so printing under dark OS cleanly inherits high-contrast light tokens. */
+  @media screen and (prefers-color-scheme: dark) {
+    html.darkMode_auto {
+      --bg-canvas:        #1D1B18;
+      --bg-rail:          #161411;
+      --bg-list:          #191714;
+      --bg-surface:       #26231F;
+      --bg-hover:         #2B2722;
+      --bg-press:         #36312A;
+      --bg-active:        #1C2F27;
+      --bg-code:          #2A2621;
+      --bg-pre:           #13110F;
+      --fg-pre:           #EAE4D8;
+      --backdrop:         rgba(0, 0, 0, 0.56);
+
+      --text-primary:     #E8E3D9; /* on #1D1B18: 13.44:1 */
+      --text-secondary:   #B9B2A4; /* on #1D1B18:  8.11:1 */
+      --text-muted:       #9C9485; /* on #191714:  5.95:1 | on hover: 4.94:1 | on active: 4.71:1 */
+      --text-read:        #989082; /* on #191714:  5.66:1 | on hover: 4.69:1 */
+
+      --border-subtle:    #2F2B25;
+      --border-strong:    #443E35;
+
+      --accent-solid:       #277458; /* #fff contrast: 5.64:1 */
+      --accent-solid-hover: #2C8162; /* #fff contrast: 4.75:1 */
+      --accent-text:        #72C9A6; /* on #1D1B18:    8.69:1 */
+      --on-accent:          #FFFFFF;
+      --accent-soft:        rgba(114, 201, 166, 0.14);
+      --focus-ring:         rgba(114, 201, 166, 0.44);
+
+      --danger-solid:       #C62828;
+      --danger-solid-hover: #D83434;
+      --danger-text:        #F28B82;
+      --on-danger:          #FFFFFF;
+      --danger-soft:        rgba(242, 139, 130, 0.14);
+
+      --success-text:       #7AD89D;
+      --success-soft:       rgba(122, 216, 157, 0.12);
+      --warn-text:          #F4C36B;
+      --warn-soft:          rgba(244, 195, 107, 0.12);
+
+      --shadow-pop:    0 4px 12px rgba(0, 0, 0, 0.36),
+                       0 16px 40px rgba(0, 0, 0, 0.48);
+      --shadow-drawer: 0 12px 44px rgba(0, 0, 0, 0.56);
+
+      --icon-filter: invert(1);
+      --icon-opacity: 0.78;
+      --icon-opacity-strong: 0.96;
+      --list-icon-opacity: 0.30;       /* Whisper-quiet resting opacity for touch/inline row icons (starred gold stays 1) */
+      --list-icon-opacity-hover: 0.88;
+      --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+      --scrollbar-thumb-hover: rgba(255, 255, 255, 0.30);
+
+      color-scheme: dark;
+    }
+  }
+
+  /* Zero out motion tokens under reduced-motion so native pseudo-elements
+   * (::picker-icon, ::file-selector-button) not matched by * / ::before / ::after
+   * also resolve to 0ms transitions. */
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --dur-press: 0ms;
+      --dur-fast:  0ms;
+      --dur-base:  0ms;
+      --dur-panel: 0ms;
+    }
+  }
+}
