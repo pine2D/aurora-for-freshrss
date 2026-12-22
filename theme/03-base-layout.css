@@ -493,6 +493,10 @@
       border-top: 1px solid var(--border-subtle);
     }
 
+    html:not(.aurora-3pane) #aurora-splitter {
+      display: none;
+    }
+
     #aurora-splitter {
       position: fixed;
       top: var(--chrome-h);

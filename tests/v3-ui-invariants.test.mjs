@@ -104,3 +104,93 @@ test('UI invariants catch zero-match, escaped required controls, real overlaps, 
     await browser.close();
   }
 });
+
+test('Desktop #aurora-splitter hides on runtime folded->expanded switch and mounts on expanded->folded switch', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { resolve, dirname } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const css = ['00-layers.css', '01-mechanics.css', '02-tokens.css', '03-base-layout.css']
+    .map((f) => readFileSync(resolve(root, 'theme', f), 'utf8'))
+    .join('\n');
+  const js = readFileSync(resolve(root, 'theme', 'aurora.js'), 'utf8');
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+
+    // Case A: boot folded (3-pane) -> switch to expanded -> switch back to folded
+    await page.setContent(`
+      <!DOCTYPE html>
+      <html class="theme_Aurora" lang="zh-CN">
+      <head><style>${css}</style></head>
+      <body class="normal">
+        <div id="global">
+          <nav id="aside_feed" class="aside aside_feed"><ul id="sidebar"></ul></nav>
+          <nav class="nav_menu"></nav>
+          <header class="header"></header>
+          <main id="stream" class="hide_posts"><div class="flux"><article class="flux_content">body</article></div></main>
+        </div>
+      </body>
+      </html>
+    `);
+    await page.addScriptTag({ content: js });
+
+    const foldedState = await page.evaluate(() => {
+      const s = document.getElementById('aurora-splitter');
+      return {
+        is3Pane: document.documentElement.classList.contains('aurora-3pane'),
+        display: s ? getComputedStyle(s).display : 'missing',
+      };
+    });
+    assert.equal(foldedState.is3Pane, true);
+    assert.equal(foldedState.display, 'block');
+
+    const expandedState = await page.evaluate(async () => {
+      document.getElementById('stream').classList.remove('hide_posts');
+      await Promise.resolve();
+      const s = document.getElementById('aurora-splitter');
+      const hit = document.elementFromPoint(560, 300);
+      return {
+        is3Pane: document.documentElement.classList.contains('aurora-3pane'),
+        display: s ? getComputedStyle(s).display : 'missing',
+        hitSplitter: hit ? hit.id === 'aurora-splitter' : false,
+      };
+    });
+    assert.equal(expandedState.is3Pane, false);
+    assert.equal(expandedState.display, 'none');
+    assert.equal(expandedState.hitSplitter, false);
+
+    // Case B: boot expanded (no .hide_posts) -> dynamically enable .hide_posts (e.g. QuickCollapse)
+    await page.setContent(`
+      <!DOCTYPE html>
+      <html class="theme_Aurora" lang="en">
+      <head><style>${css}</style></head>
+      <body class="normal">
+        <div id="global">
+          <nav id="aside_feed" class="aside aside_feed"><ul id="sidebar"></ul></nav>
+          <nav class="nav_menu"></nav>
+          <header class="header"></header>
+          <main id="stream"><div class="flux"><article class="flux_content">body</article></div></main>
+        </div>
+      </body>
+      </html>
+    `);
+    await page.addScriptTag({ content: js });
+    assert.equal(await page.evaluate(() => document.getElementById('aurora-splitter')), null);
+
+    const dynamicFolded = await page.evaluate(async () => {
+      document.getElementById('stream').classList.add('hide_posts');
+      await Promise.resolve();
+      const s = document.getElementById('aurora-splitter');
+      return {
+        is3Pane: document.documentElement.classList.contains('aurora-3pane'),
+        display: s ? getComputedStyle(s).display : 'missing',
+      };
+    });
+    assert.equal(dynamicFolded.is3Pane, true);
+    assert.equal(dynamicFolded.display, 'block');
+  } finally {
+    await browser.close();
+  }
+});

@@ -727,10 +727,12 @@ async function main() {
       stream.classList.remove('hide_posts');
       const arts = [...document.querySelectorAll('#stream .flux > article.flux_content')];
       const visStatic = arts.filter((a) => getComputedStyle(a).display !== 'none' && getComputedStyle(a).position === 'static').length;
-      return { total: arts.length, visStatic };
+      const splitter = document.getElementById('aurora-splitter');
+      const splitterDisplay = splitter ? getComputedStyle(splitter).display : 'missing';
+      return { total: arts.length, visStatic, splitterDisplay };
     });
-    check('Expanded stream preference (no .hide_posts) falls back to inline single-column flow',
-      expandedFallback.total >= 5 && expandedFallback.visStatic === expandedFallback.total,
+    check('Expanded stream preference (no .hide_posts) falls back to inline single-column flow & hides splitter',
+      expandedFallback.total >= 5 && expandedFallback.visStatic === expandedFallback.total && expandedFallback.splitterDisplay === 'none',
       JSON.stringify(expandedFallback));
 
     const short13Flux = page.locator('#stream .flux', { hasText: '短文多标签菜单裁切回归样张' }).first();
@@ -758,10 +760,15 @@ async function main() {
     });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(100);
-    await page.evaluate(() => {
+    const restoredSplitter = await page.evaluate(() => {
       document.getElementById('stream').classList.add('hide_posts');
       window.scrollTo(0, 0);
+      const splitter = document.getElementById('aurora-splitter');
+      return splitter ? getComputedStyle(splitter).display : 'missing';
     });
+    check('Restoring .hide_posts restores 3-pane splitter visibility',
+      restoredSplitter !== 'none' && restoredSplitter !== 'missing',
+      JSON.stringify({ restoredSplitter }));
     check('Expanded stream short 13-tag article opens footer menu unclipped (13/13 hit-testable)',
       expandedTagsHit.total === 13 && expandedTagsHit.hitCount === 13 && expandedTagsHit.top >= 0 && expandedTagsHit.bottom <= 900,
       JSON.stringify(expandedTagsHit));

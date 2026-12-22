@@ -186,7 +186,11 @@
       }
 
       if (stream) {
-        const streamClassMo = new MutationObserver(syncRootLayoutState);
+        const streamClassMo = new MutationObserver(function () {
+          syncRootLayoutState();
+          initSplitter();
+          scheduleSyncSplitterAria();
+        });
         streamClassMo.observe(stream, { attributes: true, attributeFilter: ['class'] });
 
         if (emptyReaderEl) {

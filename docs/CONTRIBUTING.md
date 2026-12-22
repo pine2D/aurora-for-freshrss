@@ -63,6 +63,6 @@ See [test prerequisites](../tests/README.md) before starting.
 
 ## Release archive
 
-Run `npm run package:theme` using Python 3.9+ with zlib. The manifest, package and lockfile must agree on the release version. Update the reviewed asset list in `scripts/package_theme.py` when adding or removing files. Run `python3 -B tests/package_test.py` to check the archive safeguards.
+Run `npm run package:theme` using Python 3.9+ with zlib. The manifest, package and lockfile must agree on the release version. Update the reviewed asset list in `scripts/package_theme.py` when adding or removing files. Run `python3 -B tests/package_test.py` to check the archive safeguards. To reproduce an already-published release archive and its `.zip.sha256` digest byte-for-byte, check out the corresponding release tag (for example `v3.1.0`) first; post-tag commits on `main` target the next release.
 
 From `dist/`, run `sha256sum -c Aurora-*.zip.sha256`. Extract the ZIP into a disposable FreshRSS installation and check the theme selector, desktop and mobile views before distributing it. Keep generated files out of Git.
