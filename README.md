@@ -13,8 +13,8 @@ A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, a three-
 - Keep your feeds, article list and current story side by side. Drag the divider to resize the list.
 - Narrow lists wrap long headlines onto a second line. On phones, tap the source beside the date to filter by feed. [User CSS recipes](docs/CUSTOM_CSS.md#8-scan-a-busy-list--快速扫读) add unread counts and desktop feed icons.
 - In the three-pane view, choose **Focus** at the bottom of the article to hide both lists. Use `j` and `k` to switch articles. Choose **Exit focus** or press Escape to bring the lists back.
-- For longer articles, a thin line above the desktop toolbar shows how far you’ve read. Choose **Contents** to jump between sections when the article has at least three visible headings.
-- In the desktop reading pane, reopen an unfinished article in the same tab to pick up where you left off. Once you reach the end, it opens at the top again.
+- In the desktop three-pane view and Focus mode, a thin line above the article toolbar shows your progress through long reads. Choose **Contents** to jump between sections when the article has at least three visible headings.
+- In either layout, reopen an unfinished article in the same tab to pick up where you left off. Once you reach the end, it opens at the top again.
 - Switch between warm paper and charcoal with FreshRSS’s automatic dark mode.
 - Read mixed Chinese and English text at the same default size on desktop and mobile. Copy code in one click.
 - Follow a footnote within the article, even inside a collapsed section. When the note links back to your reference, press Enter to return.
