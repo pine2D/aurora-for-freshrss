@@ -161,8 +161,12 @@
   }
 
   .nav_menu .btn.active {
-    background: var(--accent-soft);
+    background: var(--bg-active);
     color: var(--accent-text);
+  }
+
+  .nav_menu .btn.active img.icon {
+    opacity: var(--icon-opacity-strong);
   }
 
   .nav_menu a.dropdown-toggle.active {
@@ -630,8 +634,8 @@
     justify-content: flex-start;
     gap: var(--sp-2);
     width: 100%;
-    min-height: 30px;
-    padding: 4px 10px;
+    min-height: 32px;
+    padding: 5px 10px;
     border-radius: var(--r-md);
     color: var(--text-primary);
     font-size: var(--fs-ui);
@@ -1212,10 +1216,13 @@
 
   main.post > h1,
   div.post > h1 {
-    margin: 0 0 var(--sp-4);
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
+    margin: 0 0 var(--sp-5);
+    font-size: clamp(1.25rem, 2vw, 1.5rem);
+    line-height: 1.3;
+    font-weight: 680;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
     color: var(--text-primary);
   }
 
@@ -1446,10 +1453,14 @@
 
   .form-group > .group-name {
     padding-top: 6px;
-    font-size: var(--fs-ui);
-    font-weight: 500;
-    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 550;
+    color: var(--text-primary);
     line-height: 1.4;
+  }
+
+  .form-group:focus-within > .group-name {
+    color: var(--accent-text);
   }
 
   .form-group > .group-controls {
@@ -1975,6 +1986,19 @@
 
     .theme-preview-list .preview-container.picked {
       flex-direction: column;
+      gap: var(--sp-3);
+    }
+
+    /* A desktop flex basis becomes height when the preview stacks. */
+    .theme-preview-list .preview {
+      flex-basis: auto;
+      min-height: 0;
+      width: min(100%, 13rem);
+    }
+
+    :is(.post, main.prompt) :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], textarea, select) {
+      font-size: max(16px, 1rem);
+      max-width: 100%;
     }
 
     .form-group > .group-controls > input[type="text"],

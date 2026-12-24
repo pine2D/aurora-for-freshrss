@@ -130,6 +130,15 @@ async function main() {
         JSON.stringify(st));
       await page.screenshot({ path: join(OUT, `stats-${slug}-1440-light.png`) });
       if (slug === 'index') {
+        const numbers = await page.locator('main.post .box-content > table tbody td.numeric').evaluateAll(cells => ({
+          count: cells.length,
+          aligned: cells.every(cell => {
+            const heading = cell.closest('table').tHead.rows[0].cells[cell.cellIndex];
+            return [cell, heading].every(el => getComputedStyle(el).textAlign === 'right')
+              && Math.abs(cell.getBoundingClientRect().right - heading.getBoundingClientRect().right) < 1;
+          }),
+        }));
+        check('Statistics align numeric values under their headings', numbers.count >= 8 && numbers.aligned, JSON.stringify(numbers));
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.waitForTimeout(120);
         await page.screenshot({ path: join(OUT, 'stats-index-1440-dark.png') });

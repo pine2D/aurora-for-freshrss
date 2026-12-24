@@ -383,6 +383,18 @@ async function main() {
     await mPage.goto(`${BASE}/i/?c=configure&a=display`, { waitUntil: 'networkidle' });
     await mPage.waitForTimeout(150);
     const mDispOv = await mPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const phoneDisplay = await mPage.evaluate(() => {
+      const image = document.querySelector('.theme-preview-list .picked .preview img');
+      const selects = [...document.querySelectorAll('main.post select')].filter(s => s.offsetHeight);
+      return {
+        gap: image.parentElement.offsetHeight - image.offsetHeight,
+        width: image.offsetWidth,
+        legible: selects.length > 0 && selects.every(s => parseFloat(getComputedStyle(s).fontSize) >= 16),
+      };
+    });
+    check('Phone theme preview fits its image and visible selectors use at least 16px',
+      phoneDisplay.gap >= 0 && phoneDisplay.gap <= 3 && phoneDisplay.width >= 160 && phoneDisplay.legible,
+      JSON.stringify(phoneDisplay));
     check('Mobile 375px configure/display (with 10-col table) zero page overflow', mDispOv <= 0, `overflowX=${mDispOv}`);
     await mPage.screenshot({ path: join(OUT, 'mobile-375-display-light.png') });
 
@@ -594,6 +606,26 @@ async function main() {
       if (btn) delete btn.dataset.state;
     });
     const copyBtnLoc = b3Page.locator('.flux.current.active .aurora-code-block > button.aurora-copy-btn').first();
+    // The forced click above leaves the pointer on the tinted hover state.
+    await b3Page.mouse.move(1, 1);
+    const copyColors = await copyBtnLoc.evaluate(btn => {
+      const block = btn.parentElement;
+      const old = block.getAttribute('style');
+      const transition = btn.style.transition;
+      try {
+        btn.style.transition = 'none';
+        block.style.setProperty('--fg-pre', '#111');
+        block.style.setProperty('--bg-pre', '#fff');
+        const style = getComputedStyle(btn);
+        return [style.color, style.backgroundColor];
+      } finally {
+        if (old === null) block.removeAttribute('style');
+        else block.setAttribute('style', old);
+        btn.style.transition = transition;
+      }
+    });
+    check('Copy button follows a custom light code palette',
+      copyColors[0] === 'rgb(17, 17, 17)' && copyColors[1] === 'rgb(255, 255, 255)', JSON.stringify(copyColors));
     await copyBtnLoc.focus();
     await b3Page.keyboard.press('Space');
     await b3Page.waitForFunction(() =>

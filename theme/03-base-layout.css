@@ -53,6 +53,15 @@
     transition: opacity var(--dur-fast) var(--ease);
   }
 
+  ::selection {
+    color: var(--on-accent);
+    background: var(--accent-solid);
+  }
+
+  :where(input, textarea, [contenteditable="true"]) {
+    caret-color: var(--accent-text);
+  }
+
   img.icon[src$="/starred.svg"],
   img.icon[src$="/error.svg"],
   img.icon[src$="/warning.svg"] {

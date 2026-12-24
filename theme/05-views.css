@@ -1237,11 +1237,13 @@
   article.flux_content .text a {
     color: var(--accent-text);
     text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
   }
 
   article.flux_content .text a:hover {
+    text-decoration-color: currentColor;
     text-decoration-thickness: 2px;
   }
 
@@ -1375,8 +1377,9 @@
     height: 25px;
     padding: 0 9px;
     border-radius: var(--r-sm);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(38, 35, 31, 0.88);
+    border: 1px solid var(--fg-pre);
+    border-color: color-mix(in srgb, var(--fg-pre) 32%, var(--bg-pre));
+    background: var(--bg-pre);
     color: var(--fg-pre);
     font-family: var(--font-sans);
     font-size: 0.75rem;
@@ -1402,24 +1405,26 @@
   }
 
   article.flux_content .text button.aurora-copy-btn:hover {
-    background: rgba(54, 49, 42, 0.96);
-    border-color: rgba(255, 255, 255, 0.34);
+    background: color-mix(in srgb, var(--fg-pre) 8%, var(--bg-pre));
+    border-color: currentColor;
   }
 
   article.flux_content .text button.aurora-copy-btn:focus-visible {
     opacity: 1;
-    outline: 2px solid #72C9A6;
+    outline: 2px solid var(--fg-pre);
     outline-offset: 2px;
   }
 
   article.flux_content .text button.aurora-copy-btn[data-state="copied"] {
-    color: #7AD89D;
-    border-color: rgba(122, 216, 157, 0.45);
+    color: var(--on-accent);
+    background: var(--accent-solid);
+    border-color: var(--accent-solid);
   }
 
   article.flux_content .text button.aurora-copy-btn[data-state="error"] {
-    color: #F28B82;
-    border-color: rgba(242, 139, 130, 0.45);
+    color: var(--on-danger);
+    background: var(--danger-solid);
+    border-color: var(--danger-solid);
   }
 
   .content .text .table-wrapper,
@@ -1883,7 +1888,7 @@
   main.post > .box > .box-title h2,
   main.post .stat > .box > .box-title h2 {
     margin: 0;
-    font-size: 13.5px;
+    font-size: 0.90625rem;
     font-weight: 650;
     color: var(--text-primary);
   }
@@ -2198,7 +2203,7 @@
     align-items: center;
     gap: 8px;
     padding: 10px 12px;
-    background: var(--bg-rail);
+    background: var(--bg-list);
     border-bottom: 1px solid var(--border-subtle);
   }
 
@@ -2455,8 +2460,8 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-2);
-    padding: 10px 14px;
-    background: var(--bg-rail);
+    padding: 14px 16px;
+    background: var(--bg-surface);
     border-bottom: 1px solid var(--border-subtle);
   }
 
@@ -2477,9 +2482,20 @@
     white-space: nowrap;
   }
 
-  main.post > .box > .box-content > table td.numeric,
-  main.post .stat > .box > .box-content > table td.numeric {
-    text-align: left;
+  /* FreshRSS statistics end in two numeric columns. Align the headings
+   * with these figures without changing ordinary text or feed tables. */
+  main.post .box-content > table:has(> tbody > tr > td.numeric + td.numeric:last-child) > thead th:nth-last-child(-n+2) {
+    text-align: right;
+  }
+
+  main.post .box-content > table tbody th {
+    background: transparent;
+    font-weight: 500;
+    font-size: var(--fs-ui);
+  }
+
+  main.post .box-content > table tbody tr:hover {
+    background: var(--bg-active);
   }
 
   main.post > .box > ul.box-content,
