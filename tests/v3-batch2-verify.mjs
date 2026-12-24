@@ -9,6 +9,7 @@
  *  - Advanced Search form, Search results, Tag management + #slider edit drawer
  *  - Desktop (1440x900) + Mobile (375x812) light/dark + interactive invariants
  */
+import { checkReadingActions, checkReadingFallbacks } from './v3-reading-actions.mjs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import {
@@ -44,6 +45,8 @@ async function main() {
     await page.waitForSelector('.flux.current.active > article.flux_content', { state: 'visible', timeout: 5000 });
     await page.waitForSelector('.flux.current.active footer .mark-previous-as-read a', { state: 'visible', timeout: 5000 });
     await page.waitForTimeout(150);
+
+    await checkReadingActions(page, check, 'Chromium');
 
     // 1A. Footer bar alignment, single-line fit & non-overlap (with MarkPreviousAsRead injected)
     const footerOverlap = await checkNoControlOverlap(
@@ -228,6 +231,9 @@ async function main() {
     await page.locator('.flux.current.active footer .mark-previous-as-read a').click();
     await page.waitForTimeout(450);
 
+    const markFeedback = await page.locator('.flux.current.active footer .mark-previous-as-read a').evaluate(el =>
+      /\d/.test(el.title) && el.title === el.textContent.trim() && el.title === el.getAttribute('aria-label'));
+    check('MarkPreviousAsRead exposes the updated count to keyboard and screen reader users', markFeedback);
     const afterAccept = await page.evaluate(() => {
       const target = document.querySelector('#stream .flux.current.active');
       const feedId = target.dataset.feed;
@@ -271,6 +277,8 @@ async function main() {
       JSON.stringify(clipFeedback));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(100);
+
+    await checkReadingFallbacks(page, check);
 
     // =========================================================================
     // 2. Global View (1440x900) + #overlay/#panel + 2-Step Escape Hierarchy

@@ -432,6 +432,29 @@
       z-index: var(--z-reader);
     }
 
+    @media screen {
+      /* Preserve row offsets for native j/k and the user's two saved column
+       * widths. Only the open article is visible and reachable in the stream. */
+      body.normal.aurora-focus #aside_feed,
+      body.normal.aurora-focus #nav_entries,
+      body.normal.aurora-focus #aurora-splitter,
+      body.normal.aurora-focus #aurora-reader-empty,
+      body.normal.aurora-focus footer.main-footer {
+        display: none;
+      }
+
+      body.normal.aurora-focus main#stream.hide_posts {
+        visibility: hidden;
+      }
+
+      html:not([dir="rtl"]):not(.aurora-ext-threepanes) body.normal.aurora-focus main#stream.hide_posts .flux.current.active > article.flux_content {
+        --reader-w: 100vw;
+        visibility: visible;
+        left: 0;
+        box-shadow: none;
+      }
+    }
+
     /* Programmatic focus handoff on keyboard open must not paint a full-pane outline */
     article.flux_content:focus {
       outline: none;

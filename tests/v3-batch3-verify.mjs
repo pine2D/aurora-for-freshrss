@@ -15,6 +15,7 @@ import {
   login,
 } from './v3-test-helpers.mjs';
 import { contrastRatio } from './v3-static-check.mjs';
+import { checkSeededReading } from './v3-reading-actions.mjs';
 import { checkGallery, checkGalleryTouch } from './v3-lightbox.mjs';
 import {
   checkRowVerticalAlignment,
@@ -707,9 +708,11 @@ async function main() {
       JSON.stringify({ imgGuards, kbImgRoundTrip }));
 
     await checkGallery(b3Page, check, 'Chromium');
+    await checkSeededReading(b3Page, check);
 
     // Reader view background wheel scroll lock while lightbox is open (B4)
     await b3Page.goto(`${BASE}/i/?a=reader&state=3`, { waitUntil: 'networkidle' });
+    check('Native Reader keeps the host footer', await b3Page.locator('.aurora-focus-toggle, .aurora-actions').count() === 0);
     const readerFigImg = b3Page.locator('article.flux_content .text figure img').first();
     await readerFigImg.scrollIntoViewIfNeeded();
     await b3Page.evaluate(() => window.scrollBy(0, 120));

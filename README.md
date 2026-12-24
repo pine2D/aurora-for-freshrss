@@ -11,6 +11,7 @@ A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, a three-
 ## Reading with Aurora
 
 - Keep your feeds, article list and current story side by side. Drag the divider to resize the list.
+- In the three-pane view, choose **Focus** at the bottom of the article to hide both lists. Use `j` and `k` to switch articles. Choose **Exit focus** or press Escape to bring the lists back.
 - Switch between warm paper and charcoal with FreshRSS’s automatic dark mode.
 - Read mixed Chinese and English text at the same default size on desktop and mobile. Copy code in one click.
 - Open an image to scroll through a tall illustration. Use the arrows or swipe sideways to browse other images in the same article.

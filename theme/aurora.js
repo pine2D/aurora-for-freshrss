@@ -10,7 +10,8 @@
  * 4. Compact relative timestamps in article list rows (absolute short dates extract
  *    host ISO calendar fields while keeping full exact dates in `aria-label` / `title`
  *    and in the reading pane header/footer).
- * 5. Progressive article enhancements: top-level .table-wrapper, code-block one-click copy
+ * 5. Adaptive actions and temporary focus reading in the folded desktop stream.
+ * 6. Progressive article enhancements: top-level .table-wrapper, code-block one-click copy
  *    button (with non-secure HTTP fallback), standalone image zoom lightbox, and Global
  *    #overlay / #panel modal keyboard focus loop + background `inert` isolation.
  */
@@ -177,7 +178,10 @@
     if (typeof MutationObserver === 'function') {
       const asides = document.querySelectorAll('.aside');
       if (asides.length) {
-        const asideStateMo = new MutationObserver(function () {
+        const asideStateMo = new MutationObserver(function (records) {
+          if (document.body.classList.contains('aurora-focus') && records.some(r => r.target.id === 'aside_feed')) {
+            setReadingFocus(false);
+          }
           syncRootLayoutState();
           scheduleSyncSplitterAria();
         });
@@ -190,6 +194,7 @@
         const streamClassMo = new MutationObserver(function () {
           syncRootLayoutState();
           initSplitter();
+          syncReadingActions();
           scheduleSyncSplitterAria();
         });
         streamClassMo.observe(stream, { attributes: true, attributeFilter: ['class'] });
@@ -197,7 +202,10 @@
         if (emptyReaderEl) {
           // Shallow direct-child observation ONLY: toggling .active/.current or mutating
           // inside article.flux_content never wakes this observer.
-          const streamFluxMo = new MutationObserver(syncEmptyReaderPrompt);
+          const streamFluxMo = new MutationObserver(function () {
+            syncEmptyReaderPrompt();
+            if (reading && !reading.article.isConnected) syncReadingActions();
+          });
           streamFluxMo.observe(stream, { childList: true, subtree: false });
         }
       }
@@ -1404,6 +1412,209 @@
     });
   }
 
+  // Only the open desktop article owns an enhanced footer. Keep host links, icon
+  // swaps, :target menus and extension listeners on their original elements.
+  const readingDesktop = window.matchMedia('(min-width: 841px)');
+  let reading = null;
+
+  function readingLabels() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) {
+      return ['專注', '退出專注', '專注閱讀', '退出專注閱讀', '原文', '標示為已讀', '標示為未讀', '加入收藏', '取消收藏'];
+    }
+    if (lang.startsWith('zh')) {
+      return ['专注', '退出专注', '专注阅读', '退出专注阅读', '原文', '设为已读', '设为未读', '加入收藏', '取消收藏'];
+    }
+    return ['Focus', 'Exit focus', 'Focus reading', 'Exit focus reading', 'Original', 'Mark as read', 'Mark as unread', 'Add to favourites', 'Remove from favourites'];
+  }
+
+  function setReadingFocus(on) {
+    if (!reading) return;
+    const art = reading.article;
+    // Track a point in the visible paragraph or illustration across reflow.
+    // At either end, stay pinned there even if wrapping changes the page count.
+    const top = art.scrollTop;
+    const end = top + art.clientHeight >= art.scrollHeight - 1;
+    const box = art.getBoundingClientRect();
+    const y = box.top + 40;
+    const hit = document.elementFromPoint(box.left + box.width / 2, y);
+    const anchor = hit && hit.closest('p, li, h1, h2, h3, h4, h5, h6, table, pre, figure, img, blockquote, details');
+    const node = anchor && art.contains(anchor) ? anchor : art.querySelector(':scope > .content');
+    const before = node && node.getBoundingClientRect();
+    document.body.classList.toggle('aurora-focus', on);
+    reading.refresh();
+    if (top < 1) art.scrollTop = 0;
+    else if (end) art.scrollTop = art.scrollHeight;
+    else if (before && before.height) {
+      const after = node.getBoundingClientRect();
+      art.scrollTop += after.top + (y - before.top) * after.height / before.height - y;
+    }
+  }
+
+  function mountReadingActions(article, bar) {
+    const row = article.parentElement;
+    const labels = readingLabels();
+    const link = bar.querySelector(':scope > .link > a');
+    const original = document.createElement('span');
+    original.textContent = labels[4];
+    if (link) link.appendChild(original);
+
+    const item = document.createElement('li');
+    item.className = 'item aurora-focus-item';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'aurora-focus-toggle';
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 20 20');
+    icon.setAttribute('aria-hidden', 'true');
+    const corners = document.createElementNS(icon.namespaceURI, 'path');
+    icon.appendChild(corners);
+    const caption = document.createElement('span');
+    button.append(icon, caption);
+    item.appendChild(button);
+    bar.insertBefore(item, link ? link.parentElement : null);
+    bar.classList.add('aurora-actions');
+    bar.parentElement.classList.add('aurora-action-bar');
+    button.addEventListener('click', function () {
+      setReadingFocus(!document.body.classList.contains('aurora-focus'));
+    });
+    button.addEventListener('keydown', function (ev) {
+      if (ev.key === ' ' || ev.key === 'Enter') ev.stopPropagation();
+    });
+
+    const saved = new Map();
+    function name(control, text) {
+      if (!control || !text) return;
+      if (!saved.has(control)) saved.set(control, [control.getAttribute('title'), control.getAttribute('aria-label')]);
+      control.title = text;
+      control.setAttribute('aria-label', text);
+    }
+
+    function syncManage() {
+      // Other locales already have translated titles from FreshRSS.
+      if (!/^(zh|en)\b/.test(getDocLang())) return;
+      name(bar.querySelector(':scope > .manage > .read'), labels[row.classList.contains('not_read') ? 5 : 6]);
+      name(bar.querySelector(':scope > .manage > .bookmark'), labels[row.classList.contains('favorite') ? 8 : 7]);
+    }
+
+    // Cache natural widths per article. Dragging the splitter only compares the
+    // observed width with these thresholds, never alternating writes and reads.
+    let actions, thresholds;
+    const date = bar.querySelector(':scope > .date');
+    function fit(width) {
+      if (!width || !bar.isConnected) return;
+      if (!thresholds) {
+        const style = getComputedStyle(bar);
+        const gap = parseFloat(style.columnGap);
+        const iconWidth = parseFloat(style.getPropertyValue('--action-size'));
+        thresholds = [0, 0, 0, 0];
+        for (const li of bar.children) {
+          const w = li.getBoundingClientRect().width;
+          if (!w) continue;
+          const action = actions.get(li);
+          for (let i = 0; i < thresholds.length; i++) {
+            if (i && li === date) continue;
+            if (thresholds[i]) thresholds[i] += gap;
+            thresholds[i] += action && i >= action.level ? iconWidth : w;
+          }
+        }
+      }
+      const index = thresholds.findIndex(w => width >= w + 12);
+      const density = index < 0 ? 4 : index;
+      if (bar.dataset.auroraDensity === String(density)) return;
+      bar.dataset.auroraDensity = String(density);
+      bar.classList.toggle('aurora-no-date', !date || density > 0);
+      for (const { control, level } of actions.values()) {
+        control.classList.toggle('aurora-compact', density >= level);
+      }
+      if (openDropdownWrapper()) syncOpenDropdownPosition();
+    }
+
+    function refresh() {
+      const on = document.body.classList.contains('aurora-focus');
+      button.setAttribute('aria-pressed', String(on));
+      caption.textContent = labels[on ? 1 : 0];
+      name(button, labels[on ? 3 : 2]);
+      corners.setAttribute('d', on
+        ? 'M3 7h4V3m6 0v4h4M3 13h4v4m6 0v-4h4'
+        : 'M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5');
+      bar.classList.remove('aurora-no-date');
+      delete bar.dataset.auroraDensity;
+      actions = new Map();
+      for (const li of bar.children) {
+        const control = li.querySelector(':scope > a, :scope > .dropdown > .dropdown-toggle, :scope > .aurora-focus-toggle');
+        if (!control) continue;
+        control.classList.remove('aurora-compact');
+        if (li.classList.contains('mark-previous-as-read')) {
+          // This extension replaces the link's contents with a count, then
+          // restores them. Follow only this link, never the article subtree.
+          changes.observe(control, { childList: true });
+          name(control, control.textContent.trim());
+        } else if (li.matches('.manage, .labels, .tags, .share, .link')) {
+          name(control, control.getAttribute('aria-label') || control.title || control.textContent.trim());
+        } else if (control !== button) continue;
+        if (!control.title || !control.querySelector(':scope > img.icon, :scope > svg')) continue;
+        const level = control === button || control === link ? 4 :
+          li.matches('.labels, .tags, .share') ? 2 : 3;
+        actions.set(li, { control, level });
+      }
+      syncManage();
+      thresholds = null;
+      fit(bar.clientWidth);
+    }
+
+    const changes = new MutationObserver(function (records) {
+      if (!row.matches('.current.active')) syncReadingActions();
+      else if (records.some(r => r.type === 'childList')) refresh();
+      else syncManage();
+    });
+    changes.observe(row, { attributes: true, attributeFilter: ['class'] });
+    changes.observe(bar, { childList: true });
+    // Wrapping can change the bar's height. Keep writes outside the observer
+    // delivery and ignore height-only notifications.
+    let frame = 0;
+    let lastWidth = 0;
+    const resize = new ResizeObserver(function (entries) {
+      const width = entries[0].contentRect.width;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fit(width));
+    });
+    resize.observe(bar);
+    refresh();
+
+    function remove() {
+      changes.disconnect();
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+      for (const [control, values] of saved) {
+        control.classList.remove('aurora-compact');
+        ['title', 'aria-label'].forEach(function (attr, i) {
+          if (values[i] === null) control.removeAttribute(attr);
+          else control.setAttribute(attr, values[i]);
+        });
+      }
+      item.remove();
+      original.remove();
+      bar.classList.remove('aurora-actions', 'aurora-no-date');
+      if (bar.parentElement) bar.parentElement.classList.remove('aurora-action-bar');
+      delete bar.dataset.auroraDensity;
+    }
+    return { article, refresh, remove };
+  }
+
+  function syncReadingActions() {
+    const article = typeof ResizeObserver === 'function' && typeof MutationObserver === 'function' &&
+      readingDesktop.matches && isZeroClone3PaneContext() &&
+      document.querySelector('#stream .flux.current.active > article.flux_content');
+    if (reading && reading.article === article) return;
+    if (reading) reading.remove();
+    const bar = article && article.querySelector(':scope > footer > ul.horizontal-list.bottom');
+    reading = bar ? mountReadingActions(article, bar) : null;
+    if (!reading) document.body.classList.remove('aurora-focus');
+  }
+
   // Reset right-pane scroll, enhance tables/code blocks lazily, & hand keyboard scroll focus to the fixed reading pane
   document.addEventListener('freshrss:openArticle', function (ev) {
     closeLightbox(true);
@@ -1411,6 +1622,7 @@
     if (!content) return;
     enhanceArticleContent(content);
     content.scrollTop = 0;
+    syncReadingActions();
 
     if (window.innerWidth <= 840 || !isZeroClone3PaneContext()) return;
     const ae = document.activeElement;
@@ -1514,6 +1726,7 @@
     if (!adjustedDropdownMenu) return;
     adjustedDropdownMenu.classList.remove('arrow-bottom', 'aurora-align-end');
     adjustedDropdownMenu.style.maxHeight = '';
+    if (adjustedDropdownMenu.closest('.aurora-actions')) adjustedDropdownMenu.style.maxWidth = '';
     adjustedDropdownMenu.style.left = '';
     adjustedDropdownMenu.style.right = '';
     adjustedDropdownMenu = null;
@@ -1550,6 +1763,17 @@
     if (!wrapper) return;
     const menu = wrapper.querySelector(':scope > .dropdown-menu');
     if (!menu) return;
+
+    if (wrapper.closest('.aurora-actions')) {
+      const bounds = getDropdownClipBounds(wrapper);
+      const toggle = wrapper.getBoundingClientRect();
+      menu.style.maxWidth = Math.floor(bounds.right - bounds.left) + 'px';
+      const left = Math.max(bounds.left, Math.min(toggle.left, bounds.right - menu.offsetWidth));
+      menu.style.left = Math.floor(left - toggle.left) + 'px';
+      menu.style.right = 'auto';
+      adjustedDropdownMenu = menu;
+      return;
+    }
 
     const inArticleTags = !!wrapper.closest('article.flux_content > .content .list-tags');
     if (inArticleTags) {
@@ -1682,9 +1906,14 @@
     }
 
     if (ev.key !== 'Escape') return;
-    if (!openDropdownWrapper()) return;
-    ev.stopImmediatePropagation();
-    location.hash = '#close';
+    if (openDropdownWrapper()) {
+      ev.stopImmediatePropagation();
+      location.hash = '#close';
+    } else if (reading && document.body.classList.contains('aurora-focus') &&
+               !ev.target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) {
+      ev.stopImmediatePropagation();
+      setReadingFocus(false);
+    }
   }, true);
 
   function mobileMoreLabels() {
@@ -2032,6 +2261,8 @@
 
   function boot() {
     initRootLayoutAndEmptyPrompt();
+    syncReadingActions();
+    readingDesktop.addEventListener('change', syncReadingActions);
     initSplitter();
     initMobileToolbarOverflow();
     initRelativeTime();
