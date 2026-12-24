@@ -979,14 +979,28 @@
     }
   }
 
+  const fragmentLink = 'a[href*="#"]:not([download])';
+
   function fragmentTarget(text, link) {
-    const raw = link.getAttribute('href').slice(1);
+    const href = link.getAttribute('href');
+    const hash = href.indexOf('#');
+    // FreshRSS resolves feed fragments against the original article URL.
+    // Match the entire URL before #, including its query, in both directions.
+    if (hash > 0) {
+      const row = text.closest('.flux');
+      const original = row && row.dataset.link;
+      if (!original || !/^https?:\/\//i.test(original) ||
+          href.slice(0, hash) !== original.split('#', 1)[0]) return null;
+    }
+    const raw = href.slice(hash + 1);
     if (!raw) return null;
     let decoded;
     try { decoded = decodeURIComponent(raw); } catch (_) { return null; }
     function find(id) {
       const fragment = CSS.escape(id);
-      return text.querySelector('#' + fragment) || text.querySelector('a[name="' + fragment + '"]');
+      return text.querySelector('#' + fragment) ||
+        text.querySelector('[data-sanitized-id="' + fragment + '"]') ||
+        text.querySelector('a[name="' + fragment + '"]');
     }
     // A feed can use the literal percent escapes in the ID itself.
     return find(raw) || (decoded !== raw ? find(decoded) : null);
@@ -996,11 +1010,12 @@
   // footnote clicks with a destination in this article (IDs can repeat in Reader).
   document.addEventListener('click', function (ev) {
     if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-    const link = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text a[href^="#"]:not([download])');
+    const link = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text ' + fragmentLink);
     if (!link || link.querySelector('img')) return;
     const text = link.closest('.text');
     const target = fragmentTarget(text, link);
-    const note = 'sup, [role="doc-noteref"], [role="doc-backlink"], [role="doc-footnote"], [role="doc-endnote"], .footnotes';
+    const note = 'sup, [role="doc-noteref"], [role="doc-backlink"], [role="doc-footnote"], [role="doc-endnote"], ' +
+      '.footnotes, [data-sanitized-class~="footnotes"]';
     if (!target || (!link.closest(note) && !target.closest(note))) return;
 
     if (target.closest('[hidden], [inert]')) return;
@@ -1011,9 +1026,8 @@
     ev.preventDefault();
     target.scrollIntoView({ block: 'start' });
     // Keep keyboard navigation on the reciprocal link without changing the feed DOM or URL.
-    const source = link.closest('[id], a[name]');
+    const source = link.closest('[id], [data-sanitized-id], a[name]');
     if (!source || !text.contains(source)) return;
-    const fragmentLink = 'a[href^="#"]:not([download])';
     const links = target.matches(fragmentLink) ? [target] : target.querySelectorAll(fragmentLink);
     for (const next of links) {
       if (fragmentTarget(text, next) !== source) continue;

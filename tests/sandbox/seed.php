@@ -57,7 +57,7 @@ $sysConfigPath = $dataDir . '/config.php';
 $readyMarkerPath = $dataDir . '/.aurora-sandbox-ready.json';
 $expectedEntries = 26;
 $expectedMarker = [
-	'schemaVersion' => 2,
+	'schemaVersion' => 3,
 	'freshrssVersion' => FRESHRSS_VERSION,
 	'baseUrl' => $baseUrl,
 	'user' => $user,
@@ -326,6 +326,18 @@ foreach ($labelNames as $lname) {
 }
 
 // 4. Deterministic Rich Article Corpus (newest first)
+// Parse this excerpt as RSS so the sandbox exercises FreshRSS's real link
+// resolution and attribute renaming. Keep the other layout fixtures intact.
+$rss = new FreshRSS_SimplePieCustom();
+$rss->enable_cache(false);
+$rss->set_raw_data(file_get_contents(__DIR__ . '/fixtures/footnotes.xml'));
+if (!$rss->init()) {
+	throw new RuntimeException('Failed to parse the footnote fixture: ' . $rss->error());
+}
+$notesFeed = new FreshRSS_Feed('https://sandbox.aurora.local/notes.xml', false);
+[$notesEntry] = iterator_to_array($notesFeed->loadEntries($rss), false);
+$parsedNotes = $notesEntry->content();
+
 $longFormBody = <<<HTML
 <p>这是一篇用于检验 <strong>Aurora v3（Refined Paper）</strong> 中英混排排印、脚注跳转、长代码块、宽表格与暗色图像可见性的综合长文样张。Good typography balances line measure, vertical rhythm, and quiet visual hierarchy across both <code>3-pane</code> and <code>Reader</code> views.<sup id="fnref1"><a href="#fn1">[1]</a></sup></p>
 
@@ -343,6 +355,8 @@ const clampReadingListWidth = ({ viewportWidth, asideWidth, preferredWidth, minL
   const dynamicMax = Math.max(minList, Math.min(maxList, viewportWidth - asideWidth - minReaderReserve));
   return Math.round(Math.min(dynamicMax, Math.max(minList, preferredWidth)));
 }; // END_OF_LONG_CODE_LINE_MARKER</code></pre>
+
+$parsedNotes
 
 <h2>三、宽表格（8 列横向滚动）与窄表格（2 列防塌陷）</h2>
 <table>

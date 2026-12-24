@@ -71,6 +71,7 @@ Use the first long article for wide tables, code, the sticky toolbar and keyboar
 
 To repeat the reading regression checks in a browser, start at 1024 × 900.
 
+- In the first article, follow `[2]` and **查看行宽说明** below the code sample. The second link opens a collapsed note. Press Enter on each return link to jump back without opening another tab. The sandbox parses `tests/sandbox/fixtures/footnotes.xml` through FreshRSS at seed time, so the saved links contain the full article URL and the anchors use `data-sanitized-id`. The original `[1]` still tests a plain fragment.
 - In the first article, open Share with Enter, then Tab to Contents and press Enter. All four headings should be clickable. Resize to 900px in focus mode and exit to check the splitter’s accessible range.
 - At 1024 × 690, stop about 90px above the end of the first article. Press `j`, increase the height to 900px and press `k`. The restored article should be at the end. Without scrolling, press `j` and `k` again. It should now reopen at the top.
 - In the sixth article, open the tags menu and narrow the window to 375px. All 13 links should remain reachable. Close and reopen the menu, then widen to 740px. Both sides should keep a 10px margin.

@@ -1696,10 +1696,16 @@ async function main() {
           link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...options }));
           return allowed;
         };
+        const original = text.closest('.flux').dataset.link;
+        const absolute = original + '#rss-note';
+        if (text.querySelector('[data-sanitized-id="rss-ref"] a').getAttribute('href') !== absolute) return false;
         const pass = probe('#fn1', { ctrlKey: true }) && probe('#missing') && probe('#stream')
-          && probe('https://sandbox.aurora.local/article#fn1') && probe('#%ZZ');
+          && probe('https://sandbox.aurora.local/article#fn1') && probe('#%ZZ')
+          && probe(absolute, { metaKey: true }) && probe(original + '?other=1#rss-note')
+          && probe(original + '0#rss-note') && probe(original + '#missing')
+          && probe('https://other.invalid/articles/001#rss-note');
         link.setAttribute('download', '');
-        return pass && probe('#fn1');
+        return pass && probe('#fn1') && probe(absolute);
       } finally {
         sup.remove();
       }

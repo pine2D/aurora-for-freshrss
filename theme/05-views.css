@@ -1218,7 +1218,7 @@
   }
 
   /* Leave room for sticky toolbars on footnote jumps in both directions. */
-  article.flux_content .text :is([id], a[name]) {
+  article.flux_content .text :is([id], [data-sanitized-id], a[name]) {
     scroll-margin-block-start: calc(var(--chrome-h) + var(--sp-3));
     scroll-margin-block-end: calc(var(--chrome-h) + var(--sp-4));
   }
@@ -2724,7 +2724,7 @@
       font-size: 1.1875em;
     }
 
-    article.flux_content .text :is([id], a[name]) {
+    article.flux_content .text :is([id], [data-sanitized-id], a[name]) {
       scroll-margin-block-start: calc(var(--chrome-h) + 42px + var(--sp-3));
     }
 

@@ -44,13 +44,40 @@ export async function checkFootnoteRoundTrip(page) {
   const reference = page.locator('.flux.current.active .text #fnref1 a');
   const note = page.locator('.flux.current.active .text #fn1 a');
   const inspect = (link) => link.evaluate((a) => {
-    const r = a.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return { top: r.top, visible: a.contains(hit), focused: document.activeElement === a };
+    // A wrapped link's bounding box can have empty space at its centre.
+    const lines = [...a.getClientRects()].filter(r => r.width && r.height);
+    const visible = lines.length > 0 && lines.every(r =>
+      a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
+    return { top: a.getBoundingClientRect().top, visible, focused: document.activeElement === a };
   });
+  const variants = [];
+  const roundTrip = async (mode, ref, backlink) => {
+    await ref.click();
+    const there = await inspect(backlink);
+    if (there.focused) await page.keyboard.press('Enter');
+    const here = await inspect(ref);
+    variants.push({ mode, there, here });
+  };
+
+  // These links came through the sandbox's RSS parser. Even a regression
+  // that opens a new tab must never contact the fixture website.
+  const text = page.locator('.flux.current.active .text');
+  const block = route => route.abort();
+  const site = 'https://sandbox.aurora.local/**';
+  const details = text.locator('details[data-sanitized-id="fn-%E6%B3%A8"]');
+  await page.context().route(site, block);
+  try {
+    await roundTrip('RSS', text.locator('sup[data-sanitized-id="rss-ref"] a'),
+      text.locator('[data-sanitized-id="rss-note"] a'));
+    await roundTrip('RSS disclosure', text.locator('a[data-sanitized-id="ref-%E6%B3%A8"]'),
+      details.locator('a'));
+  } finally {
+    await page.context().unroute(site, block);
+    await details.evaluate(el => { el.open = false; });
+  }
+
   // Some feeds encode only href, others put the literal percent escapes
   // in both IDs as well. A disclosure can itself be the destination.
-  const variants = [];
   for (const mode of ['decoded', 'literal', 'collision', 'disclosure']) {
     await reference.evaluate((a, mode) => {
       const ref = document.createElement('sup');
@@ -75,11 +102,7 @@ export async function checkFootnoteRoundTrip(page) {
     const ref = page.locator('.flux.current.active .text .test-reference a');
     const note = page.locator('.flux.current.active .text .test-notes a');
     try {
-      await ref.click();
-      const there = await inspect(note);
-      if (there.focused) await page.keyboard.press('Enter');
-      const here = await inspect(ref);
-      variants.push({ mode, there, here });
+      await roundTrip(mode, ref, note);
     } finally {
       await ref.evaluate(a => {
         a.closest('.text').querySelector('.test-notes').remove();
