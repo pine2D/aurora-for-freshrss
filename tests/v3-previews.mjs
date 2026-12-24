@@ -2,8 +2,9 @@
 // Recreate the public previews in a separate, disposable English sandbox.
 // Keep the Chinese regression data, installed theme and tracked images intact.
 import { resolveSandboxTarget } from './v3-test-helpers.mjs';
+import { ensureExtensionsDir } from './sandbox/sandbox.mjs';
 import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
@@ -12,17 +13,23 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const { port, baseUrl } = resolveSandboxTarget({ V3_TEST_PORT: process.env.V3_PREVIEW_PORT || '18083' });
 process.env.V3_TEST_PORT = port;
 process.env.V3_TEST_URL = baseUrl;
+process.env.V3_EXTENSIONS_DIR = ensureExtensionsDir();
 const out = join(root, 'tests/_artifacts');
 mkdirSync(out, { recursive: true });
 const tmp = mkdtempSync(join(out, 'preview-sandbox-'));
-const shots = mkdtempSync(join(out, 'previews-'));
+let shots;
 const data = join(tmp, 'tests/sandbox');
-process.env.V3_EXTENSIONS_DIR = resolve(root, process.env.V3_EXTENSIONS_DIR || 'tests/sandbox/.cache/extensions');
+// Finish the current step and run teardown on an ordinary interruption.
+// A hard stop can leave this one project behind. Print its exact path up front.
+console.log('Temporary preview project:', tmp);
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => { process.exitCode = signal === 'SIGINT' ? 130 : 143; });
+}
 
 const sandbox = cmd => execFileSync(process.execPath, [join(data, 'sandbox.mjs'), cmd], { cwd: tmp });
 async function capture() {
   const { BASE, chromium, login } = await import(pathToFileURL(join(tmp, 'tests/v3-test-helpers.mjs')));
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US', colorScheme: 'light' });
     await page.route('**/*', r => new URL(r.request().url()).origin === BASE ? r.continue() : r.abort());
@@ -38,6 +45,8 @@ async function capture() {
       await page.waitForFunction(() => document.querySelector('.flux.current.active:not(.not_read) .text'));
     };
     const shoot = async name => {
+      if (process.exitCode) throw new Error('Preview interrupted');
+      shots ??= mkdtempSync(join(out, 'previews-'));
       await page.mouse.move(0, 0);
       await page.waitForTimeout(500);
       return page.screenshot({ path: join(shots, 'v3-' + name + '.png'), animations: 'disabled' });
@@ -79,15 +88,21 @@ try {
     cpSync(join(root, rel), join(tmp, rel), { recursive: true });
   }
   cpSync(join(root, 'tests/preview.json'), join(data, 'fixtures/preview.json'));
+  let failure;
   try {
     sandbox('up');
+    if (process.exitCode) throw new Error('Preview interrupted');
     await capture();
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
     try {
       sandbox('down');
     } catch (error) {
       keepSandbox = true;
       console.error('Could not remove the preview sandbox. Retained its Compose files in', tmp);
+      if (failure) throw new AggregateError([failure, error], 'Preview and teardown both failed');
       throw error;
     }
   }

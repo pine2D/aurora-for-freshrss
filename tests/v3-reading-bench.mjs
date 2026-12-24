@@ -33,15 +33,28 @@ async function sample(context, variant) {
     await page.locator('#stream .flux_header').first().click();
     const art = page.locator('#stream .flux.current.active > article.flux_content');
     await art.locator('.aurora-toc-toggle').waitFor();
+    // Exclude the first marking-as-read and the host favicon timer.
+    await page.waitForFunction(() => performance.now() >= 1350 &&
+      !!document.querySelector('#stream .flux.current.active:not(.not_read)'));
     const readings = await art.evaluate(async article => {
       const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
       const row = article.closest('.flux');
       const repeat = () => row.dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true }));
       const result = {};
       for (const count of [4, 400]) {
-        const text = article.querySelector('.text');
-        text.innerHTML = '<h2 hidden>Hidden</h2><h2> </h2>' +
+        const old = article.querySelector('.text');
+        const text = old.cloneNode(false);
+        text.innerHTML = '<h2 hidden>Hidden</h2><h2> </h2><details><h2>Folded</h2></details>' +
+          '<div aria-hidden="true"><h2>Ignored</h2></div><h2 class="invisible-section">Invisible</h2>' +
+          '<h2><span hidden>Empty</span></h2>' +
           Array.from({ length: count }, (_, i) => '<h2>Section ' + i + '</h2><p>Paragraph</p>').join('');
+        // FreshRSS can reject inline styles parsed from markup.
+        text.querySelector('.invisible-section').style.visibility = 'hidden';
+        // The first enhancement must see a fresh node, before the observer runs.
+        old.replaceWith(text);
+        const startUpdate = performance.now();
+        repeat();
+        result['firstUpdate' + count + 'Ms'] = performance.now() - startUpdate;
         await frame();
         await frame();
         for (let i = 0; i < 3; i++) repeat();
@@ -54,13 +67,17 @@ async function sample(context, variant) {
         result['update' + count + 'Ms'] = times.sort((a, b) => a - b)[4];
         const toggle = article.querySelector('.aurora-toc-toggle');
         const openings = [];
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 6; i++) {
           await frame();
           const start = performance.now();
           toggle.click();
-          openings.push(performance.now() - start);
+          const elapsed = performance.now() - start;
+          if (i === 0) result['firstOpen' + count + 'Ms'] = elapsed;
+          else openings.push(elapsed);
           const buttons = article.querySelectorAll('#aurora-toc button');
+          const selected = article.querySelector('#aurora-toc button[aria-current="location"]');
           if (toggle.getAttribute('aria-expanded') !== 'true' || buttons.length !== count ||
+              !selected || selected !== document.activeElement || !selected.offsetHeight ||
               [...buttons].some((b, n) => b.textContent !== 'Section ' + n)) {
             throw new Error('Incomplete contents list');
           }
@@ -86,6 +103,11 @@ async function sample(context, variant) {
         if (article.scrollTop < 3500) throw new Error('Scroll fixture is not long enough');
       } finally {
         delete document.elementFromPoint;
+      }
+      article.querySelector('.aurora-toc-toggle').click();
+      const current = article.querySelector('#aurora-toc button[aria-current="location"]');
+      if (!current || current !== document.activeElement || !current.previousElementSibling) {
+        throw new Error('Contents failed to focus the current section after scrolling');
       }
       return result;
     });

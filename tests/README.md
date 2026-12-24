@@ -62,13 +62,17 @@ npm run sandbox:down
 
 ### Public screenshot sources
 
-After `npm run sandbox:up` has cached the test extension, run `npm run previews`.
+Run `npm run previews` to reuse or fetch the pinned test extension and take screenshots.
 It starts a separate temporary sandbox on 127.0.0.1:18083 (override with
 `V3_PREVIEW_PORT`), loads the synthetic stories in `tests/preview.json` and
 writes four Chromium screenshots and a 480 × 300 thumbnail into a fresh
 `tests/_artifacts/previews-*` directory. Inspect the results before copying
 them to `docs/screenshots/` and `theme/thumbs/original.png`. Times are relative
 to the capture. The regular sandbox keeps its Chinese regression fixtures.
+Normal interruptions run teardown. After a hard stop, use the exact temporary
+project path printed at startup. From that directory, run `node tests/sandbox/sandbox.mjs down`.
+Each run has
+its own project to avoid interfering with another capture.
 
 ### Reusable reading samples
 
@@ -123,9 +127,11 @@ repository root. Supply a reviewed local hash from a compatible version.
 Chromium runs its `aurora.js` (A) and the current script (B) in ABBA then BAAB
 order, with the same host and current CSS. A clean checkout and its own hash
 give a noise check. The test verifies the order of all 4 or 400 headings,
-measures synchronous repeat-open events and opening the contents menu, and
-counts point lookups over 30 scroll steps. These are diagnostics, not overall
-page timings or pass thresholds. Repeat comparisons before attributing a gain.
+reports first and repeated synchronous enhancement and menu opening times,
+checks keyboard focus and counts point lookups over 30 scroll steps. The
+first update includes layout of a newly inserted article body. Timings are
+diagnostic. Repeat comparisons before attributing a gain. The first article
+is marked read, so reset the sandbox before a full verification run.
 
 ## 3. Shared Interactive Geometry Invariants (`tests/v3-ui-invariants.mjs`)
 
