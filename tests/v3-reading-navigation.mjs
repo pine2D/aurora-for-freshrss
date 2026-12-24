@@ -200,11 +200,19 @@ async function checkShiftedParagraph(page, check, engine) {
 
   // A non-reading sibling changes the saved children path without moving
   // any paragraph in a flat list of blocks or changing the height.
-  await art.evaluate(a => {
+  // A delayed extension can finish this edit while another row is open.
+  await key('j');
+  await row.locator('article.flux_content').evaluate(a => {
     const insert = document.createElement('div');
     insert.hidden = true;
     a.querySelector('.text').prepend(insert);
   });
+  const whileAway = await saved();
+  await key('k');
+  const returned = await read();
+  check(`${engine}: a hidden sibling added while the article is closed cannot displace the restored paragraph`,
+    whileAway?.tag === 'P' && returned.id === longer.id && returned.phase === longer.phase && returned.top === longer.top,
+    JSON.stringify({ whileAway, longer, returned }));
   await scroll(3510);
   const shifted = await read();
   await key('j');

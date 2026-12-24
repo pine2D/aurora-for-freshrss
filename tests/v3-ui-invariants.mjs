@@ -70,7 +70,7 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
   const separateNote = text.locator('[data-sanitized-id="separate-ref"] + details[data-sanitized-id="separate-note"]');
   const multi = text.locator('[data-sanitized-id="multi-ref"]');
   const multiNote = multi.locator('details[data-sanitized-id="multi-note"]');
-  let ignoredGroup, sharedReturn, emptyForward;
+  let ignoredGroup, sharedReturn, emptyForward, ambiguousReturn;
   await page.context().route(site, block);
   try {
     await roundTrip('RSS nested IDs', text.locator('sup[data-sanitized-id="rss-ref"] a[data-sanitized-id="rss-link"]'),
@@ -105,6 +105,31 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
         namedBack, true);
     } finally {
       await namedBack.evaluate(a => { delete a.dataset.sanitizedId; });
+    }
+
+    // Moving the shared note outside its group makes the group a valid
+    // destination even when both citation links carry their own IDs.
+    await multi.evaluate(group => {
+      group.querySelectorAll('sup a').forEach((link, i) => { link.id = 'shared-citation-' + i; });
+      group.after(group.querySelector('details'));
+    });
+    const detached = text.locator('details[data-sanitized-id="multi-note"]');
+    try {
+      await roundTrip('RSS shared note outside both named citations', multi.locator('sup a').last(),
+        detached.locator('a[href$="#multi-ref"]'), true);
+      // Without the inner target both citations now have the same rank.
+      await multi.locator('sup').first().evaluate(el => el.removeAttribute('data-sanitized-id'));
+      const onlyBack = detached.locator('a[href$="#multi-ref"]');
+      await multi.locator('sup a').last().press('Enter');
+      const reached = await inspect(onlyBack);
+      if (reached.focused) await page.keyboard.press('Enter');
+      ambiguousReturn = reached.focused && (await inspect(onlyBack)).focused;
+    } finally {
+      await multi.evaluate(group => {
+        group.querySelector('sup').dataset.sanitizedId = 'earlier-ref';
+        group.querySelectorAll('sup a').forEach(link => link.removeAttribute('id'));
+        group.append(group.nextElementSibling);
+      });
     }
 
     // With its own reference ID, the same link now has only a group backlink.
@@ -180,10 +205,10 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
   await page.keyboard.press('Enter');
   const back = await inspect(reference);
   const samePage = page.url() === original && page.context().pages().length === pages;
-  const ok = samePage && ignoredGroup && emptyForward.visible && sharedReturn.visible && sharedReturn.focused &&
+  const ok = samePage && ignoredGroup && ambiguousReturn && emptyForward.visible && sharedReturn.visible && sharedReturn.focused &&
     forward.visible && forward.focused && back.visible && back.focused &&
     variants.every(({ there, here }) => there.focused && there.visible && here.focused && here.visible);
-  return { ok, forward, back, samePage, ignoredGroup, emptyForward, sharedReturn, variants };
+  return { ok, forward, back, samePage, ignoredGroup, ambiguousReturn, emptyForward, sharedReturn, variants };
 }
 
 /** Reader renders all rows together, including the same anchor IDs in different articles. */

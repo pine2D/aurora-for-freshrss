@@ -1033,28 +1033,30 @@
     const links = target.matches(fragmentLink) ? [target] : target.querySelectorAll(fragmentLink);
     // A backlink can name the surrounding sup or list item even when the
     // clicked link has its own ID. Prefer the closest matching ancestor.
+    // A citation link can have its own ID while the backlink names a parent.
+    const belongs = el => el === target || el.parentElement.closest(named) === target;
     let origin = null;
     let reciprocal = null;
+    let ambiguous = false;
     for (const next of links) {
       const anchor = fragmentTarget(text, next);
-      // An exact reference can wrap its own note. When several citations
-      // link to that note, prefer the one that matches at both ends.
-      if (anchor === source && next.closest(named) === target) {
-        reciprocal = next;
-        break;
-      }
       if (!anchor || !anchor.contains(source) || (anchor !== source && anchor.contains(target))) continue;
-      // A named backlink inside the note can make several references tie
-      // on the same ancestor. Prefer the reference owned by this target.
-      if (origin === anchor) {
-        if (reciprocal.closest(named) !== target && next.closest(named) === target) reciprocal = next;
-        continue;
-      }
       if (origin && !origin.contains(anchor)) continue;
+      // Prefer a direct reference over a nested one. Two equally good
+      // matches do not identify a unique destination for keyboard focus.
+      if (origin === anchor) {
+        const direct = belongs(reciprocal);
+        if (direct === belongs(next)) {
+          ambiguous = true;
+          continue;
+        }
+        if (direct) continue;
+      }
       origin = anchor;
       reciprocal = next;
+      ambiguous = false;
     }
-    if (reciprocal) reciprocal.focus({ preventScroll: true });
+    if (reciprocal && !ambiguous) reciprocal.focus({ preventScroll: true });
   });
 
   const copyResetTimers = new WeakMap();
@@ -1636,7 +1638,9 @@
         if (saved && Number.isFinite(saved.top)) {
           const path = saved.path;
           const node = Array.isArray(path) && path.every(Number.isInteger) && nodeAt(path);
-          if (node && node.tagName === saved.tag && node.offsetHeight && Number.isFinite(saved.fraction)) {
+          // An extension can finish editing an article while it is folded.
+          if (node && node.tagName === saved.tag && node.offsetHeight && Number.isFinite(saved.fraction) &&
+              readingPath(article, node)) {
             pending = { node, path, fraction: saved.fraction, gap: Number.isFinite(saved.gap) ? saved.gap : 0 };
           } else {
             // Keep the pixel fallback too: the initial layout can fit on

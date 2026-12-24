@@ -8,7 +8,7 @@ Each milestone has a separate adversarial review. Verify observations in the san
 
 | Milestone | What must be true | Status |
 | --- | --- | --- |
-| 1. Close reading fixes | Recheck scrolled paragraph splits, empty references and multiple backlinks with keyboard focus. | 4cfe222 passed 91 B2 and 145 Firefox/WebKit checks. Second review pending |
+| 1. Close reading fixes | Recheck scrolled paragraph splits, empty references and multiple backlinks with keyboard focus. | Verified, including the second review. B2 92/92, Firefox/WebKit 159/159 |
 | 2. Scan the list | More legible medium-width headlines without adding a line to every desktop entry. Distinguish read, unread, selected and starred. Preserve working dates, source filters, thumbnails, actions and unread/error indicators. | Passed, including all three review findings and a repeat of B1/B3 |
 | 3. Phone navigation | From a scrolled list open, read, return to the same row, use bottom controls, drawer, search, filters and mark-read. Test 320/375/840 and crossing 841. | Passed 28 gates, 94 B1, 91 B2 and 157 Firefox/WebKit checks. Review pending |
 | 4. Visual consistency | Review light and dark hierarchy, spacing, focus, forms and feedback across the route inventory below. Keep motion purposeful and respect reduced motion. | Inspected 13 real comparisons. 28 gates and B1–B4 passed (94/91/66/31). Review pending |
@@ -32,3 +32,4 @@ Each milestone has a separate adversarial review. Verify observations in the san
 - On a 375px phone each bottom action is now about 94 × 43px (was 34 × 30px). Return uses the host toggle, restores keyboard focus and the tapped row within two pixels. Next/Previous open below both bars. A short landscape menu exposes the first and last tags by scrolling.
 - Use the actual date element as the source guard. Deleting the date used to leave a 107px source in the row. The optional count recipe now leaves a 4px gap to the gear on one-digit counts (was a 3px overlap). Limit extra actions to desktop and apply compact titles to rows with summaries too.
 - Keep the paper hues and existing motion. Emphasize the current view, form labels and page headings. Match code actions to User CSS colors and align numeric headings on the two statistics tables. At 375px the display selector reads at 16px and the 51px blank space below the preview is down to its 2px border.
+- Rechecking a folded article caught a real asynchronous edit (3400px → 1107px). Verify the saved path on reopen too. For shared notes, a link can carry its own ID inside the actual target. If two citations still match equally well, retain focus on the backlink. Tested both directions with named citations and a separate shared note.
