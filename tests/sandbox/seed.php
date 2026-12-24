@@ -11,7 +11,7 @@ declare(strict_types=1);
  *  - 5 categories (incl. 1 empty), 8 feeds (incl. Feed #1 `少数派精选` & 1 errored feed)
  *  - 4 user labels (`精读`, `排版`, `性能`, `待整理`) with unread entries
  *  - 2 saved queries + clipboard/email sharing targets
- *  - 24 deterministic articles spanning 45s..400d ago, incl. long-form CJK/EN stress
+ *  - 26 deterministic articles spanning 45s..412d ago, incl. long-form CJK/EN stress
  *    article (footnotes, nested blockquote, long code block, 8-col wide table, narrow
  *    table, transparent black-line SVG diagram, light card image, portrait/square/landscape
  *    media, HTML5 video/audio, broken image) and a 13-tag short article.
@@ -55,7 +55,7 @@ function runStep(string $label, array $argv): void {
 $dataDir = '/var/www/FreshRSS/data';
 $sysConfigPath = $dataDir . '/config.php';
 $readyMarkerPath = $dataDir . '/.aurora-sandbox-ready.json';
-$expectedEntries = 24;
+$expectedEntries = 26;
 $expectedMarker = [
 	'schemaVersion' => 2,
 	'freshrssVersion' => FRESHRSS_VERSION,
@@ -325,7 +325,7 @@ foreach ($labelNames as $lname) {
 	$labelIds[$lname] = (int)$tid;
 }
 
-// 4. Deterministic Rich Article Corpus (24 articles, newest first)
+// 4. Deterministic Rich Article Corpus (newest first)
 $longFormBody = <<<HTML
 <p>这是一篇用于检验 <strong>Aurora v3（Refined Paper）</strong> 中英混排排印、脚注跳转、长代码块、宽表格与暗色图像可见性的综合长文样张。Good typography balances line measure, vertical rhythm, and quiet visual hierarchy across both <code>3-pane</code> and <code>Reader</code> views.<sup id="fnref1"><a href="#fn1">[1]</a></sup></p>
 
@@ -444,6 +444,42 @@ $shortThirteenTagsBody = <<<HTML
 <p>这是一篇仅有一行的短文章，专门挂载了 13 个文章标签，用于检验默认展开流中底栏向上展开的标签/分享菜单是否会被卡片 <code>overflow: hidden</code> 裁切。</p>
 HTML;
 
+// Keep the paired review stories in the database so manual checks and browser
+// tests see the same host-generated markup, links and lazy image handling.
+$morning = svgDataUri(file_get_contents(__DIR__ . '/fixtures/ferry.svg'));
+$routeMap = svgDataUri(file_get_contents(__DIR__ . '/fixtures/route.svg'));
+$evening = svgDataUri(file_get_contents(__DIR__ . '/fixtures/dusk.svg'));
+$riverNotes = <<<HTML
+<p>天还没亮，沿江路上已经有人推着车出摊。每天清晨6 点 15 分，第一班轮渡从北岸出发。冬天雾大，在对岸只能听见两声很轻的汽笛。<sup id="river-ref"><a href="#river-note">1</a></sup></p>
+<h2>沿着旧码头走一公里</h2>
+<p>去年秋天起，我们用GPS记下了每一次步行的路线。地图上的蓝线几乎重合，翻到随手写下的日记里，每天的景色又都不一样。</p>
+<blockquote><p>把船靠岸和离岸的声音分开听。船靠岸时响的是铁链，离岸时响的是水。</p><p>摘自十一月的观察笔记</p></blockquote>
+<h3>随身带些什么</h3><ul><li>一本口袋大小的素描本<ul><li>用铅笔记时间，蓝墨水画水位。</li></ul></li><li>小相机，35mm定焦镜头。</li></ul>
+<details open><summary>路线与渡口时间</summary><p>从石阶下到栈桥，再沿着堤岸向东走。全程约20分钟，遇到大雾时请留意渡口通知。</p></details>
+<figure class="enclosure"><p class="enclosure-content"><a href="{$routeMap}" download="route.svg">沿江慢行指南.svg</a></p><figcaption class="enclosure-description">从渡口到灯塔的三站路线图</figcaption></figure>
+<details><summary>附录：江边的竖屏短片</summary>
+<h1>渡口的早晨</h1><h2>靠岸</h2><h3>冬季班次</h3><h6>画面示例</h6>
+<figure class="enclosure"><p class="enclosure-content"><video controls preload="none" width="360" height="640" poster="{$portraitImg}"></video></p>
+<figcaption class="enclosure-description">靠岸前的最后一段航程（竖屏封面示例）</figcaption></figure></details>
+<hr><ol><li id="river-note">时间为冬季班次，以当日安排为准。<a href="#river-ref">↩</a></li></ol>
+HTML;
+
+$riverGallery = <<<HTML
+<p>从清晨的第一班船出发，沿着江岸走到旧灯塔。三段路，三幅图，记下沿途的光和水。</p>
+<figure>
+  <img src="{$morning}" alt="渡口的晨光">
+  <figcaption>沿江慢行，清晨的第一班轮渡。顺着渡口向东走，沿途经过一段老堤岸和两排香樟。等到傍晚，隔江的山影映在水里。回到这里时，可以看见回程的轮渡慢慢靠岸。</figcaption>
+</figure>
+<h2>从渡口走到灯塔</h2>
+<p>下面是这一天的路线和停留时间。</p>
+<figure><img src="{$routeMap}" alt="沿江慢行指南"><figcaption>从渡口到灯塔的三站路线</figcaption></figure>
+<p>越过最后一道弯，水面的颜色慢慢深下来。</p>
+<figure><img src="{$evening}" alt="落日之后的江面"></figure>
+<p><img src="{$squareImg}" width="20" alt=""> 往期封面
+  <a href="https://sandbox.aurora.local/cover"><img src="{$portraitImg}" width="96" alt="查看纸本杂志封面"></a>
+</p>
+HTML;
+
 $articlesSpec = [
 	// [feedId, offsetSec, title, author, isRead, isFav, tags, userLabels, content]
 	[1, 45, '深入打磨 CSS 单引擎主题与 Refined Paper 长文排印实战', '林墨', 0, 1, '#CSS #Typography #Aurora', ['精读', '排版'], $longFormBody],
@@ -470,6 +506,8 @@ $articlesSpec = [
 	[7, 86400 * 200, '移动端安全区适配与单手拇指操作热区复盘', '周衡', 0, 0, '#Mobile #PWA', [], '<p>在带 Home Indicator 的全面屏手机上，底部固定栏必须预留 env(safe-area-inset-bottom)。</p>'],
 	[8, 86400 * 395, '跨年短日期格式验证：YYYY-MM 历史归档条目', 'FreshRSS Bot', 1, 0, '#Archive', [], '<p>发布于去年（395 天前）的归档条目，用于验证列表紧凑日期输出 YYYY-MM。</p>'],
 	[4, 86400 * 410, 'Historical RFC Notes on Accessible Focus Indicators and Forced Colors', 'R. Meyer', 1, 0, '#A11y', [], '<p>Ensuring focus rings remain unmistakable under both default themes and Windows forced-colors mode.</p>'],
+	[6, 86400 * 411, '精读样文 · 在江边，等清晨的第一班船', '沈言', 1, 0, '#Reading #Notes', [], $riverNotes],
+	[7, 86400 * 412, '精读样文 · 江岸观察手记，从渡口到灯塔', '周衡', 1, 0, '#Reading #Gallery', [], $riverGallery],
 ];
 
 $seq = 900000;
@@ -527,7 +565,7 @@ $feedDao->updateCachedValues();
 $logStamp = date('r', $now);
 $userLogPath = FreshRSS_LogDAO::logPath();
 $seedLogLines = implode("\n", [
-	"[{$logStamp}] [notice] --- Aurora sandbox initialized with 24 deterministic articles.",
+	"[{$logStamp}] [notice] --- Aurora sandbox initialized with {$expectedEntries} deterministic articles.",
 	"[{$logStamp}] [warning] --- Feed #3 (失联测试源) simulated timeout for error-dot UI verification.",
 	"[{$logStamp}] [error] --- Sample error entry for #loglist severity icon and contrast verification.",
 ]) . "\n";

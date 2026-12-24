@@ -18,6 +18,7 @@ services:
       - aurora_sandbox_data:/var/www/FreshRSS/data
       - ../../theme:/var/www/FreshRSS/p/themes/Aurora:ro
       - ./seed.php:/sandbox/seed.php:ro
+      - ./fixtures:/sandbox/fixtures:ro
       - ${V3_EXTENSIONS_DIR:-./.cache/extensions}:/var/www/FreshRSS/extensions:ro
 
 volumes:

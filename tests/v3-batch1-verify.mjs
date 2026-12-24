@@ -2200,9 +2200,9 @@ async function main() {
       }, b2StarPt);
     }
 
-    // Now scroll to bottom -> real FreshRSS auto_load_more loads page 2 (20 -> 24) & formats all 24 timestamps
+    // Now scroll to bottom -> real FreshRSS auto_load_more loads page 2 (20 -> 26) & formats all 26 timestamps
     await p1Page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
-    await p1Page.waitForFunction(() => document.querySelectorAll('#stream .flux').length >= 24, null, { timeout: 6000 });
+    await p1Page.waitForFunction(() => document.querySelectorAll('#stream .flux').length >= 26, null, { timeout: 6000 });
     await p1Page.waitForTimeout(120);
     const almBottom = await p1Page.evaluate(() => {
       const times = [...document.querySelectorAll('#stream ul.flux_header span.item-element.date > time[datetime]')];
@@ -2214,10 +2214,10 @@ async function main() {
     });
     const almReqsAtBottom = almRequests.length;
     await p1Ctx.close();
-    check('Phase 1 (A2): Real 1440x430 auto_load_more fires 0 requests at top, 1 at bottom (20->24) & formats all timestamps',
+    check('Phase 1 (A2): Real 1440x430 auto_load_more fires 0 requests at top, 1 at bottom (20->26) & formats all timestamps',
       almTop.count === 20 && almTop.hasLoadMore && Math.abs(almTop.offsetH - almTop.innerH) <= 1
       && almReqsAtTop === 0 && almReqsAtBottom >= 1
-      && almBottom.count === 24 && almBottom.formattedTimes === almBottom.totalTimes && almBottom.totalTimes === 24,
+      && almBottom.count === 26 && almBottom.formattedTimes === almBottom.totalTimes && almBottom.totalTimes === 26,
       JSON.stringify({ almTop, almReqsAtTop, almReqsAtBottom, almBottom }));
     check('Phase 1 (B2): Stationary pointer over bookmark activates new row actions after wheel scroll settles',
       b2PostWheel.ok, JSON.stringify(b2PostWheel));

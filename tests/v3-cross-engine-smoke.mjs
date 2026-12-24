@@ -114,7 +114,7 @@ async function runEngineSmoke(engineName, browserType) {
       && readerFlush.focused && readerFlush.pos === 'fixed' && readerFlush.gap <= 1.5 && readerFlush.w >= 360,
       JSON.stringify({ shell, readerFlush }));
 
-    // 1B. Real 1440x430 auto_load_more pagination guard (A2): 0 premature loads at top, real 20->24 at bottom with all timestamps formatted
+    // 1B. Real 1440x430 auto_load_more pagination guard (A2): 0 premature loads at top, real 20->26 at bottom with all timestamps formatted
     const almCtx = await browser.newContext({ viewport: { width: 1440, height: 430 } });
     const almPage = await almCtx.newPage();
     await login(almPage);
@@ -127,7 +127,7 @@ async function runEngineSmoke(engineName, browserType) {
       innerH: window.innerHeight,
     }));
     await almPage.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
-    await almPage.waitForFunction(() => document.querySelectorAll('#stream .flux').length >= 24, null, { timeout: 8000 });
+    await almPage.waitForFunction(() => document.querySelectorAll('#stream .flux').length >= 26, null, { timeout: 8000 });
     await almPage.waitForTimeout(120);
     const almBottom = await almPage.evaluate(() => {
       const times = [...document.querySelectorAll('#stream ul.flux_header span.item-element.date > time[datetime]')];
@@ -137,9 +137,9 @@ async function runEngineSmoke(engineName, browserType) {
       };
     });
     await almCtx.close();
-    check(`${engineName}: 1440x430 real auto_load_more stays 20 at top & loads 20->24 at bottom with formatted timestamps`,
+    check(`${engineName}: 1440x430 real auto_load_more stays 20 at top & loads 20->26 at bottom with formatted timestamps`,
       almTop.count === 20 && almTop.hasLoadMore && Math.abs(almTop.offsetH - almTop.innerH) <= 1
-      && almBottom.count === 24 && almBottom.formatted === 24,
+      && almBottom.count === 26 && almBottom.formatted === 26,
       JSON.stringify({ almTop, almBottom }));
 
     // 2. Continuous 1080 -> 1081px 3-pane prose measure (no -57px step drop)

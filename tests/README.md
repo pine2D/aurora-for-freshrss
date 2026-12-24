@@ -60,6 +60,15 @@ V3_TEST_URL=http://127.0.0.1:18082 npm run verify:all
 npm run sandbox:down
 ```
 
+### Reusable reading samples
+
+After a reset, choose all articles (including read items) and search for **精读样文**. The two stories follow the original 24 entries. The first page still has 20 rows and loading the next page brings the total to 26.
+
+- **在江边，等清晨的第一班船** includes mixed Chinese and English text, nested lists, a quotation, an attachment and a footnote with a return link. Expand the second disclosure to check heading levels and a portrait video poster. The player has no media source.
+- **江岸观察手记，从渡口到灯塔** includes a landscape, a 1000 × 3000 route map and a square image. Only those three belong in the gallery. A small decoration and linked cover follow them. Source illustrations live in `tests/sandbox/fixtures/`.
+
+Use the first long article for wide tables, code, the sticky toolbar and keyboard navigation. The sixth article has 13 tags. Browser tests also simulate transient states such as late image loads and extra extension actions without modifying the stored entries.
+
 Environment overrides for `sandbox:*` and `verify:*`:
 - `V3_TEST_PORT` (default `18082`), `V3_TEST_URL` (default `http://127.0.0.1:18082`)
 - `V3_TEST_USER` (default `tester`), `V3_TEST_PASS` (default `testpass`)

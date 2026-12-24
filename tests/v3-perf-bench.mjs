@@ -55,7 +55,7 @@ async function main() {
   const expectedOrigin = new URL(BASE).origin;
   const browser = await chromium.launch({ headless: true });
   try {
-    // Start at 1440x430 with ?state=3 (all 24 seeded articles -> page 1 = 20 rows + real #load_more)
+    // Start at 1440x430 with ?state=3 (all 26 seeded articles -> page 1 = 20 rows + real #load_more)
     const context = await browser.newContext({ viewport: { width: 1440, height: 430 } });
     const page = await context.newPage();
 
