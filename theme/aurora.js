@@ -1026,8 +1026,10 @@
     ev.preventDefault();
     target.scrollIntoView({ block: 'start' });
     // Keep keyboard navigation on the reciprocal link without changing the feed DOM or URL.
-    const source = link.closest('[id], [data-sanitized-id], a[name]');
-    if (!source || !text.contains(source)) return;
+    const named = '[id], [data-sanitized-id], a[name]';
+    const source = link.closest(named);
+    // A return link to its own wrapper has no distinct destination for focus.
+    if (!source || source === target || !text.contains(source)) return;
     const links = target.matches(fragmentLink) ? [target] : target.querySelectorAll(fragmentLink);
     // A backlink can name the surrounding sup or list item even when the
     // clicked link has its own ID. Prefer the closest matching ancestor.
@@ -1035,13 +1037,13 @@
     let reciprocal = null;
     for (const next of links) {
       const anchor = fragmentTarget(text, next);
-      // An exact reference can wrap its own note. Only exclude shared
-      // containers when falling back to a broader ancestor.
-      if (anchor === source) {
+      // An exact reference can wrap its own note. When several citations
+      // link to that note, prefer the one that matches at both ends.
+      if (anchor === source && next.closest(named) === target) {
         reciprocal = next;
         break;
       }
-      if (!anchor || !anchor.contains(source) || anchor.contains(target)) continue;
+      if (!anchor || !anchor.contains(source) || (anchor !== source && anchor.contains(target))) continue;
       if (origin && (origin === anchor || !origin.contains(anchor))) continue;
       origin = anchor;
       reciprocal = next;

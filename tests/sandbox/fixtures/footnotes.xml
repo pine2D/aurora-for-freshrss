@@ -29,6 +29,21 @@
           <summary>独立注释</summary>
           <p>引用和注释分别放在相邻的段落组内。<a href="#separate-ref">返回引用</a></p>
         </details>
+        <div id="empty-ref">
+          <p>两条注释共用一处返回位置。<sup><a href="#empty-one">[5]</a></sup><sup><a href="#empty-two">[6]</a></sup></p>
+          <div class="footnotes">
+            <p><span id="empty-one"></span>第一条注释。<a href="#empty-ref">返回⑤</a></p>
+            <p><span id="empty-two"></span>第二条注释。<a href="#empty-ref">返回⑥</a></p>
+          </div>
+        </div>
+        <div id="multi-ref">
+          <p>同一条注释可以引用两次。<sup id="earlier-ref"><a href="#multi-note">[7a]</a></sup></p>
+          <p>这里再次引用这条注释。<sup><a href="#multi-note">[7b]</a></sup></p>
+          <details class="footnotes" id="multi-note">
+            <summary>两处引用共用的注释</summary>
+            <p><a href="#earlier-ref">返回第一处</a> · <a href="#multi-ref">返回第二处</a></p>
+          </details>
+        </div>
       ]]></description>
     </item>
     <item>
