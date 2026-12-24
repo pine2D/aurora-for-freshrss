@@ -2148,7 +2148,8 @@
     button.textContent = isZhHantLang(lang) ? '清單' : lang.startsWith('zh') ? '列表' : 'List';
     button.setAttribute('aria-label', isZhHantLang(lang) ? '返回清單' : lang.startsWith('zh') ? '返回列表' : 'Back to list');
     nav.addEventListener('keydown', function (ev) {
-      if (phone.matches && ev.target.closest('button') && (ev.key === ' ' || ev.key === 'Enter')) ev.stopPropagation();
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+      if (ev.target.closest('button') && (ev.key === ' ' || ev.key === 'Enter')) ev.stopPropagation();
     });
     up.before(button);
 

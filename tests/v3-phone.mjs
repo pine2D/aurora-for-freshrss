@@ -123,6 +123,13 @@ export async function checkPhoneList(page, check, engine) {
     check(`${engine}: Space on Up and List never opens an article website`,
       !await active.count() && page.context().pages().length === pages
       && await page.evaluate(() => !window.__openCount && document.activeElement.matches('.flux.current .flux_header a.title')));
+    await size(1440, 900);
+    await rows.first().locator('a.title').click();
+    await active.waitFor();
+    await nav.locator('.up').press('Space');
+    await settle();
+    check(`${engine}: Space on the desktop Up button leaves the article website closed`,
+      page.context().pages().length === pages && await page.evaluate(() => !window.__openCount));
   } finally {
     await page.evaluate(() => {
       window.open = window.__nativeOpen;

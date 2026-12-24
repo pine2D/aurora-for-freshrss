@@ -9,7 +9,7 @@
  *  - Advanced Search form, Search results, Tag management + #slider edit drawer
  *  - Desktop (1440x900) + Mobile (375x812) light/dark + interactive invariants
  */
-import { checkActionAlignment, checkReadingEdges, checkReadingNavigation } from './v3-reading-navigation.mjs';
+import { checkActionAlignment, checkReadingEdges, checkReadingNavigation, waitForStream } from './v3-reading-navigation.mjs';
 import { checkReadingActions, checkReadingFallbacks } from './v3-reading-actions.mjs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -835,6 +835,29 @@ async function main() {
       const crowdedDesktop260 = await auditCrowdedRow(page);
       await page.evaluate(() => document.documentElement.style.removeProperty('--list-w-pref'));
 
+      await waitForStream(page);
+      const firstRow = page.locator('#stream .flux_header').first();
+      await firstRow.locator('a.title').click();
+      await page.locator('#stream .flux.current.active > article').waitFor();
+      const secondRow = page.locator('#stream .flux_header').nth(1);
+      await secondRow.hover();
+      const deskShare = secondRow.locator(':scope > li.share');
+      await deskShare.locator('.dropdown-toggle').click();
+      await deskShare.locator('.dropdown-menu').waitFor();
+      await secondRow.locator(':scope > li.share.aurora-dropdown-open').waitFor();
+      const coversReading = await deskShare.evaluate(li => {
+        const close = li.querySelector('.dropdown-close');
+        const split = document.querySelector('#aurora-splitter').getBoundingClientRect();
+        const reader = document.querySelector('#stream .flux.current.active > article').getBoundingClientRect();
+        return split.width > 0 && reader.width > 0 && [
+          [reader.right - 80, reader.top + 120], [split.left + split.width / 2, split.bottom - 80], [12, 12],
+        ].every(([x, y]) => close.contains(document.elementFromPoint(x, y)));
+      });
+      check('A desktop share backdrop intercepts clicks over the reading pane, splitter and toolbar', coversReading);
+      await page.keyboard.press('Escape');
+      await deskShare.locator('.dropdown-menu').waitFor({ state: 'hidden' });
+      await firstRow.locator('a.title').click();
+
       await mPage.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
       await mPage.waitForTimeout(100);
       const crowdedMob375 = await auditCrowdedRow(mPage);
@@ -862,6 +885,27 @@ async function main() {
       await mPage.setViewportSize({ width: 320, height: 812 });
       await mPage.waitForTimeout(100);
       const crowdedMob320 = await auditCrowdedRow(mPage);
+      const thumbRow = mPage.locator('#stream .flux_header:has(li.thumbnail img)').first();
+      await thumbRow.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      const stamp = await thumbRow.evaluate(row => {
+        const star = row.querySelector('a.bookmark');
+        const box = star.getBoundingClientRect();
+        const time = row.querySelector('span.date time');
+        const text = time.textContent;
+        try {
+          // Reproduce the full, unshortened timestamp before script enhancement.
+          time.textContent = 'Wednesday, December 23, 2026 18:30:45';
+          return {
+            hit: star.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+            clipped: time.scrollWidth > time.clientWidth && getComputedStyle(time).textOverflow === 'ellipsis',
+            gap: box.left - time.getBoundingClientRect().right,
+          };
+        } finally {
+          time.textContent = text;
+        }
+      });
+      check('At 320px the full timestamp clears a reachable thumbnail-row star',
+        stamp.hit && stamp.clipped && stamp.gap >= 0, JSON.stringify(stamp));
       await mPage.setViewportSize({ width: 375, height: 812 });
 
       // 5F. Wide desktop rows with thumbnails: li.item.website stays hidden by default across

@@ -555,9 +555,10 @@
       position: relative;
     }
 
-    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.manage:has(> a.item-element.bookmark),
-    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.labels,
-    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.share {
+    /* Keep the active menu above the reading pane and splitter. */
+    :where(body.normal, #panel) .flux > ul.flux_header:where(:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button))):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.manage:has(> a.item-element.bookmark),
+    :where(body.normal, #panel) .flux > ul.flux_header:where(:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button))):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.labels,
+    :where(body.normal, #panel) .flux > ul.flux_header:where(:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button))):is(.aurora-row-actions, :focus-within, .aurora-dropdown-open) > li.item.share {
       display: inline-flex;
       position: absolute;
       bottom: 7px;
@@ -2665,6 +2666,7 @@
 
     :where(body.normal, #panel) .flux > ul.flux_header > li.item.titleAuthorSummaryDate {
       order: 2;
+      container-type: normal;
       flex: 1 1 112px;
       min-width: min(112px, 100%);
       grid-template-columns: minmax(0, 1fr);
