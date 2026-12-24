@@ -979,8 +979,17 @@
     }
   }
 
-  function fragmentId(link) {
-    try { return decodeURIComponent(link.getAttribute('href').slice(1)); } catch (_) { return ''; }
+  function fragmentTarget(text, link) {
+    const raw = link.getAttribute('href').slice(1);
+    if (!raw) return null;
+    let decoded;
+    try { decoded = decodeURIComponent(raw); } catch (_) { return null; }
+    function find(id) {
+      const fragment = CSS.escape(id);
+      return text.querySelector('#' + fragment) || text.querySelector('a[name="' + fragment + '"]');
+    }
+    // A feed can use the literal percent escapes in the ID itself.
+    return find(raw) || (decoded !== raw ? find(decoded) : null);
   }
 
   // FreshRSS sets target="_blank" even on fragment links. Only handle plain
@@ -989,16 +998,13 @@
     if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     const link = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text a[href^="#"]:not([download])');
     if (!link || link.querySelector('img')) return;
-    const id = fragmentId(link);
-    if (!id) return;
     const text = link.closest('.text');
-    const fragment = CSS.escape(id);
-    const target = text.querySelector('#' + fragment) || text.querySelector('a[name="' + fragment + '"]');
+    const target = fragmentTarget(text, link);
     const note = 'sup, [role="doc-noteref"], [role="doc-backlink"], [role="doc-footnote"], [role="doc-endnote"], .footnotes';
     if (!target || (!link.closest(note) && !target.closest(note))) return;
 
     if (target.closest('[hidden], [inert]')) return;
-    for (let el = target.parentElement; el && el !== text; el = el.parentElement) {
+    for (let el = target; el && el !== text; el = el.parentElement) {
       if (el.matches('details:not([open])')) el.open = true;
     }
     if (!target.getClientRects().length) return;
@@ -1007,11 +1013,10 @@
     // Keep keyboard navigation on the reciprocal link without changing the feed DOM or URL.
     const source = link.closest('[id], a[name]');
     if (!source || !text.contains(source)) return;
-    const sourceId = source.id || source.getAttribute('name');
     const fragmentLink = 'a[href^="#"]:not([download])';
     const links = target.matches(fragmentLink) ? [target] : target.querySelectorAll(fragmentLink);
     for (const next of links) {
-      if (fragmentId(next) !== sourceId) continue;
+      if (fragmentTarget(text, next) !== source) continue;
       next.focus({ preventScroll: true });
       break;
     }

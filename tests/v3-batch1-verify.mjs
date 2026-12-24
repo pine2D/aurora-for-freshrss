@@ -1679,7 +1679,10 @@ async function main() {
       const text = document.querySelector('.flux.current.active .text');
       const sup = document.createElement('sup');
       const link = document.createElement('a');
-      sup.append(link);
+      // A malformed escape stays native even when it happens to match an ID.
+      const malformed = document.createElement('span');
+      malformed.id = '%ZZ';
+      sup.append(link, malformed);
       text.append(sup);
       try {
         const probe = (href, options = {}) => {
