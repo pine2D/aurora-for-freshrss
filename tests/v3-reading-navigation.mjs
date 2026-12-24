@@ -293,6 +293,28 @@ async function checkArticleChanges(page, check, engine) {
   check(`${engine}: a temporary single-screen focus layout preserves the previous reading offset`,
     narrow.top === 135 && narrow.ratio < 1 && focusFits && original.top === narrow.top, JSON.stringify({ narrow, focusFits, original }));
 
+  // Subpixel rounding can leave a single scrollable pixel in Focus.
+  const pixel = await art.evaluateHandle(a => {
+    const edge = document.createElement('i');
+    edge.style.cssText = 'position:absolute;top:100%;width:1px;height:1px';
+    a.append(edge);
+    return edge;
+  });
+  await focus.click();
+  await settle(page);
+  const one = await art.evaluate(a => {
+    a.scrollTop = a.scrollHeight;
+    return [a.scrollHeight - a.clientHeight, a.scrollTop];
+  });
+  await focus.click();
+  await settle(page);
+  const returnedTop = await art.evaluate(a => a.scrollTop);
+  await pixel.evaluate(el => el.remove());
+  await switchBack();
+  const reopened = await art.evaluate(a => a.scrollTop);
+  check(`${engine}: one pixel of overflow in Focus cannot turn a partial read into the end`,
+    one[0] === 1 && one[1] === 1 && returnedTop === 135 && reopened === 135, JSON.stringify({ one, returnedTop, reopened }));
+
   // An extension can replace .text first and fill its new node later.
   await art.evaluate(a => {
     a.scrollTop = 0;
@@ -502,6 +524,40 @@ async function checkReadingTransitions(page, check, engine) {
     const r = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
   }).length);
+
+  await size(375);
+  await openFirst(page);
+  await size(1024);
+  const contents = art.locator('.aurora-toc-toggle');
+  await contents.press('Enter');
+  await art.locator('#aurora-toc button').nth(1).press('Enter');
+  const jumped = await art.evaluate(a => document.activeElement === a);
+  await contents.press('Enter');
+  await art.locator('#aurora-toc button:focus').waitFor();
+  await art.evaluate(a => a.querySelectorAll('.text h2').forEach(h => h.remove()));
+  await settle(page);
+  check(`${engine}: a story opened on a phone accepts keyboard focus after widening, jumping or losing Contents`,
+    jumped && !await contents.count() && await art.evaluate(a => document.activeElement === a), JSON.stringify({ jumped }));
+
+  const bookmark = art.locator('footer .manage > .bookmark');
+  const shareName = art.locator('footer .share .dropdown-toggle');
+  await bookmark.evaluate(el => {
+    el.title = 'New title';
+    el.setAttribute('aria-label', 'New label');
+  });
+  await shareName.evaluate(el => { el.title = 'Send a copy'; });
+  await footer.locator('.aurora-focus-toggle').click();
+  await settle(page);
+  const names = el => [el.title, el.getAttribute('aria-label')];
+  const labels = [await bookmark.evaluate(names), await shareName.evaluate(names)];
+  check(`${engine}: refreshing the toolbar respects changed titles and independently set accessible labels`,
+    labels[0][0] === 'New title' && labels[0][1] === 'New label' &&
+    labels[1][0] === 'Send a copy' && labels[1][1] === 'Send a copy', JSON.stringify(labels));
+  await size(840);
+  const cleanTitles = [await bookmark.evaluate(names), await shareName.evaluate(names)];
+  check(`${engine}: teardown removes only the label generated from the updated title`,
+    cleanTitles[0][0] === 'New title' && cleanTitles[0][1] === 'New label' &&
+    cleanTitles[1][0] === 'Send a copy' && cleanTitles[1][1] === null, JSON.stringify(cleanTitles));
 
   await size(1024);
   await checkShiftedParagraph(page, check, engine);

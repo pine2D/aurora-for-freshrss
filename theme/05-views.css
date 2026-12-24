@@ -972,15 +972,17 @@
       position: static;
     }
 
-    /* Static flow footers (expanded stream & RTL inline fallback) open menus downward
+    /* Static flow footers (expanded stream, Global panel & RTL) open menus downward
      * by default so top-of-page short articles never push items above y=0 out of scroll
      * reach, while honoring .arrow-bottom upward flip when opened near the viewport bottom. */
+    body.global #panel .flux > article.flux_content > footer .dropdown-menu:not(.arrow-bottom),
     html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux > article.flux_content > footer .dropdown-menu:not(.arrow-bottom),
     html[dir="rtl"]:not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > article.flux_content > footer .dropdown-menu:not(.arrow-bottom) {
       top: calc(100% + 6px);
       bottom: auto;
     }
 
+    body.global #panel .flux > article.flux_content > footer .dropdown-menu,
     html:not(.aurora-ext-threepanes) body.normal main#stream:not(.hide_posts) .flux > article.flux_content > footer .dropdown-menu,
     html[dir="rtl"]:not(.aurora-ext-threepanes) body.normal main#stream.hide_posts .flux > article.flux_content > footer .dropdown-menu {
       max-height: min(65vh, 480px);

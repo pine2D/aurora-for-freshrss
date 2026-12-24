@@ -201,6 +201,13 @@ export async function checkReadingFallbacks(page, check) {
   const local = await bar.locator('.manage > .bookmark').evaluate(el =>
     el.title === 'Retirer des favoris' && el.getAttribute('aria-label') === el.title);
   check('Native action titles in other languages retain the FreshRSS translation', local);
+  await native.evaluate(el => {
+    el.title = 'Ajouter aux favoris';
+    el.closest('.flux').classList.toggle('favorite');
+  });
+  await settle(page);
+  check('A translated title change replaces the old generated accessible label after the state changes',
+    await native.evaluate(el => el.title === 'Ajouter aux favoris' && el.getAttribute('aria-label') === el.title));
   await toggle.click();
   await page.locator('#nav_menu_toggle_aside button').click();
   await settle(page);

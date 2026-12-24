@@ -1311,8 +1311,7 @@
       try { panel.focus({ preventScroll: true }); return; } catch (_) { /* ignore */ }
     }
     if (art && art.isConnected && readingDesktop.matches && isZeroClone3PaneContext()) {
-      if (!art.hasAttribute('tabindex')) art.setAttribute('tabindex', '-1');
-      try { art.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+      try { focusArticle(art); } catch (_) { /* ignore */ }
     }
   }
 
@@ -1614,16 +1613,17 @@
     if (!reading) return;
     const art = reading.article;
     const top = art.scrollTop;
-    const end = top + art.clientHeight >= art.scrollHeight - 1;
+    const single = art.scrollHeight <= art.clientHeight + 1;
+    const end = !single && top + art.clientHeight >= art.scrollHeight - 1;
     // A wider focus layout can fit the entire article. Keep a temporary
     // return point only while no scrolling is possible in this layout.
-    const prior = end && top < 1 ? reading.singleScreen : null;
-    const point = prior || top < 1 || end ? null : readingPoint(art);
+    const prior = single ? reading.singleScreen : null;
+    const point = single || top < 1 || end ? null : readingPoint(art);
     document.body.classList.toggle('aurora-focus', on);
     reading.refresh();
-    reading.singleScreen = top >= 1 && art.scrollHeight <= art.clientHeight + 1 ? { top, end } : null;
+    reading.singleScreen = !single && top >= 1 && art.scrollHeight <= art.clientHeight + 1 ? { top, end } : null;
     if (prior) art.scrollTop = prior.end ? art.scrollHeight : prior.top;
-    else if (top < 1) art.scrollTop = 0;
+    else if (single || reading.singleScreen || top < 1) art.scrollTop = 0;
     else if (end) art.scrollTop = art.scrollHeight;
     else if (point) scrollToPoint(art, point);
     reading.sync();
@@ -1748,6 +1748,12 @@
     return { item, button, caption, path };
   }
 
+  // The article may have opened on a phone or while an input had focus.
+  function focusArticle(article) {
+    if (!article.hasAttribute('tabindex')) article.setAttribute('tabindex', '-1');
+    article.focus({ preventScroll: true });
+  }
+
   // A disclosure, not a second article view. Keep direct references to the
   // host headings, including duplicate titles and headings without IDs.
   function articleOutline(article, before) {
@@ -1794,7 +1800,7 @@
         const focused = item.contains(document.activeElement);
         close(false);
         item.remove();
-        if (focused) article.focus({ preventScroll: true });
+        if (focused) focusArticle(article);
       } else if (!item.isConnected) before.before(item);
       if (!panel.hidden && (visible.length !== headings.length || visible.some((h, i) => h !== headings[i]))) {
         close(panel.contains(document.activeElement));
@@ -1838,7 +1844,7 @@
         jump.addEventListener('click', function () {
           close(false);
           article.scrollTop += heading.getBoundingClientRect().top - article.getBoundingClientRect().top - 20;
-          article.focus({ preventScroll: true });
+          focusArticle(article);
         });
         list.appendChild(jump);
       });
@@ -1943,24 +1949,31 @@
 
     const saved = new Map();
     function name(control, text) {
-      if (!control || !text) return;
+      if (!control) return;
       const previous = saved.get(control);
-      const title = control.getAttribute('title');
-      const label = control.getAttribute('aria-label');
-      saved.set(control, {
-        title: previous && title === previous.applied ? previous.title : title,
-        label: previous && label === previous.applied ? previous.label : label,
-        applied: text,
-      });
-      control.title = text;
-      control.setAttribute('aria-label', text);
+      const liveTitle = control.getAttribute('title');
+      const liveLabel = control.getAttribute('aria-label');
+      const sameTitle = previous && liveTitle === previous.shownTitle;
+      const sameLabel = previous && liveLabel === previous.shownLabel;
+      const title = sameTitle ? previous.title : liveTitle;
+      const label = sameLabel ? previous.label : liveLabel;
+      // A host rename takes precedence over generated translations. Never
+      // feed our old aria-label back into a newly changed title.
+      const custom = previous && (previous.custom || !sameTitle || !sameLabel);
+      const generated = !custom && text;
+      const shownTitle = generated || title || label || control.textContent.trim();
+      const shownLabel = generated || label || shownTitle;
+      if (!shownTitle) return;
+      saved.set(control, { title, label, shownTitle, shownLabel, custom });
+      if (liveTitle !== shownTitle) control.title = shownTitle;
+      if (liveLabel !== shownLabel) control.setAttribute('aria-label', shownLabel);
     }
 
     function syncManage() {
       // Other locales already have translated titles from FreshRSS.
-      if (!/^(zh|en)\b/.test(getDocLang())) return;
-      name(bar.querySelector(':scope > .manage > .read'), labels[row.classList.contains('not_read') ? 5 : 6]);
-      name(bar.querySelector(':scope > .manage > .bookmark'), labels[row.classList.contains('favorite') ? 8 : 7]);
+      const translate = /^(zh|en)\b/.test(getDocLang());
+      name(bar.querySelector(':scope > .manage > .read'), translate && labels[row.classList.contains('not_read') ? 5 : 6]);
+      name(bar.querySelector(':scope > .manage > .bookmark'), translate && labels[row.classList.contains('favorite') ? 8 : 7]);
     }
 
     // Cache natural widths per article. Dragging the splitter only compares the
@@ -2020,7 +2033,7 @@
           changes.observe(control, { childList: true });
           name(control, control.textContent.trim());
         } else if (li.matches('.manage, .labels, .tags, .share, .link')) {
-          name(control, control.getAttribute('aria-label') || control.title || control.textContent.trim());
+          name(control);
         } else if (control !== button && control !== outline.button) continue;
         if (!control.title || !control.querySelector(':scope > img.icon, :scope > svg')) continue;
         const level = control === button || control === outline.button || control === link ? 4 :
@@ -2068,7 +2081,8 @@
         control.classList.remove('aurora-compact');
         // Never roll back a host or extension update made after our write.
         ['title', 'aria-label'].forEach(function (attr) {
-          if (control.getAttribute(attr) !== values.applied) return;
+          const shown = attr === 'title' ? values.shownTitle : values.shownLabel;
+          if (control.getAttribute(attr) !== shown) return;
           const old = attr === 'title' ? values.title : values.label;
           if (old === null) control.removeAttribute(attr);
           else control.setAttribute(attr, old);
@@ -2114,10 +2128,7 @@
     const ae = document.activeElement;
     if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
 
-    if (!content.hasAttribute('tabindex')) {
-      content.setAttribute('tabindex', '-1');
-    }
-    content.focus({ preventScroll: true });
+    focusArticle(content);
   });
 
   document.addEventListener('freshrss:load-more', enhanceVisibleStreamContent);
@@ -2374,10 +2385,11 @@
     }
 
     if (!readingDesktop.matches) return;
-    if (!document.body.classList.contains('normal') || document.getElementById('threepanesviewcontainer') || isZeroClone3PaneContext()) {
+    const panel = wrapper.closest('body.global #panel');
+    if (!panel && (!document.body.classList.contains('normal') || document.getElementById('threepanesviewcontainer') || isZeroClone3PaneContext())) {
       return;
     }
-    const footer = wrapper.closest('main#stream .flux > article.flux_content > footer');
+    const footer = wrapper.closest(':is(main#stream, #panel) .flux > article.flux_content > footer');
     if (!footer || getComputedStyle(footer).position !== 'static') return;
 
     const toggleRect = wrapper.getBoundingClientRect();
@@ -2389,15 +2401,18 @@
     // side selection and viewport maxHeight bound the populated menu on first open.
     const isDynamic = !!(wrapper.closest('li.item.labels') || menu.querySelector('.dropdown-menu-scrollable'));
     const effectiveH = isDynamic ? Math.max(menuH, 360) : menuH;
-    const spaceBelow = Math.floor(window.innerHeight - toggleRect.bottom - 12);
-    const spaceAbove = Math.floor(toggleRect.top - 54);
+    const bounds = panel && panel.getBoundingClientRect();
+    const bottom = bounds ? bounds.bottom - 8 : window.innerHeight - 12;
+    const top = bounds ? bounds.top + 8 : 54;
+    const spaceBelow = Math.floor(bottom - toggleRect.bottom - 6);
+    const spaceAbove = Math.floor(toggleRect.top - top - 6);
     if (spaceBelow < effectiveH && spaceAbove > spaceBelow) {
       menu.classList.add('arrow-bottom');
       if (spaceAbove < effectiveH) {
-        menu.style.maxHeight = Math.max(120, Math.min(480, spaceAbove)) + 'px';
+        menu.style.maxHeight = Math.max(0, Math.min(480, spaceAbove)) + 'px';
       }
     } else if (spaceBelow < effectiveH) {
-      menu.style.maxHeight = Math.max(120, Math.min(480, spaceBelow)) + 'px';
+      menu.style.maxHeight = Math.max(0, Math.min(480, spaceBelow)) + 'px';
     }
     adjustedDropdownMenu = menu;
   }
