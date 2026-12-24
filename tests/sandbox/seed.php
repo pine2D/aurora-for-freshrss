@@ -57,7 +57,7 @@ $sysConfigPath = $dataDir . '/config.php';
 $readyMarkerPath = $dataDir . '/.aurora-sandbox-ready.json';
 $expectedEntries = 26;
 $expectedMarker = [
-	'schemaVersion' => 4,
+	'schemaVersion' => 5,
 	'freshrssVersion' => FRESHRSS_VERSION,
 	'baseUrl' => $baseUrl,
 	'user' => $user,
@@ -502,6 +502,17 @@ $riverGallery = <<<HTML
 </p>
 HTML;
 
+// Three adjacent paragraphs with distinct text but the same tag. A path
+// saved after a temporary split can still match the wrong paragraph on reload.
+$readingLog = '<p>记录在 1000+ 条目下增量格式化相对时间的访问次数与回流开销。</p>';
+foreach (['加载前', '加载中', '加载后'] as $phase) {
+	$lines = [];
+	for ($i = 1; $i <= 80; $i++) {
+		$lines[] = sprintf('%s · 第 %02d 批记录', $phase, $i);
+	}
+	$readingLog .= '<p>' . implode('<br>', $lines) . '</p>';
+}
+
 $articlesSpec = [
 	// [feedId, offsetSec, title, author, isRead, isFav, tags, userLabels, content, optional source URL]
 	[1, 45, '深入打磨 CSS 单引擎主题与 Refined Paper 长文排印实战', '林墨', 0, 1, '#CSS #Typography #Aurora', ['精读', '排版'], $longFormBody],
@@ -522,7 +533,7 @@ $articlesSpec = [
 	[8, 86400 * 21, 'FreshRSS 扩展生态与原生 DOM 钩子兼容要点', 'FreshRSS Bot', 0, 0, '#FreshRSS #Extensions', [], '<p>梳理 MarkPreviousAsRead、YouTube 嵌入提示等扩展的真实注入节点与事件时序。</p>' . $atomQuery->content(), $atomQuery->link()],
 	[2, 86400 * 28, 'Modern Customizable Select Elements and Graceful Fallbacks', 'Alex Chen', 0, 0, '#CSS #Forms', [], '<p>Using <code>@supports (appearance: base-select)</code> provides bespoke dropdown styling in Chromium while degrading cleanly in Firefox and Safari.</p>'],
 	[4, 86400 * 40, '跨月短日期格式验证：MM-DD 紧凑列表对齐检查', 'M. Sato', 0, 0, '#Date #I18n', [], '<p>发布于 40 天前的条目，用于验证列表紧凑日期切换为 MM-DD 且与悬停完整时间一致。</p>'],
-	[5, 86400 * 65, '长列表增量 DOM 观察器性能基线记录', 'K. Wu', 1, 0, '#Performance', ['性能'], '<p>记录在 1000+ 条目下增量格式化相对时间的访问次数与回流开销。</p>'],
+	[5, 86400 * 65, '长列表增量 DOM 观察器性能基线记录', 'K. Wu', 1, 0, '#Performance', ['性能'], $readingLog],
 	[6, 86400 * 95, '打印样式表与长文 PDF 导出归档实践', '沈言', 0, 0, '#Print #CSS', [], '<p>确保在 Normal、Reader 与 Global 浮层中打印长文都能完整分页，且代码块不烧黑墨。</p>'],
 	[1, 86400 * 130, '少数派精选：为什么离线可用的本地字体栈越来越重要', '林墨', 1, 1, '#Fonts', [], '<p>零外链字体既保护隐私，又彻底消除首屏 FOIT/FOUT 闪烁。</p>'],
 	[7, 86400 * 200, '移动端安全区适配与单手拇指操作热区复盘', '周衡', 0, 0, '#Mobile #PWA', [], '<p>在带 Home Indicator 的全面屏手机上，底部固定栏必须预留 env(safe-area-inset-bottom)。</p>'],

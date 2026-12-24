@@ -15,6 +15,20 @@
           <summary>行宽说明</summary>
           <p>专注阅读沿用 FreshRSS 的正文宽度设置。<a href="#ref-%E6%B3%A8">返回说明出处</a></p>
         </details>
+        <div id="inline-ref">
+          <p>注释可以紧跟引用。<sup><a href="#inline-note">[3]</a></sup></p>
+          <details class="footnotes" id="inline-note">
+            <summary>段内注释</summary>
+            <p>引用和注释放在同一个段落组内。<a href="#inline-ref">返回引用</a></p>
+          </details>
+        </div>
+        <div id="separate-ref">
+          <p>注释也可以单独列出。<sup><a href="#separate-note">[4]</a></sup></p>
+        </div>
+        <details class="footnotes" id="separate-note">
+          <summary>独立注释</summary>
+          <p>引用和注释分别放在相邻的段落组内。<a href="#separate-ref">返回引用</a></p>
+        </details>
       ]]></description>
     </item>
     <item>
