@@ -255,6 +255,44 @@ async function checkArticleChanges(page, check, engine) {
     Math.abs(start.section - 57) < 2 && Math.abs(middle.section - start.section) < 3 &&
     Math.abs(back.section - start.section) < 3, JSON.stringify({ start, middle, back }));
 
+  // A translation can change the outline while a section button has focus.
+  const toc = art.locator('.aurora-toc-toggle');
+  const dropHeading = async () => {
+    await toc.press('Enter');
+    await art.locator('#aurora-toc button:focus').waitFor();
+    await art.locator('.text h2').first().evaluate(el => el.remove());
+    await settle(page);
+  };
+  await dropHeading();
+  const refocused = await toc.evaluate(el => document.activeElement === el);
+  await dropHeading();
+  check(`${engine}: a changed outline returns focus to Contents or the article when the control disappears`,
+    refocused && !await toc.count() && await art.evaluate(a => document.activeElement === a));
+
+  // Focus fits the article on one screen. Returning to the narrower
+  // layout should still show the line that led into focus.
+  await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    text.replaceChildren();
+    for (let i = 0; i < 8; i++) {
+      const p = document.createElement('p');
+      p.textContent = 'Example line in the article should be long enough to require wrapping. '.repeat(2);
+      text.append(p);
+    }
+  });
+  await settle(page);
+  await art.evaluate(a => { a.scrollTop = 135; });
+  await settle(page);
+  const narrow = await section(page);
+  await focus.click();
+  await settle(page);
+  const focusFits = await art.evaluate(a => a.scrollHeight <= a.clientHeight + 1);
+  await focus.click();
+  await settle(page);
+  const original = await section(page);
+  check(`${engine}: a temporary single-screen focus layout preserves the previous reading offset`,
+    narrow.top === 135 && narrow.ratio < 1 && focusFits && original.top === narrow.top, JSON.stringify({ narrow, focusFits, original }));
+
   // An extension can replace .text first and fill its new node later.
   await art.evaluate(a => {
     a.scrollTop = 0;
@@ -497,12 +535,31 @@ async function checkReadingTransitions(page, check, engine) {
 
   await checkArticleChanges(page, check, engine);
   await page.locator('#stream .flux .flux_header').nth(5).click();
+  await page.setViewportSize({ width: 1024, height: 420 });
+  await settle(page);
   await footer.locator('.tags .dropdown-toggle').click();
   const tags = footer.locator('.tags .dropdown-menu');
   await tags.waitFor();
   await settle(page);
+  const short = await tags.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const a = el.closest('article').getBoundingClientRect();
+    const items = el.querySelectorAll('a');
+    const hit = link => {
+      const r = link.getBoundingClientRect();
+      return link.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    };
+    el.scrollTop = 0;
+    const first = hit(items[0]);
+    el.scrollTop = el.scrollHeight;
+    return { first, last: hit(items[items.length - 1]), count: items.length,
+      scrolled: el.scrollTop, gap: rect.top - a.top };
+  });
+  check(`${engine}: short desktop menu scrolls from the first to the last tag within the article`,
+    short.first && short.last && short.gap >= 0 && short.count === 13 && short.scrolled > 0, JSON.stringify(short));
   await size(375);
   const small = await hits(tags.locator('a'));
+  const reset = await tags.evaluate(el => !el.style.maxWidth && !el.style.maxHeight);
   await key('Escape');
   await footer.locator('.tags .dropdown-toggle').click();
   await tags.waitFor();
@@ -512,7 +569,7 @@ async function checkReadingTransitions(page, check, engine) {
     return { left: rect.left, right: document.documentElement.clientWidth - rect.right, max: el.style.maxWidth };
   });
   check(`${engine}: open desktop tag menu follows the mobile viewport across 840px and on reopening`,
-    small === 13 && wide.left === 10 && wide.right === 10 && !wide.max && await hits(tags.locator('a')) === 13,
+    reset && small === 13 && wide.left === 10 && wide.right === 10 && !wide.max && await hits(tags.locator('a')) === 13,
     JSON.stringify({ small, wide }));
   await key('Escape');
 

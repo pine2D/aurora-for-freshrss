@@ -1642,6 +1642,11 @@
   /* Folded desktop reading only. Keep the host footer and its :target menus
    * in place, including extensions that add their own controls after open. */
   @media screen and (min-width: 841px) {
+    article.flux_content > footer .aurora-actions .dropdown-menu {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
     article.flux_content > footer.aurora-action-bar {
       padding: 6px 14px;
     }

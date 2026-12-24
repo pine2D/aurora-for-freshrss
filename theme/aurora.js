@@ -23,6 +23,8 @@
   const MAX_LIST_W = 640;
   // Matches theme/03-base-layout.css `--list-w` calc(100vw - var(--aside-actual-w) - 376px)
   const MIN_READER_RESERVE = 376;
+  // Match CSS even when classic scrollbars affect the media viewport.
+  const readingDesktop = window.matchMedia('(min-width: 841px)');
 
   let lastInputWasKeyboard = false;
   document.addEventListener('keydown', function (ev) {
@@ -233,13 +235,13 @@
     window.addEventListener('resize', scheduleSyncSplitterAria);
 
     splitter.addEventListener('dblclick', function (ev) {
-      if (window.innerWidth <= 840) return;
+      if (!readingDesktop.matches) return;
       ev.preventDefault();
       resetListPref();
     });
 
     splitter.addEventListener('keydown', function (ev) {
-      if (window.innerWidth <= 840) return;
+      if (!readingDesktop.matches) return;
       const stream = document.getElementById('stream');
       if (!stream) return;
       const curW = Math.round(stream.getBoundingClientRect().width);
@@ -262,7 +264,7 @@
     let activePointerId = null;
 
     splitter.addEventListener('pointerdown', function (ev) {
-      if (activePointerId !== null || ev.button !== 0 || ev.isPrimary === false || window.innerWidth <= 840) return;
+      if (activePointerId !== null || ev.button !== 0 || ev.isPrimary === false || !readingDesktop.matches) return;
       const stream = document.getElementById('stream');
       if (!stream) return;
       ev.preventDefault();
@@ -366,7 +368,7 @@
       function onBlur() { cleanup(activePointerId, false); }
       function preventSelection(event) { event.preventDefault(); }
       function onDragResize() {
-        if (window.innerWidth <= 840) cleanup(activePointerId, false);
+        if (!readingDesktop.matches) cleanup(activePointerId, false);
       }
       function onDragKeydown(keyEv) {
         if (keyEv.key !== 'Escape') return;
@@ -897,6 +899,7 @@
   // Observe standalone images on enhancement, then recheck just the changed ones.
   const imageSizes = typeof ResizeObserver === 'function' && new ResizeObserver(function (entries) {
     syncImageControls(entries.map(entry => entry.target), false);
+    if (gallery && entries.some(entry => gallery.article.contains(entry.target))) queueGalleryRefresh();
   });
 
   function isEligibleLightboxImage(img, watch = false) {
@@ -1237,10 +1240,18 @@
   // Image load/error does not bubble. Watch just this article while the preview
   // is open, even when FreshRSS skips updates to a collapsed list.
   function refreshLightbox(ev) {
-    if (gallery.refresh || !ev.target.matches('.text img')) return;
+    if (ev.target.matches('.text img')) queueGalleryRefresh();
+  }
+
+  function queueGalleryRefresh() {
+    if (gallery.refresh) return;
     gallery.refresh = window.requestAnimationFrame(function () {
       gallery.refresh = 0;
+      // Recheck the current item without replacing the preview or losing
+      // its scroll position when an inline photo changes size.
       moveLightbox(0);
+      if (gallery) lightbox.img.style.setProperty('--inline-image-height',
+        gallery.current.getBoundingClientRect().height + 'px');
     });
   }
 
@@ -1299,7 +1310,7 @@
       if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
       try { panel.focus({ preventScroll: true }); return; } catch (_) { /* ignore */ }
     }
-    if (art && art.isConnected && window.innerWidth > 840 && isZeroClone3PaneContext()) {
+    if (art && art.isConnected && readingDesktop.matches && isZeroClone3PaneContext()) {
       if (!art.hasAttribute('tabindex')) art.setAttribute('tabindex', '-1');
       try { art.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
     }
@@ -1524,7 +1535,6 @@
 
   // Only the open desktop article owns an enhanced footer. Keep host links, icon
   // swaps, :target menus and extension listeners on their original elements.
-  const readingDesktop = window.matchMedia('(min-width: 841px)');
   let reading = null;
 
   function readingLabels() {
@@ -1605,10 +1615,15 @@
     const art = reading.article;
     const top = art.scrollTop;
     const end = top + art.clientHeight >= art.scrollHeight - 1;
-    const point = readingPoint(art);
+    // A wider focus layout can fit the entire article. Keep a temporary
+    // return point only while no scrolling is possible in this layout.
+    const prior = end && top < 1 ? reading.singleScreen : null;
+    const point = prior || top < 1 || end ? null : readingPoint(art);
     document.body.classList.toggle('aurora-focus', on);
     reading.refresh();
-    if (top < 1) art.scrollTop = 0;
+    reading.singleScreen = top >= 1 && art.scrollHeight <= art.clientHeight + 1 ? { top, end } : null;
+    if (prior) art.scrollTop = prior.end ? art.scrollHeight : prior.top;
+    else if (top < 1) art.scrollTop = 0;
     else if (end) art.scrollTop = art.scrollHeight;
     else if (point) scrollToPoint(art, point);
     reading.sync();
@@ -1776,10 +1791,14 @@
         h.textContent.trim() && !h.closest('[hidden], [aria-hidden="true"], [inert]') &&
         h.offsetHeight && getComputedStyle(h).visibility === 'visible' && h.innerText.trim());
       if (visible.length < 3) {
+        const focused = item.contains(document.activeElement);
         close(false);
         item.remove();
+        if (focused) article.focus({ preventScroll: true });
       } else if (!item.isConnected) before.before(item);
-      if (!panel.hidden && (visible.length !== headings.length || visible.some((h, i) => h !== headings[i]))) close(false);
+      if (!panel.hidden && (visible.length !== headings.length || visible.some((h, i) => h !== headings[i]))) {
+        close(panel.contains(document.activeElement));
+      }
       headings = visible;
     }
 
@@ -1925,7 +1944,14 @@
     const saved = new Map();
     function name(control, text) {
       if (!control || !text) return;
-      if (!saved.has(control)) saved.set(control, [control.getAttribute('title'), control.getAttribute('aria-label')]);
+      const previous = saved.get(control);
+      const title = control.getAttribute('title');
+      const label = control.getAttribute('aria-label');
+      saved.set(control, {
+        title: previous && title === previous.applied ? previous.title : title,
+        label: previous && label === previous.applied ? previous.label : label,
+        applied: text,
+      });
       control.title = text;
       control.setAttribute('aria-label', text);
     }
@@ -2040,9 +2066,12 @@
       cancelAnimationFrame(frame);
       for (const [control, values] of saved) {
         control.classList.remove('aurora-compact');
-        ['title', 'aria-label'].forEach(function (attr, i) {
-          if (values[i] === null) control.removeAttribute(attr);
-          else control.setAttribute(attr, values[i]);
+        // Never roll back a host or extension update made after our write.
+        ['title', 'aria-label'].forEach(function (attr) {
+          if (control.getAttribute(attr) !== values.applied) return;
+          const old = attr === 'title' ? values.title : values.label;
+          if (old === null) control.removeAttribute(attr);
+          else control.setAttribute(attr, old);
         });
       }
       item.remove();
@@ -2081,7 +2110,7 @@
     if (!reading || reading.article !== content) content.scrollTop = 0;
     syncReadingActions();
 
-    if (window.innerWidth <= 840 || !isZeroClone3PaneContext()) return;
+    if (!readingDesktop.matches || !isZeroClone3PaneContext()) return;
     const ae = document.activeElement;
     if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
 
@@ -2179,7 +2208,7 @@
 
     function updateMobileNav() {
       scrollRaf = 0;
-      if (window.innerWidth > 840) {
+      if (!mobileMq.matches) {
         revealNav();
         return;
       }
@@ -2236,7 +2265,7 @@
       }
     });
     window.addEventListener('resize', function () {
-      if (window.innerWidth > 840) revealNav();
+      if (!mobileMq.matches) revealNav();
     });
   }
 
@@ -2297,6 +2326,8 @@
       const bounds = getDropdownClipBounds(wrapper);
       const toggle = wrapper.getBoundingClientRect();
       menu.style.maxWidth = Math.floor(bounds.right - bounds.left) + 'px';
+      // The footer menu opens 6px above its toggle, inside the article.
+      menu.style.maxHeight = Math.max(0, Math.floor(toggle.top - bounds.top - 6)) + 'px';
       const left = Math.max(bounds.left, Math.min(toggle.left, bounds.right - menu.offsetWidth));
       menu.style.left = Math.floor(left - toggle.left) + 'px';
       menu.style.right = 'auto';
@@ -2342,7 +2373,7 @@
       return;
     }
 
-    if (window.innerWidth <= 840) return;
+    if (!readingDesktop.matches) return;
     if (!document.body.classList.contains('normal') || document.getElementById('threepanesviewcontainer') || isZeroClone3PaneContext()) {
       return;
     }

@@ -55,12 +55,19 @@ export async function checkPhoneList(page, check, engine) {
   const atEdge = await back.isVisible();
   await size(841, 700);
   const mobile = await page.evaluate(() => matchMedia('(max-width: 840px)').matches);
-  check(`${engine}: the return action stays in the phone layout`, atEdge && await back.isVisible() === mobile);
+  // Reuse the tags fixture. Opening the second article of feed 1 here
+  // would consume the unread entry used by the real MarkPreviousAsRead test.
+  const tagsTitle = rows.filter({ hasText: '13 标签' }).locator('a.title');
+  await tagsTitle.click();
+  await settle();
+  const focus = await page.evaluate(() => document.activeElement.matches('article.flux_content'));
+  check(`${engine}: the return action and article focus follow the CSS viewport`,
+    atEdge && await back.isVisible() === mobile && focus !== mobile, JSON.stringify({ atEdge, mobile, focus }));
 
   await size(667, 375);
   await page.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
   await waitForStream(page);
-  await rows.filter({ hasText: '13 标签' }).locator('a.title').click();
+  await tagsTitle.click();
   const foot = active.locator(':scope > article > footer');
   await foot.locator('.tags .dropdown-toggle').click();
   const menu = foot.locator('.tags .dropdown-menu');

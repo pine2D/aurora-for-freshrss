@@ -206,6 +206,27 @@ export async function checkGallery(page, check, engine) {
 
     await tall.press('Enter');
     await page.keyboard.press('End');
+    // Reflow both inline images without a load event or arrow key.
+    const resize = async small => {
+      const height = await tall.evaluate((img, small) => {
+        document.getElementById('gallery-last').style.width = small ? '22px' : '';
+        img.style.width = small ? '200px' : '';
+        return img.getBoundingClientRect().height;
+      }, small);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())))));
+      const inline = await page.locator('#aurora-lightbox img').evaluate(img =>
+        parseFloat(img.style.getPropertyValue('--inline-image-height')));
+      const state = await preview(page);
+      return { height, inline, top: state.top, single: state.single, pos: state.pos };
+    };
+    const one = await resize(true);
+    const two = await resize(false);
+    check(`${engine}: resizing inline photos refreshes the open preview size and count before navigation`,
+      one.single && !two.single && one.pos === '' && two.pos === '1 / 2' && two.height > one.height
+      && one.top > 1000 && two.top === one.top
+      && Math.abs(one.inline - one.height) < 1 && Math.abs(two.inline - two.height) < 1,
+      JSON.stringify({ one, two }));
     await page.locator('.aurora-lightbox-img').click();
     const byImage = await tall.evaluate(img => document.activeElement === img);
     await tall.press('Enter');

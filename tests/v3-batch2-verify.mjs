@@ -174,8 +174,8 @@ async function main() {
     }
 
     // 1E. Live xExtension-MarkPreviousAsRead test in zero-clone right pane!
-    // Article #10 (index 9) belongs to feed 1 (少数派精选). Above it are unread articles
-    // from BOTH feed 1 (index 2) AND other feeds (index 1, 3, 4...).
+    // The third story in feed 1 (少数派精选) has preceding unread stories
+    // in that feed and in other feeds. Opening either can consume the fixture.
     // First click: DISMISS native confirm -> nothing marked read.
     // Second click: ACCEPT native confirm -> ONLY preceding feed-1 articles marked read, other feeds stay unread!
     const targetFlux = page.locator('#stream .flux[data-feed="1"]').nth(2);

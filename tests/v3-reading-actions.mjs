@@ -171,8 +171,16 @@ export async function checkReadingFallbacks(page, check) {
   check('Late text-only extensions wrap and retain their own click handlers', extra.rows && extra.fits && extra.clicked, JSON.stringify(extra));
 
   await toggle.click();
+  const native = bar.locator('.manage > .bookmark');
+  await native.evaluate(el => {
+    el.title = 'Extension title';
+    el.setAttribute('aria-label', 'Extension label');
+  });
   await page.setViewportSize({ width: 840, height: 900 });
   await settle(page);
+  check('Desktop teardown preserves title and accessible label updated by the host',
+    await native.evaluate(el => el.title === 'Extension title' && el.getAttribute('aria-label') === 'Extension label'));
+  await native.evaluate(el => el.removeAttribute('aria-label'));
   const clean = () => page.locator('body.aurora-focus, .aurora-focus-toggle, .aurora-actions, .aurora-compact').count();
   const mobile = await clean();
   await page.setViewportSize({ width: 1440, height: 900 });

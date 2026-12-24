@@ -8,6 +8,7 @@
 - The phone navigation bar has larger tap targets and a List button for returning to the current row. Search receives focus when opened. Long tag menus scroll within the screen in landscape.
 - A focused image that briefly shrinks during keyboard use becomes reachable with Tab again when it grows back.
 - Settings have clearer headings and larger phone inputs. Subscription groups are easier to pick out, and numbers line up with their headings in Statistics. The copy button follows custom code colors.
+- Short desktop windows can scroll through the full tag menu. If Focus fits the whole article, leaving Focus restores the previous line. A changing outline returns keyboard focus to Contents or the article. Image previews update their size and count as photos resize.
 - Article text now defaults to 1rem (16px at the standard browser setting) on desktop and mobile. User CSS overrides for the article title and body now work on phones too.
 - Refined spacing for headings, mixed Chinese and English text, quotes, lists, code, tables and captions. Portrait videos fit within the screen.
 - Footnotes open in place when their links match the article URL, including its query parameters. Encoded anchors work in both directions, and collapsed notes open automatically. When a shared note has separate return links, Enter returns to the reference you followed, even if the return link has its own ID. If the references cannot be distinguished, focus stays on the return link you used.
