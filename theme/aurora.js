@@ -1582,6 +1582,9 @@
       if (article.scrollTop !== top ||
           (pending.node && (!article.contains(pending.node) || !pending.node.offsetHeight))) {
         pending = null;
+        // Invalidate the cached offset as well. The next track() must sample
+        // the replacement even if it has exactly the same size and position.
+        top = null;
         return;
       }
       if (pending.node) scrollToPoint(article, pending);

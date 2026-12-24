@@ -191,6 +191,20 @@ async function checkArticleChanges(page, check, engine) {
   check(`${engine}: a one-screen restore clears only if the article still fits on exit`,
     fits && Math.abs(temporary.top - 250) < 2 && cleared.id === temporary.id && cleared.top === 0,
     JSON.stringify({ fits, temporary, cleared }));
+  await art.evaluate(a => { a.scrollTop = 250; });
+  await settle(page);
+  await switchBack(1240);
+  await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    text.replaceWith(text.cloneNode(true));
+  });
+  await settle(page);
+  const stillFits = await art.evaluate(a => a.scrollHeight === a.clientHeight);
+  await switchBack(520);
+  const afterReplacement = await section(page);
+  check(`${engine}: replacing the restored block at the same height still clears a finished article`,
+    stillFits && afterReplacement.id === cleared.id && afterReplacement.top === 0,
+    JSON.stringify({ stillFits, afterReplacement }));
   await resizeHeight(page, 900);
 
   // Emulate disabling the dates in the header and list without editing user settings.
