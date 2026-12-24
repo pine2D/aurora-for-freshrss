@@ -1,0 +1,162 @@
+/** Use the live FreshRSS article and its normal enhancement event. No external images. */
+async function withGallery(page, run) {
+  const article = page.locator('.flux.current.active > article.flux_content').first();
+  const originalDir = await page.locator('html').getAttribute('dir');
+  await article.evaluate(async (art) => {
+    const text = art.querySelector('.text');
+    const sample = document.createElement('div');
+    sample.id = 'gallery-test';
+    sample.className = 'text';
+    text.hidden = true;
+    text.before(sample);
+    const svg = (w, h) => 'data:image/svg+xml,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%"/></svg>`);
+    const photo = svg(900, 500);
+    sample.innerHTML = `
+      <figure><img id="gallery-tall" alt="Portrait" src="${svg(1000, 3000)}"><figcaption>Route map</figcaption></figure>
+      <a href="#gallery-test"><img src="${photo}"></a><img class="icon" src="${photo}">
+      <img src="${svg(16, 16)}"><img width="20" src="${photo}"><img hidden src="${photo}">
+      <img id="gallery-last" alt="Sunset" src="${photo}">`;
+    await Promise.all([...sample.querySelectorAll('img')].map((img) => img.decode()));
+    art.closest('.flux').dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true }));
+    sample.querySelector('#gallery-tall').scrollIntoView({ block: 'start' });
+  });
+  try {
+    await run(page.locator('#gallery-tall'));
+  } finally {
+    await article.evaluate((art, dir) => {
+      if (dir === null) document.documentElement.removeAttribute('dir');
+      else document.documentElement.dir = dir;
+      const sample = art.querySelector('#gallery-test');
+      sample.nextElementSibling.hidden = false;
+      sample.remove();
+      art.closest('.flux').dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true }));
+    }, originalDir);
+  }
+}
+
+async function preview(page) {
+  return page.locator('#aurora-lightbox').evaluate(async (box) => {
+    const img = box.querySelector('img');
+    await img.decode();
+    const stage = img.parentElement;
+    const prev = box.querySelector('.aurora-lightbox-prev');
+    const next = box.querySelector('.aurora-lightbox-next');
+    const count = box.querySelector('.aurora-lightbox-count');
+    return {
+      pos: count.textContent, caption: box.querySelector('.aurora-lightbox-caption').textContent,
+      first: prev.disabled, last: next.disabled, single: [prev, next, count].every(el => !el.getClientRects().length),
+      width: img.getBoundingClientRect().width, top: stage.scrollTop,
+      remaining: stage.scrollHeight - stage.scrollTop - stage.clientHeight,
+      overflow: stage.scrollWidth - stage.clientWidth,
+    };
+  });
+}
+
+export async function checkGallery(page, check, engine) {
+  await withGallery(page, async (tall) => {
+    await tall.focus();
+    const before = await tall.evaluate(img => ({ width: img.getBoundingClientRect().width, y: img.getBoundingClientRect().y }));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowLeft');
+    const first = await preview(page);
+    await page.keyboard.press('End');
+    const end = await preview(page);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const last = await preview(page);
+    await page.keyboard.press('Escape');
+    const back = await tall.evaluate(img => ({ focused: document.activeElement === img, y: img.getBoundingClientRect().y }));
+    check(`${engine}: tall image scrolls to the end, skips decorations and links, stops at both ends and returns to the opener`,
+      first.pos === '1 / 2' && first.first && !first.last && first.caption === 'Route map'
+      && first.width > before.width && first.overflow <= 1 && first.top === 0 && end.top > 1000 && end.remaining <= 1
+      && last.pos === '2 / 2' && !last.first && last.last && last.caption === 'Sunset' && last.top === 0
+      && back.focused && Math.abs(before.y - back.y) <= 1, JSON.stringify({ before, first, end, last, back }));
+
+    await tall.press('Enter');
+    await page.keyboard.press('End');
+    await page.locator('.aurora-lightbox-img').click();
+    const byImage = await tall.evaluate(img => document.activeElement === img);
+    await tall.press('Enter');
+    const reopened = await preview(page);
+    await page.locator('.aurora-lightbox-next').click();
+    await page.locator('.aurora-lightbox-caption').click();
+    const button = await preview(page);
+    await page.locator('.aurora-lightbox-stage').click({ position: { x: 5, y: 5 } });
+    const byBackdrop = await tall.evaluate(img => document.activeElement === img);
+    check(`${engine}: reopens at the top, buttons change images, caption stays open, image and backdrop dismiss`,
+      byImage && reopened.top === 0 && button.pos === '2 / 2' && byBackdrop, JSON.stringify({ byImage, reopened, button, byBackdrop }));
+
+    await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+    await tall.press('Enter');
+    await page.keyboard.press('ArrowLeft');
+    const rtl = await preview(page);
+    await page.keyboard.press('ArrowRight');
+    await page.locator('#gallery-last').evaluate(img => { img.hidden = true; });
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Tab');
+    const single = await preview(page);
+    const onClose = await page.locator('.aurora-lightbox-close').evaluate(btn => btn === document.activeElement);
+    await page.keyboard.press('End');
+    await tall.evaluate((img) => {
+      const extra = new Image();
+      extra.alt = 'A very long caption. '.repeat(100);
+      extra.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="700" height="300"/>');
+      img.closest('.text').append(extra);
+    });
+    await page.waitForFunction(() => document.querySelector('.aurora-lightbox-count').textContent === '1 / 2',
+      undefined, { timeout: 3000 });
+    const settled = await preview(page);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('End');
+    const captionScrolled = await page.locator('.aurora-lightbox-caption').evaluate(el =>
+      el === document.activeElement && el.scrollTop > 0 && el.scrollHeight - el.clientHeight - el.scrollTop <= 1);
+    await page.keyboard.press('Escape');
+    check(`${engine}: RTL arrows follow reading order and a single image hides navigation and traps Tab on Close`,
+      rtl.pos === '2 / 2' && single.single && single.pos === '' && onClose, JSON.stringify({ rtl, single, onClose }));
+    check(`${engine}: a late image joins the open gallery without resetting the current scroll position`,
+      settled.pos === '1 / 2' && settled.top > 1000 && settled.remaining <= 1, JSON.stringify(settled));
+    check(`${engine}: a long caption is reachable by Shift+Tab and scrolls independently`, captionScrolled);
+  });
+}
+
+// Chromium touch input exercises native scrolling and the passive swipe listeners together.
+export async function checkGalleryTouch(page, check) {
+  await withGallery(page, async (tall) => {
+    await tall.tap({ position: { x: 140, y: 200 } });
+    const start = await preview(page);
+    const cdp = await page.context().newCDPSession(page);
+    async function swipe(x, y, dx, dy) {
+      const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await touch('touchStart', [{ x, y }]);
+      for (let i = 1; i <= 10; i++) {
+        await touch('touchMove', [{ x: x + dx * i / 10, y: y + dy * i / 10 }]);
+        await page.waitForTimeout(20);
+      }
+      await page.waitForTimeout(100);
+      await touch('touchEnd', []);
+    }
+    try {
+      await swipe(180, 600, -20, -350);
+      await page.waitForFunction(() => document.querySelector('.aurora-lightbox-stage').scrollTop > 0);
+      const down = await preview(page);
+      await swipe(310, 400, -245, 12);
+      const next = await preview(page);
+      await swipe(60, 400, 245, 0);
+      const prev = await preview(page);
+      check('Mobile 375px: vertical scrolling stays on the long image and horizontal swipes switch in both directions',
+        start.width >= 343 && start.overflow <= 1 && down.pos === '1 / 2' && down.top > 100
+        && next.pos === '2 / 2' && prev.pos === '1 / 2' && prev.top === 0, JSON.stringify({ start, down, next, prev }));
+      await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+      await swipe(310, 400, -240, 0);
+      const scale = await page.evaluate(() => visualViewport.scale);
+      const pan = await preview(page);
+      check('Mobile 375px: horizontal panning while zoomed keeps the current image',
+        scale > 1 && pan.pos === '1 / 2', JSON.stringify({ scale, pan }));
+    } finally {
+      await cdp.send('Emulation.resetPageScaleFactor');
+      await cdp.detach();
+    }
+  });
+}

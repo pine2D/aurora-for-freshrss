@@ -12,7 +12,8 @@ A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, a three-
 
 - Keep your feeds, article list and current story side by side. Drag the divider to resize the list.
 - Switch between warm paper and charcoal with FreshRSS’s automatic dark mode.
-- Read mixed Chinese and English text at the same default size on desktop and mobile. Enlarge images and copy code in one click.
+- Read mixed Chinese and English text at the same default size on desktop and mobile. Copy code in one click.
+- Open an image to scroll through a tall illustration. Use the arrows or swipe sideways to browse other images in the same article.
 - Browse on a phone with a compact toolbar that slips away as you scroll.
 
 <details>

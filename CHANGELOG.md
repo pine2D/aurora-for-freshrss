@@ -8,6 +8,8 @@
 - Refined spacing for headings, mixed Chinese and English text, quotes, lists, code, tables and captions. Portrait videos fit within the screen.
 - Follow footnotes and return links within the same article without opening a new tab when the feed includes matching footnote anchors.
 - Widening a three-pane window past 1140px no longer makes the article suddenly narrower.
+- Scroll tall images vertically in the preview to read details at a larger size.
+- Browse images in the same article with the on-screen arrows, arrow keys or a horizontal swipe. The preview shows the position and caption, skips linked images and small decorations, and stops at either end. Close it to return to the image you opened.
 
 ## 3.1.0
 

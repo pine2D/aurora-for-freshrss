@@ -858,8 +858,8 @@
   }
 
   function isEligibleLightboxImage(img) {
-    if (!img || !img.isConnected || img.classList.contains('icon') || img.classList.contains('favicon')) return false;
-    if (img.closest('a[href], button, summary')) return false;
+    if (!img || !img.isConnected || img.matches('.icon, .favicon, .emoji, .avatar')) return false;
+    if (img.closest('a[href], button, summary, [hidden], [aria-hidden="true"]')) return false;
     if (!img.complete) {
       // Reusing one listener per event prevents duplicates without a DOM
       // bookkeeping attribute or a per-image closure during the read pass.
@@ -869,9 +869,11 @@
     }
     const nw = img.naturalWidth;
     const nh = img.naturalHeight;
-    if (nw <= 0 || nh <= 0) return false;
-    // Skip forced layout read whenever intrinsic dimensions already clear the 48px floor
-    if (nw >= 48 || nh >= 48) return true;
+    if (nw <= 1 || nh <= 1) return false;
+    // Skip forced layout reads for ordinary large images, but check explicit thumbnails.
+    const smallWidth = parseFloat(img.style.width || img.getAttribute('width')) < 48;
+    const smallHeight = parseFloat(img.style.height || img.getAttribute('height')) < 48;
+    if ((nw >= 48 || nh >= 48) && !smallWidth && !smallHeight) return true;
     const rect = img.getBoundingClientRect();
     return rect.width >= 48 || rect.height >= 48;
   }
@@ -985,108 +987,189 @@
     });
   });
 
-  // === Standalone Article Image Lightbox (#aurora-lightbox) ===
+  // === Article Image Lightbox (#aurora-lightbox) ===
   const LIGHTBOX_OPEN_CLS = 'aurora-lightbox-open';
-  let lightboxEl = null;
-  let lightboxImg = null;
-  let lightboxCap = null;
-  let lightboxCloseBtn = null;
-  let lightboxTriggerEl = null;
-  let lightboxReturnTarget = null;
-  let lightboxSourceArticle = null;
+  let lightbox = null;
+  let gallery = null;
 
   function isLightboxOpen() {
-    return !!(lightboxEl && !lightboxEl.hidden);
+    return !!gallery;
   }
 
-  function ensureLightboxDom() {
-    if (lightboxEl) return lightboxEl;
+  function lightboxLabels() {
+    const lang = getDocLang();
+    if (isZhHantLang(lang)) return ['上一張圖片', '下一張圖片'];
+    if (lang.startsWith('zh')) return ['上一张图片', '下一张图片'];
+    return ['Previous image', 'Next image'];
+  }
+
+  function lightboxDirection() {
+    return document.documentElement.dir === 'rtl' ? -1 : 1;
+  }
+
+  // Observe a single finger without taking over native scrolling or pinch zoom.
+  function bindLightboxSwipe(stage) {
+    let start = null;
+    const zoomed = () => window.visualViewport && window.visualViewport.scale > 1.01;
+    stage.addEventListener('touchstart', function (ev) {
+      start = ev.touches.length === 1 && !zoomed() ? ev.touches[0] : null;
+    }, { passive: true });
+    stage.addEventListener('touchcancel', function () { start = null; }, { passive: true });
+    stage.addEventListener('touchend', function (ev) {
+      const origin = start;
+      start = null;
+      if (!origin || ev.touches.length || zoomed() || !gallery) return;
+      const end = ev.changedTouches[0];
+      const dx = origin.clientX - end.clientX;
+      const dy = origin.clientY - end.clientY;
+      if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        moveLightbox(Math.sign(dx) * lightboxDirection());
+      }
+    }, { passive: true });
+  }
+
+  function createLightbox() {
+    function part(tag, name) {
+      const node = document.createElement(tag);
+      node.className = 'aurora-lightbox-' + name;
+      if (tag === 'button') node.type = 'button';
+      return node;
+    }
     const el = document.createElement('div');
     el.id = 'aurora-lightbox';
     el.hidden = true;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'aurora-lightbox-close';
-    closeBtn.textContent = '×';
-    closeBtn.setAttribute('aria-label', closeActionLabel());
-
-    const img = document.createElement('img');
-    img.className = 'aurora-lightbox-img';
-    img.alt = '';
-
-    const cap = document.createElement('div');
-    cap.className = 'aurora-lightbox-caption';
-
-    el.appendChild(closeBtn);
-    el.appendChild(img);
-    el.appendChild(cap);
+    const close = part('button', 'close');
+    close.textContent = '×';
+    const stage = part('div', 'stage');
+    const img = part('img', 'img');
+    img.draggable = false;
+    stage.appendChild(img);
+    const prev = part('button', 'prev');
+    const next = part('button', 'next');
+    const bar = part('div', 'bar');
+    const info = part('div', 'info');
+    info.id = 'aurora-lightbox-info';
+    el.setAttribute('aria-describedby', info.id);
+    info.setAttribute('role', 'status');
+    info.setAttribute('aria-atomic', 'true');
+    const count = part('span', 'count');
+    const caption = part('div', 'caption');
+    caption.dir = 'auto';
+    caption.tabIndex = -1;
+    info.append(count, caption);
+    bar.append(prev, info, next);
+    el.append(close, stage, bar);
     document.body.appendChild(el);
 
     el.addEventListener('click', function (ev) {
-      // Clicking caption text keeps lightbox open so user can read/copy caption;
-      // clicking backdrop, zoomed image, or close button dismisses immediately.
-      if (ev.target && ev.target.closest && ev.target.closest('.aurora-lightbox-caption')) return;
+      if (info.contains(ev.target)) return;
       ev.preventDefault();
       ev.stopPropagation();
-      closeLightbox();
+      if (ev.target === prev) moveLightbox(-1);
+      else if (ev.target === next) moveLightbox(1);
+      else closeLightbox();
     });
-
-    // Block wheel scrolling from leaking to background Reader/stream while preserving Ctrl+wheel zoom
-    el.addEventListener('wheel', function (ev) {
-      if (!ev.ctrlKey) {
-        ev.preventDefault();
-      }
-    }, { passive: false });
-
-    lightboxEl = el;
-    lightboxImg = img;
-    lightboxCap = cap;
-    lightboxCloseBtn = closeBtn;
-    return el;
+    bindLightboxSwipe(stage);
+    return { el, close, stage, img, prev, next, count, caption };
   }
 
-  function openLightbox(sourceImg) {
-    const src = sourceImg.currentSrc || sourceImg.getAttribute('src') || '';
-    if (!src) return;
-    ensureLightboxDom();
+  // Inspect only the open article, in DOM order. Two posts may share a URL.
+  function galleryImages(article) {
+    return Array.from(article.querySelectorAll('.text img')).filter(function (img) {
+      if (img.closest('article.flux_content') !== article || !isEligibleLightboxImage(img)) return false;
+      const rect = img.getBoundingClientRect();
+      return Math.max(rect.width, rect.height) >= 48 && Math.min(rect.width, rect.height) > 1
+        && getComputedStyle(img).visibility === 'visible';
+    });
+  }
 
-    lightboxTriggerEl = sourceImg;
-    lightboxReturnTarget = document.activeElement;
-    lightboxSourceArticle = sourceImg.closest('article.flux_content');
-    lightboxCloseBtn.setAttribute('aria-label', closeActionLabel());
-    lightboxImg.src = src;
-    lightboxImg.alt = sourceImg.getAttribute('alt') || '';
+  function showLightboxImage(source) {
+    const { img, stage, caption } = lightbox;
+    const fig = source.closest('figure');
+    const figCaption = fig && fig.querySelector('figcaption');
+    const alt = (source.getAttribute('alt') || '').trim();
+    const label = (figCaption && figCaption.textContent.trim()) || (alt !== '✇' ? alt : '');
+    const height = source.getBoundingClientRect().height;
+    gallery.current = source;
+    stage.scrollTop = 0;
+    caption.scrollTop = 0;
+    img.classList.toggle('aurora-lightbox-tall', source.naturalHeight >= source.naturalWidth * 1.6);
+    img.style.setProperty('--inline-image-height', height + 'px');
+    img.alt = alt === '✇' ? '' : alt;
+    img.src = source.currentSrc || source.src;
+    caption.textContent = label;
+  }
 
-    const fig = sourceImg.closest('figure');
-    const figCapText = fig && fig.querySelector('figcaption')
-      ? (fig.querySelector('figcaption').textContent || '').trim()
-      : '';
-    const altText = (sourceImg.getAttribute('alt') || '').trim();
-    const caption = figCapText || (altText.length > 1 && altText !== '✇' ? altText : '');
-    lightboxCap.textContent = caption;
-    lightboxEl.setAttribute('aria-label', caption || imagePreviewLabel());
+  function updateLightboxControls(index, total) {
+    const { count, prev, next, close } = lightbox;
+    const focused = document.activeElement;
+    const multiple = total > 1;
+    count.hidden = prev.hidden = next.hidden = !multiple;
+    const position = multiple ? (index + 1) + ' / ' + total : '';
+    if (count.textContent !== position) count.textContent = position;
+    prev.disabled = index === 0;
+    next.disabled = index === total - 1;
+    if ((focused === prev && prev.disabled) || (focused === next && next.disabled)) {
+      close.focus({ preventScroll: true });
+    }
+  }
 
+  function moveLightbox(step) {
+    if (!gallery) return;
+    const items = galleryImages(gallery.article);
+    const current = items.indexOf(gallery.current);
+    if (current < 0) return closeLightbox();
+    const index = Math.min(items.length - 1, Math.max(0, current + step));
+    if (index !== current) showLightboxImage(items[index]);
+    updateLightboxControls(index, items.length);
+  }
+
+  // Image load/error does not bubble. Watch just this article while the preview
+  // is open, even when FreshRSS skips updates to a collapsed list.
+  function refreshLightbox(ev) {
+    if (gallery.refresh || !ev.target.matches('.text img')) return;
+    gallery.refresh = window.requestAnimationFrame(function () {
+      gallery.refresh = 0;
+      moveLightbox(0);
+    });
+  }
+
+  function openLightbox(source) {
+    const article = source.closest('article.flux_content');
+    const items = galleryImages(article);
+    const index = items.indexOf(source);
+    if (index < 0) return;
+    if (!lightbox) lightbox = createLightbox();
+    gallery = { article, trigger: source, restore: document.activeElement, refresh: 0 };
+    article.addEventListener('load', refreshLightbox, true);
+    article.addEventListener('error', refreshLightbox, true);
+    const labels = lightboxLabels();
+    lightbox.prev.title = labels[0];
+    lightbox.next.title = labels[1];
+    lightbox.prev.setAttribute('aria-label', labels[0]);
+    lightbox.next.setAttribute('aria-label', labels[1]);
+    lightbox.close.setAttribute('aria-label', closeActionLabel());
+    lightbox.el.setAttribute('aria-label', imagePreviewLabel());
     document.documentElement.classList.add(LIGHTBOX_OPEN_CLS);
-    lightboxEl.hidden = false;
-    lightboxCloseBtn.focus({ preventScroll: true });
+    lightbox.el.hidden = false;
+    showLightboxImage(source);
+    updateLightboxControls(index, items.length);
+    lightbox.close.focus({ preventScroll: true });
   }
 
   function closeLightbox(skipFocusRestore) {
-    if (!isLightboxOpen()) return;
-    lightboxEl.hidden = true;
+    if (!gallery) return;
+    const { trigger: trig, restore: ret, article: art } = gallery;
+    art.removeEventListener('load', refreshLightbox, true);
+    art.removeEventListener('error', refreshLightbox, true);
+    if (gallery.refresh) window.cancelAnimationFrame(gallery.refresh);
+    gallery = null;
+    lightbox.el.hidden = true;
     document.documentElement.classList.remove(LIGHTBOX_OPEN_CLS);
-    lightboxImg.removeAttribute('src');
-    lightboxCap.textContent = '';
-
-    const trig = lightboxTriggerEl;
-    const ret = lightboxReturnTarget;
-    const art = lightboxSourceArticle;
-    lightboxTriggerEl = null;
-    lightboxReturnTarget = null;
-    lightboxSourceArticle = null;
+    lightbox.img.removeAttribute('src');
+    lightbox.caption.textContent = '';
     if (skipFocusRestore) return;
 
     if (trig && isEligibleLightboxImage(trig) && typeof trig.focus === 'function') {
@@ -1116,7 +1199,7 @@
 
   function initImageLightbox() {
     document.addEventListener('click', function (ev) {
-      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      if (isLightboxOpen() || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       const img = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text img');
       if (!isEligibleLightboxImage(img)) return;
       commitZoomableImageState(img, true);
@@ -1557,31 +1640,43 @@
   //   3. Global #panel closes last via FreshRSS global_view.js bubble listener
   document.addEventListener('keydown', function (ev) {
     if (isLightboxOpen()) {
+      const { stage, caption, close, prev, next } = lightbox;
+      const focused = document.activeElement;
       if (ev.key === 'Escape') {
         ev.preventDefault();
         ev.stopImmediatePropagation();
         closeLightbox();
         return;
       }
-      if ((ev.key === ' ' || ev.key === 'Enter') && document.activeElement === lightboxCloseBtn) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        if (!ev.repeat) {
-          closeLightbox();
-        }
-        return;
-      }
       if (ev.key === 'Tab') {
         ev.preventDefault();
         ev.stopImmediatePropagation();
-        if (lightboxCloseBtn) lightboxCloseBtn.focus({ preventScroll: true });
+        const controls = [close];
+        if (!prev.disabled) controls.push(prev);
+        if (caption.scrollHeight > caption.clientHeight) controls.push(caption);
+        if (!next.disabled) controls.push(next);
+        const current = controls.indexOf(focused);
+        const index = current < 0 ? 0 : (current + (ev.shiftKey ? -1 : 1) + controls.length) % controls.length;
+        controls[index].focus({ preventScroll: true });
         return;
       }
-      if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^F\d+$/.test(ev.key)) {
-        if (ev.key === ' ' || ev.key === 'PageDown' || ev.key === 'PageUp' || ev.key.startsWith('Arrow')) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || /^F\d+$/.test(ev.key)) return;
+      ev.stopImmediatePropagation();
+      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+        ev.preventDefault();
+        moveLightbox((ev.key === 'ArrowRight' ? 1 : -1) * lightboxDirection());
+      } else if ((ev.key === ' ' || ev.key === 'Enter') && [close, prev, next].includes(focused)) {
+        ev.preventDefault();
+        if (!ev.repeat) focused.click();
+      } else {
+        const scroller = focused === caption ? caption : stage;
+        const page = Math.max(1, scroller.clientHeight - 40);
+        const steps = { ArrowUp: -48, ArrowDown: 48, PageUp: -page, PageDown: page,
+          Home: -scroller.scrollHeight, End: scroller.scrollHeight };
+        if (typeof steps[ev.key] === 'number') {
           ev.preventDefault();
+          scroller.scrollTop += steps[ev.key];
         }
-        ev.stopImmediatePropagation();
       }
       return;
     }

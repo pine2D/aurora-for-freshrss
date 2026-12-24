@@ -15,6 +15,7 @@ import {
   login,
 } from './v3-test-helpers.mjs';
 import { contrastRatio } from './v3-static-check.mjs';
+import { checkGallery, checkGalleryTouch } from './v3-lightbox.mjs';
 import {
   checkRowVerticalAlignment,
   checkSingleFocusRing,
@@ -373,7 +374,7 @@ async function main() {
     // =========================================================================
     // 3. Mobile 375x812 (Fresh Cold Context!) — Settings Drawer 1st Click & Forms
     // =========================================================================
-    const mCtx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const mCtx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true });
     const mPage = await mCtx.newPage();
     await login(mPage);
     await mPage.emulateMedia({ colorScheme: 'light' });
@@ -421,6 +422,10 @@ async function main() {
     });
     check('Mobile 375px feed/update #slider clean width & zero overflow', mSliderOv.w >= 300 && mSliderOv.ov <= 1, JSON.stringify(mSliderOv));
     await mPage.screenshot({ path: join(OUT, 'mobile-375-feed-slider.png') });
+    await mPage.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
+    await mPage.locator('#stream .flux .flux_header').first().click();
+    await mPage.waitForSelector('.flux.current.active > article.flux_content .text figure img');
+    await checkGalleryTouch(mPage, check);
     await mCtx.close();
 
     // =========================================================================
@@ -701,6 +706,8 @@ async function main() {
       && kbImgRoundTrip.closedBySpace && kbImgRoundTrip.scrollLockCleared && kbImgRoundTrip.returnedToImg,
       JSON.stringify({ imgGuards, kbImgRoundTrip }));
 
+    await checkGallery(b3Page, check, 'Chromium');
+
     // Reader view background wheel scroll lock while lightbox is open (B4)
     await b3Page.goto(`${BASE}/i/?a=reader&state=3`, { waitUntil: 'networkidle' });
     const readerFigImg = b3Page.locator('article.flux_content .text figure img').first();
@@ -709,6 +716,7 @@ async function main() {
     await b3Page.waitForTimeout(80);
     await readerFigImg.click();
     await b3Page.waitForSelector('#aurora-lightbox:not([hidden])', { state: 'visible', timeout: 3000 });
+    const readerCount = await b3Page.locator('.aurora-lightbox-count').textContent();
     const readerScrollAtOpen = await b3Page.evaluate(() => Math.round(window.scrollY));
     await b3Page.mouse.move(720, 450);
     await b3Page.mouse.wheel(0, 525);
@@ -716,9 +724,37 @@ async function main() {
     const readerScrollDuring = await b3Page.evaluate(() => Math.round(window.scrollY));
     await b3Page.keyboard.press('Escape');
     const readerScrollAfter = await b3Page.evaluate(() => Math.round(window.scrollY));
-    check('Batch 3: Reader view locks background scroll against wheel events while image lightbox is open',
-      readerScrollAtOpen >= 100 && readerScrollDuring === readerScrollAtOpen && readerScrollAfter === readerScrollAtOpen,
-      JSON.stringify({ readerScrollAtOpen, readerScrollDuring, readerScrollAfter }));
+    check('Batch 3: Reader limits images to one article and locks background scroll against wheel events',
+      readerCount === '1 / 2' && readerScrollAtOpen >= 100 && readerScrollDuring === readerScrollAtOpen && readerScrollAfter === readerScrollAtOpen,
+      JSON.stringify({ readerCount, readerScrollAtOpen, readerScrollDuring, readerScrollAfter }));
+
+    // Reader can use nearly the whole viewport with the sidebar folded.
+    await readerFigImg.evaluate(async (img) => {
+      document.getElementById('aside_feed').classList.add('is-hidden');
+      const article = img.closest('article');
+      article.classList.remove('content_thin', 'content_medium', 'content_large');
+      article.classList.add('content_no_limit');
+      img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="2100" height="4600"/>');
+      await img.decode();
+    });
+    for (const width of [841, 1920]) {
+      await b3Page.setViewportSize({ width, height: 900 });
+      const widths = await readerFigImg.evaluate(async (img) => {
+        const inline = img.getBoundingClientRect().width;
+        img.click();
+        const preview = document.querySelector('#aurora-lightbox img');
+        await preview.decode();
+        const rect = preview.getBoundingClientRect();
+        return {
+          inline, preview: rect.width,
+          clear: rect.x >= document.querySelector('.aurora-lightbox-prev').getBoundingClientRect().right
+            && rect.right <= document.querySelector('.aurora-lightbox-next').getBoundingClientRect().x,
+        };
+      });
+      await b3Page.keyboard.press('Escape');
+      check(`Reader ${width}px: unlimited-width tall image stays at least as wide as inline and clears both controls`,
+        widths.inline > width * 0.84 && widths.preview >= widths.inline && widths.clear, JSON.stringify(widths));
+    }
 
     // 4D. Global #panel keyboard focus loop + Enter article expand (A1) + off-screen scroll-into-view (B1) +
     //     pointer lightbox focus return inside #panel (B2) + 3-tier Escape cascade + below-fold card restore (B1)
@@ -853,6 +889,8 @@ async function main() {
     const activeFluxIdBeforeJ = await b3Page.evaluate(() => document.querySelector('#panel .flux.current.active')?.id || '');
     await b3Page.keyboard.press('j');
     await b3Page.keyboard.press('Tab');
+    const tabToNext = await b3Page.locator('.aurora-lightbox-next').evaluate(btn => document.activeElement === btn && !btn.disabled);
+    await b3Page.keyboard.press('Tab');
     // Measure Tab focus trap BEFORE switching to `media: 'print'` (print hides
     // `#aurora-lightbox` with `display: none !important`, which can blur focused
     // descendants on slower runners before returning to screen media).
@@ -927,13 +965,13 @@ async function main() {
     check('Batch 3: Lightbox pointer return stays in #panel, honors 3-step Escape cascade, and scrolls below-fold 375x560 opener back into view',
       pointerGlobalReturn.lbClosed && pointerGlobalReturn.focusInsideOverlay && pointerGlobalReturn.activeTag === 'IMG'
       && lbDarkBg === 'rgb(216, 209, 197)' && lbPrintDisplay === 'none'
-      && lbStateWhileOpen.open && lbStateWhileOpen.ariaLabel.length > 0 && lbStateWhileOpen.trappedOnClose
+      && lbStateWhileOpen.open && lbStateWhileOpen.ariaLabel.length > 0 && tabToNext && lbStateWhileOpen.trappedOnClose
       && lbStateWhileOpen.activeIdAfterJ === activeFluxIdBeforeJ && lbStateWhileOpen.caption.length > 0
       && afterCascadeEsc1.lbHidden && afterCascadeEsc1.dropdownStillOpen && afterCascadeEsc1.panelStillOpen
       && afterCascadeEsc2.hash === '#close' && afterCascadeEsc2.panelStillOpen
       && afterCascadeEsc3.panelClosed && afterCascadeEsc3.bgInertCleared && afterCascadeEsc3.focusBackOnOpener
       && belowFoldRestore.isOpener && belowFoldRestore.inViewport,
-      JSON.stringify({ pointerGlobalReturn, lbStateWhileOpen, afterCascadeEsc1, afterCascadeEsc2, afterCascadeEsc3, belowFoldRestore }));
+      JSON.stringify({ pointerGlobalReturn, tabToNext, lbStateWhileOpen, afterCascadeEsc1, afterCascadeEsc2, afterCascadeEsc3, belowFoldRestore }));
 
     // 4E. Verify FreshRSS built-in "User CSS" extension name (B5) AND execute all 8 published CSS code blocks
     //     directly parsed from docs/CUSTOM_CSS.md (B6) + programmatic WCAG AA >= 4.5:1 checks!

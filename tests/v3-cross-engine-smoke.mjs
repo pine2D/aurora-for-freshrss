@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { BASE, createReporter, getOutDir, login } from './v3-test-helpers.mjs';
 import { checkFootnoteRoundTrip, checkReaderContinuity } from './v3-ui-invariants.mjs';
+import { checkGallery } from './v3-lightbox.mjs';
 
 const require = createRequire(import.meta.url);
 const { firefox, webkit } = require('@playwright/test');
@@ -255,6 +256,8 @@ async function runEngineSmoke(engineName, browserType) {
       && lbOpen.open && lbOpen.hasCap && lbClosed.openCalls === 0
       && lbClosed.closed && lbClosed.stillActive && lbClosed.focusReturnedToImg,
       JSON.stringify({ enhancements, lbOpen, lbClosed }));
+
+    await checkGallery(page, check, engineName);
 
     // 4. Keyboard splitter resize (ArrowRight +24px & Home reset)
     await page.locator('#aurora-splitter').focus();

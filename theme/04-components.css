@@ -2013,15 +2013,15 @@
     position: fixed;
     inset: 0;
     z-index: var(--z-lightbox);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    --lightbox-gutter: clamp(56px, 6vw, 72px);
+    --lightbox-inset: calc(var(--lightbox-gutter) / 2 - 22px);
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-3);
-    padding: clamp(16px, 4vw, 40px);
-    background: rgba(18, 16, 14, 0.84);
+    padding: 20px 0;
+    background: rgba(18, 16, 14, 0.94);
     overscroll-behavior: contain;
-    touch-action: pinch-zoom;
     cursor: zoom-out;
   }
 
@@ -2040,70 +2040,190 @@
     }
   }
 
+  /* Only the image scrolls. Auto margins center short photos and collapse to
+   * zero for long ones, keeping the very first line reachable. */
+  #aurora-lightbox .aurora-lightbox-stage {
+    min-height: 0;
+    display: flex;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding-inline: var(--lightbox-gutter);
+  }
+
   #aurora-lightbox img.aurora-lightbox-img {
-    max-width: min(94vw, 1440px);
-    max-height: calc(100dvh - 96px);
+    flex: none;
+    margin: auto;
     width: auto;
     height: auto;
-    object-fit: contain;
+    max-width: 100%;
+    max-height: max(100%, var(--inline-image-height, 0px));
     border-radius: var(--r-md);
     background-color: var(--bg-canvas);
     box-shadow: var(--shadow-drawer);
     cursor: zoom-out;
+    user-select: none;
+  }
+
+  #aurora-lightbox img.aurora-lightbox-tall {
+    max-height: none;
   }
 
   @media screen and (prefers-color-scheme: dark) {
     html.darkMode_auto #aurora-lightbox img.aurora-lightbox-img {
       background-color: #D8D1C5;
-      filter: brightness(0.94) contrast(0.99);
     }
   }
 
-  #aurora-lightbox .aurora-lightbox-caption {
-    max-width: min(88vw, 720px);
-    padding: 4px 12px;
-    border-radius: var(--r-pill);
-    background: rgba(24, 22, 18, 0.76);
-    color: #F3EFE6;
-    font-size: var(--fs-meta);
-    line-height: 1.45;
-    text-align: center;
+  #aurora-lightbox .aurora-lightbox-bar,
+  #aurora-lightbox .aurora-lightbox-info {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-3);
+    min-width: 0;
+  }
+
+  #aurora-lightbox .aurora-lightbox-info {
+    max-width: min(80vw, 800px);
+    color: #F6F3EB;
+    font-size: var(--fs-ui);
+    line-height: 1.5;
     cursor: default;
+  }
+
+  #aurora-lightbox .aurora-lightbox-count {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    direction: ltr;
+  }
+
+  #aurora-lightbox .aurora-lightbox-caption {
+    max-height: 18dvh;
+    max-height: min(18dvh, 6lh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    overflow-wrap: anywhere;
+    text-align: center;
+    cursor: text;
   }
 
   #aurora-lightbox .aurora-lightbox-caption:empty {
     display: none;
   }
 
-  #aurora-lightbox button.aurora-lightbox-close {
-    position: fixed;
-    top: 14px;
-    inset-inline-end: 16px;
-    width: 34px;
-    height: 34px;
+  #aurora-lightbox .aurora-lightbox-count:not([hidden]) + .aurora-lightbox-caption:not(:empty) {
+    padding-inline-start: var(--sp-3);
+    border-inline-start: 1px solid rgba(255, 255, 255, 0.32);
+  }
+
+  #aurora-lightbox button {
+    position: absolute;
+    width: 44px;
+    height: 44px;
     padding: 0;
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     border-radius: var(--r-pill);
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.28);
     background: rgba(28, 25, 22, 0.86);
     color: #F6F3EB;
-    font-size: 1.1875rem;
+    font-size: 1.4rem;
     line-height: 1;
     cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease),
                 border-color var(--dur-fast) var(--ease);
   }
 
-  #aurora-lightbox button.aurora-lightbox-close:hover {
-    background: rgba(48, 43, 37, 0.96);
-    border-color: rgba(255, 255, 255, 0.44);
+  #aurora-lightbox .aurora-lightbox-close {
+    top: max(14px, env(safe-area-inset-top));
+    inset-inline-end: var(--lightbox-inset);
   }
 
-  #aurora-lightbox button.aurora-lightbox-close:focus-visible {
+  #aurora-lightbox .aurora-lightbox-prev,
+  #aurora-lightbox .aurora-lightbox-next {
+    top: calc(50% - 22px);
+  }
+
+  #aurora-lightbox .aurora-lightbox-prev { inset-inline-start: var(--lightbox-inset); }
+  #aurora-lightbox .aurora-lightbox-next { inset-inline-end: var(--lightbox-inset); }
+
+  #aurora-lightbox :is(.aurora-lightbox-prev, .aurora-lightbox-next)::before {
+    content: "";
+    width: 11px;
+    height: 11px;
+    border-block-start: 2px solid;
+    border-inline-start: 2px solid;
+    transform: rotate(-45deg);
+    margin-inline-start: 4px;
+  }
+
+  #aurora-lightbox .aurora-lightbox-next::before {
+    border-inline-start: 0;
+    border-inline-end: 2px solid;
+    transform: rotate(45deg);
+    margin-inline: 0 4px;
+  }
+
+  html[dir="rtl"] #aurora-lightbox .aurora-lightbox-prev::before { transform: rotate(45deg); }
+  html[dir="rtl"] #aurora-lightbox .aurora-lightbox-next::before { transform: rotate(-45deg); }
+
+  #aurora-lightbox button:disabled {
+    cursor: default;
+  }
+
+  #aurora-lightbox button:enabled:hover {
+    background: rgba(56, 52, 46, 0.96);
+    border-color: rgba(255, 255, 255, 0.62);
+  }
+
+  #aurora-lightbox :is(button, .aurora-lightbox-caption):focus-visible {
     outline: 2px solid #72C9A6;
     outline-offset: 2px;
+  }
+
+  @media (max-width: 840px) {
+    #aurora-lightbox {
+      padding-block: calc(56px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-bottom));
+      gap: var(--sp-2);
+    }
+
+    #aurora-lightbox .aurora-lightbox-close {
+      top: calc(6px + env(safe-area-inset-top));
+      inset-inline-end: max(10px, env(safe-area-inset-right));
+    }
+
+    #aurora-lightbox .aurora-lightbox-stage {
+      padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    }
+
+    #aurora-lightbox .aurora-lightbox-bar {
+      padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+    }
+
+    #aurora-lightbox .aurora-lightbox-info {
+      flex: 1;
+      max-width: none;
+    }
+
+    #aurora-lightbox .aurora-lightbox-count {
+      position: absolute;
+      top: calc(18px + env(safe-area-inset-top));
+    }
+
+    #aurora-lightbox .aurora-lightbox-count:not([hidden]) + .aurora-lightbox-caption:not(:empty) {
+      padding-inline-start: 0;
+      border-inline-start: none;
+    }
+
+    #aurora-lightbox .aurora-lightbox-prev,
+    #aurora-lightbox .aurora-lightbox-next {
+      position: static;
+    }
   }
 
   /* === Windows High Contrast / Forced-Colors Focus Restoration ===
@@ -2134,7 +2254,7 @@
     }
 
     #overlay > a.close:focus-visible::before,
-    #aurora-lightbox button.aurora-lightbox-close:focus-visible {
+    #aurora-lightbox :is(button, .aurora-lightbox-caption):focus-visible {
       outline: 2px solid Highlight;
       outline-offset: 2px;
     }
