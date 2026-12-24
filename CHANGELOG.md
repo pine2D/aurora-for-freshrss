@@ -10,6 +10,7 @@
 - Widening a three-pane window past 1140px no longer makes the article suddenly narrower.
 - Scroll tall images vertically in the preview to read details at a larger size.
 - Browse images in the same article with the on-screen arrows, arrow keys or a horizontal swipe. The preview shows the position and caption, skips linked images and small decorations, and stops at either end. Close it to return to the image you opened.
+- Resizing the reading pane updates which images you can reach with Tab. If the focused image shrinks to a thumbnail, pressing Space no longer opens the article website.
 - The desktop article toolbar adapts as you resize the reading pane. It hides the timestamp only if the article header already shows it, then shortens actions to icons. Hover or use Tab to see each action’s name.
 - Choose **Focus** in the toolbar to center the current article at your FreshRSS reading width. Switch articles with `j` and `k`. Choose **Exit focus** or press Escape to restore the layout. Focus resets on reload.
 - In the desktop reading pane and focus mode, choose **Contents** to see the current section and jump to a heading. The button appears when the article has at least three visible headings.

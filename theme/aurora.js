@@ -842,10 +842,38 @@
     }
   }
 
+  function releaseThumbnailFocus(ev) {
+    const img = ev.currentTarget;
+    if (img.dataset.auroraZoomFocus === 'temporary' && img.getAttribute('tabindex') === '-1') {
+      img.removeAttribute('tabindex');
+    }
+    delete img.dataset.auroraZoomFocus;
+  }
+
+  function syncImageTabIndex(img, ok, active) {
+    // Removing tabindex from a focused image sends focus to body, where
+    // FreshRSS treats the next Space as a request to open the article URL.
+    if (!ok && document.activeElement === img) {
+      const temporary = img.getAttribute('tabindex') === '0' && !img.hasAttribute('data-aurora-prev-tabindex');
+      img.dataset.auroraZoomFocus = temporary ? 'temporary' : 'original';
+      img.addEventListener('blur', releaseThumbnailFocus, { once: true });
+      if (temporary) img.tabIndex = -1;
+    } else if (ok && img.hasAttribute('data-aurora-zoom-focus')) {
+      const temporary = img.dataset.auroraZoomFocus === 'temporary' && img.getAttribute('tabindex') === '-1';
+      img.removeEventListener('blur', releaseThumbnailFocus);
+      delete img.dataset.auroraZoomFocus;
+      if (temporary) {
+        img.tabIndex = 0;
+        return;
+      }
+    }
+    zoomAttribute(img, 'tabindex', '0', ok, active);
+  }
+
   function commitZoomableImageState(img, ok) {
     const active = img.dataset.auroraZoomable === '1';
     if (!ok && !active) return;
-    zoomAttribute(img, 'tabindex', '0', ok, active);
+    syncImageTabIndex(img, ok, active);
     zoomAttribute(img, 'role', 'button', ok, active);
     zoomAttribute(img, 'aria-haspopup', 'dialog', ok, active);
     if (ok && !active) img.dataset.auroraZoomable = '1';
@@ -865,9 +893,20 @@
     }
   }
 
-  function isEligibleLightboxImage(img) {
-    if (!img || !img.isConnected || img.matches('.icon, .favicon, .emoji, .avatar')) return false;
-    if (img.closest('a[href], button, summary, details:not([open]), [hidden], [aria-hidden="true"]')) return false;
+  // A pane, a disclosure or an image's own parent can resize independently.
+  // Observe standalone images on enhancement, then recheck just the changed ones.
+  const imageSizes = typeof ResizeObserver === 'function' && new ResizeObserver(function (entries) {
+    syncImageControls(entries.map(entry => entry.target), false);
+  });
+
+  function isEligibleLightboxImage(img, watch = false) {
+    if (!img) return false;
+    if (!img.isConnected || !img.matches('article.flux_content .text img') ||
+        img.matches('.icon, .favicon, .emoji, .avatar') ||
+        img.closest('a[href], button, summary, details:not([open]), .hide_posts > .flux:not(.active)')) {
+      if (imageSizes) imageSizes.unobserve(img);
+      return false;
+    }
     if (!img.complete) {
       // Reusing one listener per event prevents duplicates without a DOM
       // bookkeeping attribute or a per-image closure during the read pass.
@@ -876,6 +915,9 @@
       return false;
     }
     if (img.naturalWidth <= 1 || img.naturalHeight <= 1) return false;
+    if (watch && imageSizes) imageSizes.observe(img);
+    // A temporarily hidden parent can reappear without an openArticle event.
+    if (img.closest('[hidden], [aria-hidden="true"]')) return false;
     // A stylesheet or a narrow parent can turn a full-size source into a
     // decoration. Use the same rendered threshold for Tab, click and gallery.
     const rect = img.getBoundingClientRect();
@@ -887,20 +929,22 @@
     img.removeEventListener('load', onImageSettled);
     img.removeEventListener('error', onImageSettled);
     if (img.isConnected && img.matches('article.flux_content .text img')) {
-      commitZoomableImageState(img, isEligibleLightboxImage(img));
+      commitZoomableImageState(img, isEligibleLightboxImage(img, true));
     }
   }
 
   function enhanceArticleImages(root) {
     const scope = root && root.querySelectorAll ? root : document;
-    const imgs = scope.querySelectorAll('article.flux_content .text img');
-    if (!imgs.length) return;
+    syncImageControls(scope.querySelectorAll('article.flux_content .text img'), true);
+  }
+
+  function syncImageControls(imgs, watch) {
     // Recheck images even on older rows. Extensions can replace a source or
     // change its dimensions without adding a row. Batch reads before writes.
     const ready = [];
     for (let i = 0; i < imgs.length; i++) {
       const img = imgs[i];
-      const ok = isEligibleLightboxImage(img);
+      const ok = isEligibleLightboxImage(img, watch);
       if (ok || img.hasAttribute('data-aurora-zoomable')) ready.push([img, ok]);
     }
     // Pass 2 (writes only): commit attributes cleanly in a single batch
@@ -1228,7 +1272,7 @@
     document.addEventListener('click', function (ev) {
       if (isLightboxOpen() || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       const img = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text img');
-      if (!isEligibleLightboxImage(img)) return;
+      if (!isEligibleLightboxImage(img, true)) return;
       commitZoomableImageState(img, true);
       const sel = window.getSelection ? window.getSelection() : null;
       if (sel && !sel.isCollapsed) return;
@@ -1243,13 +1287,14 @@
     document.addEventListener('keydown', function (ev) {
       if (ev.defaultPrevented || isLightboxOpen() || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
       if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      const img = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text img[data-aurora-zoomable="1"]');
-      if (!isEligibleLightboxImage(img)) return;
+      const img = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text img:is([data-aurora-zoomable="1"], [data-aurora-zoom-focus])');
+      if (!img || img.closest('a[href], button, summary')) return;
+      // The key can arrive after layout changes but before imageSizes runs.
+      // Consume activation of our old button even if it just became too small.
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      if (!ev.repeat) {
-        openLightbox(img);
-      }
+      if (!isEligibleLightboxImage(img)) commitZoomableImageState(img, false);
+      else if (!ev.repeat) openLightbox(img);
     }, true);
   }
 

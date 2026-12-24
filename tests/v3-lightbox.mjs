@@ -22,6 +22,12 @@ async function withGallery(page, run) {
       <img id="gallery-last" alt="Sunset" src="${photo}">`;
     const [thumb, nested] = sample.querySelectorAll('.small-preview');
     thumb.style.maxWidth = '24px';
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 200;
+    nested.src = canvas.toDataURL();
+    nested.setAttribute('role', 'img');
+    nested.parentElement.tabIndex = -1;
     nested.parentElement.style.width = '24px';
     await Promise.all([...sample.querySelectorAll('img')].map((img) => img.decode()));
     art.closest('.flux').dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true }));
@@ -38,6 +44,91 @@ async function withGallery(page, run) {
       sample.remove();
       art.closest('.flux').dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true }));
     }, originalDir);
+  }
+}
+
+async function checkResponsiveImage(page, check, engine) {
+  const original = page.viewportSize();
+  const img = page.locator('#gallery-test .small-preview').last();
+  const settle = () => page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const inspect = () => img.evaluate(el => ({
+    width: el.offsetWidth, cursor: getComputedStyle(el).cursor, focused: document.activeElement === el,
+    active: el.matches('[data-aurora-zoomable][role="button"][tabindex="0"][aria-haspopup="dialog"]'),
+    restored: el.matches('[role="img"]') && !el.matches('[data-aurora-zoomable],[data-aurora-zoom-focus],[tabindex],[aria-haspopup],[aria-label]'),
+  }));
+  const tabToNext = async () => {
+    await img.evaluate(el => el.parentElement.focus());
+    await page.keyboard.press('Tab');
+    return inspect();
+  };
+  await img.evaluate(el => { el.parentElement.style.width = '10%'; });
+  await settle();
+  const large = await tabToNext();
+  check(`${engine}: a thumbnail that grows with its parent gains a working Tab stop`,
+    large.width >= 48 && large.active && large.focused && large.cursor === 'zoom-in', JSON.stringify(large));
+
+  // Put this check on a known large image even if the previous assertion failed.
+  // Resize during capture so the key reaches Aurora before ResizeObserver runs.
+  await img.evaluate(el => {
+    el.closest('.flux').dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true }));
+    el.focus();
+    window.__originalOpen = window.open;
+    window.__hostOpens = 0;
+    window.open = () => { window.__hostOpens++; return null; };
+    window.addEventListener('keydown', () => { el.parentElement.style.width = '24px'; }, { capture: true, once: true });
+  });
+  try {
+    await page.keyboard.press('Space');
+    const calls = await page.evaluate(() => window.__hostOpens);
+    const preview = await page.locator('#aurora-lightbox').isVisible();
+    check(`${engine}: Space during a resize opens neither the article website nor a thumbnail preview`,
+      !calls && !preview && (await inspect()).width === 24, JSON.stringify({ calls, preview }));
+    if (preview) await page.keyboard.press('Escape');
+
+    await img.evaluate(el => { el.parentElement.style.width = '10%'; });
+    await settle();
+    const wide = await tabToNext();
+    await page.setViewportSize({ width: 1024, height: original.height });
+    await settle();
+    const retained = await img.evaluate(el => el === document.activeElement && el.tabIndex === -1 &&
+      el.getAttribute('role') === 'img' && !el.hasAttribute('aria-haspopup'));
+    await page.keyboard.press('Space');
+    const attempts = await page.evaluate(() => window.__hostOpens);
+    const openedSmall = await page.locator('#aurora-lightbox').isVisible();
+    check(`${engine}: a focused image that shrinks keeps focus and absorbs Space until Tab leaves it`,
+      wide.focused && retained && !attempts && !openedSmall, JSON.stringify({ wide, retained, attempts, openedSmall }));
+    if (openedSmall) await page.keyboard.press('Escape');
+    await page.keyboard.press('Tab');
+    const left = await inspect();
+    const narrow = await tabToNext();
+    check(`${engine}: narrowing the reader retires the image button, Tab stop, label and zoom cursor`,
+      wide.active && wide.width >= 48 && left.restored && !left.focused && narrow.width < 48 && narrow.restored &&
+      !narrow.focused && narrow.cursor !== 'zoom-in', JSON.stringify({ wide, left, narrow }));
+    await page.setViewportSize(original);
+    await settle();
+    const grown = await inspect();
+    await img.evaluate(el => { el.parentElement.hidden = true; });
+    await settle();
+    const hidden = await inspect();
+    await img.evaluate(el => { el.parentElement.hidden = false; });
+    await settle();
+    const shown = await tabToNext();
+    if (shown.focused) await page.keyboard.press('Space');
+    const opened = await page.locator('#aurora-lightbox').isVisible();
+    check(`${engine}: after resizing and revealing the parent, Space opens the preview again`,
+      grown.active && hidden.restored && shown.active && shown.focused && opened && !await page.evaluate(() => window.__hostOpens),
+      JSON.stringify({ grown, hidden, shown, opened }));
+    if (opened) await page.keyboard.press('Escape');
+  } finally {
+    await img.evaluate(el => {
+      window.open = window.__originalOpen;
+      delete window.__originalOpen;
+      delete window.__hostOpens;
+      el.parentElement.style.width = '24px';
+    });
+    await page.setViewportSize(original);
+    await settle();
   }
 }
 
@@ -67,6 +158,7 @@ export async function checkGallery(page, check, engine) {
     })));
     check(`${engine}: images constrained by CSS or a narrow parent have no inactive zoom controls`,
       small.length === 2 && small.every(img => img.width === 24 && !img.active && img.cursor !== 'zoom-in'), JSON.stringify(small));
+    await checkResponsiveImage(page, check, engine);
     const disclosed = await page.locator('#gallery-test details').evaluate(async details => {
       const img = details.querySelector('img');
       const hidden = !img.hasAttribute('data-aurora-zoomable');

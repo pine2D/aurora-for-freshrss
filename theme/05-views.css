@@ -1523,7 +1523,7 @@
     cursor: zoom-in;
   }
 
-  article.flux_content .text img[data-aurora-zoomable="1"]:focus-visible {
+  article.flux_content .text img:is([data-aurora-zoomable="1"], [data-aurora-zoom-focus]):focus-visible {
     outline: 2px solid var(--accent-solid);
     outline-offset: 2px;
   }
@@ -2817,7 +2817,7 @@
     }
 
     article.flux_content .text button.aurora-copy-btn:focus-visible,
-    article.flux_content .text img[data-aurora-zoomable="1"]:focus-visible {
+    article.flux_content .text img:is([data-aurora-zoomable="1"], [data-aurora-zoom-focus]):focus-visible {
       outline: 2px solid Highlight;
       outline-offset: 2px;
     }
