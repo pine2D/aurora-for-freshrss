@@ -4,7 +4,7 @@
 
 Aurora 是一款 [FreshRSS](https://freshrss.org/) 原生主题。温暖的纸张色调，桌面三栏布局，让你从浏览订阅到细读长文都能留在同一页。
 
-**[下载 Aurora 3.1.0](https://github.com/pine2D/aurora-for-freshrss/releases/download/v3.1.0/Aurora-3.1.0.zip)** · 已在 FreshRSS 1.31.0 上测试 · [GPL-3.0-or-later](LICENSE)
+**[下载最新公开版](https://github.com/pine2D/aurora-for-freshrss/releases/latest)** · 已在 FreshRSS 1.31.0 上测试 · [GPL-3.0-or-later](LICENSE)
 
 ![浅色模式下并排显示订阅源、文章列表和正文](docs/screenshots/v3-desktop-light.png)
 
@@ -17,7 +17,7 @@ Aurora 是一款 [FreshRSS](https://freshrss.org/) 原生主题。温暖的纸�
 - **正文排版**　桌面和手机正文默认字号一致，兼顾中英文混排。代码可一键复制。
 - **脚注**　点击脚注可在文内查看，折叠的注释会自动展开。脚注有指向当前引用的返回链接时，按回车即可回到刚才读到的地方。
 - **目录与进度**　桌面三栏和专注阅读中，正文有三个以上可见标题时，可点底栏的「目录」跳转。长文底栏上方的细线显示阅读进度。
-- **接着读**　在同一标签页重开没读完的文章，会尽量回到上次读到的段落。读到底后再打开，从头开始。
+- **接着读**　在桌面三栏或专注模式下，用同一标签页重开没读完的文章，会尽量回到上次读到的段落。读到底后再打开，从头开始。
 - **看图**　点开长图可上下滚动。用左右方向键、翻图按钮或左右滑动，查看同一篇文章中的其他图片。
 - **手机阅读**　向下阅读时顶部工具栏自动收起。在折叠列表中打开文章后，点底部「列表」即可收起正文，回到刚才的条目。
 
@@ -31,6 +31,8 @@ Aurora 是一款 [FreshRSS](https://freshrss.org/) 原生主题。温暖的纸�
 </details>
 
 ## 安装
+
+在发布页选择 `Aurora-*.zip` 安装包。如需试用当前源码版本，在仓库根目录运行 `npm run package:theme`，使用 `dist/` 中生成的压缩包。
 
 1. **普通安装**　解压安装包，将 **Aurora** 文件夹复制到 FreshRSS 安装目录下的 `p/themes/`。无需编译或安装扩展。完成后跳到第 3 步。
 2. **使用 Docker 时**，解压安装包，将 `Aurora/` 放在 Compose 文件旁。在 FreshRSS 服务已有的挂载列表中加入下面这一项，沿用原有配置重新部署该服务。

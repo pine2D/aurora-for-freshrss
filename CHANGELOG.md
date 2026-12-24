@@ -2,7 +2,7 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
-## Unreleased
+## 3.2.0
 
 - Narrower lists give long headlines a second line. The current title uses the theme accent. On phones, dated entries without a thumbnail or reader button show the available source filter beside the date.
 - The phone navigation bar has larger tap targets and a List button for returning to the current row. Search receives focus when opened. Long tag menus scroll within the screen in landscape.
@@ -19,8 +19,8 @@
 - The desktop article toolbar adapts as you resize the reading pane. It hides the timestamp only if the article header already shows it, then shortens actions to icons. Hover or use Tab to see each action’s name.
 - Choose **Focus** in the toolbar to center the current article at your FreshRSS reading width. Switch articles with `j` and `k`. Choose **Exit focus** or press Escape to restore the layout. Focus resets on reload.
 - In the desktop reading pane and focus mode, choose **Contents** to see the current section and jump to a heading. The button appears when the article has at least three visible headings.
-- A thin progress line appears above the toolbar for articles at least three screens long. Shorter articles keep the same layout.
-- Reopen an unfinished article in the same tab to resume reading, including after a refresh or a change of feed or search. The last 40 positions stay in the tab. Reaching the end clears the position.
+- In the desktop reading pane, a thin progress line appears above the toolbar for articles at least three screens long. Shorter articles keep the same layout.
+- On desktop, reopen an unfinished article in the same tab to resume reading, even after a refresh or a change of feed or search. The last 40 positions stay in the tab. Reaching the end clears the position.
 - If an extension inserts an element before your place, splits an earlier paragraph or replaces the current one without changing the layout height, you can keep scrolling and reopen the article at the same offset after a refresh or search.
 - Aligned icons, text and timestamps in the article toolbar on high-density displays.
 
