@@ -3,8 +3,8 @@
 // Keep the Chinese regression data, installed theme and tracked images intact.
 import { resolveSandboxTarget } from './v3-test-helpers.mjs';
 import { ensureExtensionsDir } from './sandbox/sandbox.mjs';
-import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, mkdtempSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ process.env.V3_EXTENSIONS_DIR = ensureExtensionsDir();
 const out = join(root, 'tests/_artifacts');
 mkdirSync(out, { recursive: true });
 const tmp = mkdtempSync(join(out, 'preview-sandbox-'));
-let shots;
+const shots = mkdtempSync(join(tmp, 'previews-'));
 const data = join(tmp, 'tests/sandbox');
 // Finish the current step and run teardown on an ordinary interruption.
 // A hard stop can leave this one project behind. Print its exact path up front.
@@ -46,7 +46,6 @@ async function capture() {
     };
     const shoot = async name => {
       if (process.exitCode) throw new Error('Preview interrupted');
-      shots ??= mkdtempSync(join(out, 'previews-'));
       await page.mouse.move(0, 0);
       await page.waitForTimeout(500);
       return page.screenshot({ path: join(shots, 'v3-' + name + '.png'), animations: 'disabled' });
@@ -106,7 +105,11 @@ try {
       throw error;
     }
   }
-  console.log(shots);
+  // Only complete runs leave a directory of publishable screenshots.
+  if (process.exitCode) throw new Error('Preview interrupted');
+  const complete = join(out, basename(shots));
+  renameSync(shots, complete);
+  console.log(complete);
 } finally {
   if (!keepSandbox) rmSync(tmp, { recursive: true, force: true });
 }
