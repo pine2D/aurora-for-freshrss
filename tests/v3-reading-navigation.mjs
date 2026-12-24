@@ -196,6 +196,42 @@ async function checkArticleChanges(page, check, engine) {
       JSON.stringify({ start, changed, record, result }));
   }
 
+  // Reopen on the second paragraph and leave it untouched. Splitting only
+  // the first one keeps the layout and node, but invalidates the saved path.
+  await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    text.innerHTML = '<p>Above</p><p>Reading here</p>';
+    text.firstElementChild.style.height = '2400px';
+    text.lastElementChild.style.height = '2500px';
+    a.scrollTop = 3050;
+  });
+  await settle(page);
+  await switchBack();
+  const prior = await saved();
+  const beforeSplit = await section(page);
+  const kept = await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    const current = text.lastElementChild;
+    const y = current.getBoundingClientRect().top;
+    const first = text.firstElementChild;
+    const extra = first.cloneNode(true);
+    first.style.height = '1480px';
+    first.style.marginBottom = '0';
+    extra.style.height = '920px';
+    first.after(extra);
+    return current === text.children[2] && current.getBoundingClientRect().top === y;
+  });
+  await settle(page);
+  const afterSplit = await section(page);
+  const switched = await switchBack();
+  const updated = await saved();
+  const reopened = await section(page);
+  check(`${engine}: splitting an earlier paragraph refreshes the restored path without a scroll`,
+    kept && beforeSplit.top === 3050 && afterSplit.top === beforeSplit.top && afterSplit.ratio === beforeSplit.ratio &&
+    prior?.tag === 'P' && prior.path.at(-1) === 1 && updated?.tag === 'P' && updated.path.at(-1) === 2 &&
+    updated.fraction === prior.fraction && switched !== beforeSplit.id && reopened.id === beforeSplit.id &&
+    reopened.top === beforeSplit.top, JSON.stringify({ kept, prior, beforeSplit, afterSplit, updated, reopened }));
+
   // Collapse content below the restored paragraph so the end moves up to
   // the exact same offset. If it grows again, the article is unfinished.
   const limit = await art.evaluate(a => {

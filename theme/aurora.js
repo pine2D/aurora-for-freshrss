@@ -1573,6 +1573,9 @@
       const list = JSON.parse(sessionStorage.getItem(key) || '[]');
       return Array.isArray(list) ? list.filter(item => item && typeof item.entry === 'string') : [];
     }
+    function nodeAt(path) {
+      return path.reduce((el, index) => el && el.children[index], article);
+    }
     let pending = null;
     let point = null;
     let top = 0;
@@ -1583,10 +1586,9 @@
         const saved = records().find(item => item.entry === entry);
         if (saved && Number.isFinite(saved.top)) {
           const path = saved.path;
-          const node = Array.isArray(path) && path.every(Number.isInteger) &&
-            path.reduce((el, index) => el && el.children[index], article);
+          const node = Array.isArray(path) && path.every(Number.isInteger) && nodeAt(path);
           if (node && node.tagName === saved.tag && node.offsetHeight && Number.isFinite(saved.fraction)) {
-            pending = { node, fraction: saved.fraction, gap: Number.isFinite(saved.gap) ? saved.gap : 0 };
+            pending = { node, path, fraction: saved.fraction, gap: Number.isFinite(saved.gap) ? saved.gap : 0 };
           } else {
             // Keep the pixel fallback too: the initial layout can fit on
             // one screen until the images have loaded.
@@ -1638,19 +1640,22 @@
       const restoredEnd = pending && lastMax !== null && top >= lastMax - 1;
       const block = point || pending;
       const detached = block && block.node && !article.contains(block.node);
-      if (!entry || (!dirty && !restoredEnd && !detached)) return;
+      // Splitting an earlier sibling can change the path without moving the
+      // reading line. Reuse the block's fraction only if it is still here.
+      const shifted = pending && pending.node && !detached && nodeAt(pending.path) !== pending.node;
+      if (!entry || (!dirty && !restoredEnd && !detached && !shifted)) return;
       try {
         const list = records().filter(item => item.entry !== entry);
         // Replacing just a paragraph at the same height triggers no resize.
         // Its old path may now point to unrelated text. Keep only the offset.
         if (detached) {
           if (top > 1 && top < lastMax - 1) list.push({ entry, top });
-        } else if (point) {
+        } else if (!restoredEnd && (point || shifted)) {
           const path = [];
-          for (let el = point.node; el !== article; el = el.parentElement) {
+          for (let el = block.node; el !== article; el = el.parentElement) {
             path.unshift(Array.prototype.indexOf.call(el.parentElement.children, el));
           }
-          list.push({ entry, top, path, tag: point.node.tagName, fraction: point.fraction, gap: point.gap });
+          list.push({ entry, top, path, tag: block.node.tagName, fraction: block.fraction, gap: block.gap });
         }
         if (list.length) sessionStorage.setItem(key, JSON.stringify(list.slice(-40)));
         else sessionStorage.removeItem(key);
