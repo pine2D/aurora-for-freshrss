@@ -19,7 +19,7 @@ A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, a three-
 - Read mixed Chinese and English text at the same default size on desktop and mobile. Copy code in one click.
 - Follow a footnote within the article, even inside a collapsed section. When the note links back to your reference, press Enter to return.
 - Open an image to scroll through a tall illustration. Use the arrows or swipe sideways to browse other images in the same article.
-- Browse on a phone with a compact toolbar that slips away as you scroll.
+- On phones, tap **List** in the bottom bar to collapse the article and return to its row. The upper toolbar slips away as you scroll.
 
 <details>
 <summary>Dark mode and mobile previews</summary>

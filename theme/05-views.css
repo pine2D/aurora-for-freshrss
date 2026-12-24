@@ -2659,23 +2659,23 @@
     :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.labels,
     :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.share {
       position: absolute;
-      bottom: 9px;
-      height: 28px;
-      inset-inline-end: 10px;
+      bottom: 7px;
+      height: 32px;
+      inset-inline-end: 8px;
       z-index: 2;
     }
 
     :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.labels:has(~ li.item.share) {
-      inset-inline-end: 40px;
+      inset-inline-end: 46px;
     }
 
     :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.labels),
     :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.share) {
-      inset-inline-end: 40px;
+      inset-inline-end: 46px;
     }
 
     :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.manage:has(> a.item-element.bookmark):has(~ li.item.labels):has(~ li.item.share) {
-      inset-inline-end: 70px;
+      inset-inline-end: 84px;
     }
 
     :where(body.normal, #panel) .flux > ul.flux_header > li.item.manage > a,
@@ -2683,8 +2683,8 @@
     :where(body.normal, #panel) .flux > ul.flux_header > li.item.share .dropdown-toggle,
     :where(body.normal, #panel) .flux > ul.flux_header > li.item.link > a,
     :where(body.normal, #panel) .flux > ul.flux_header > li.item.link > button {
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       margin-block: 0;
     }
 
@@ -2754,6 +2754,9 @@
       left: 10px;
       right: 10px;
       max-width: none;
+      max-height: calc(100dvh - var(--chrome-h) - 100px - env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     main#stream.global {

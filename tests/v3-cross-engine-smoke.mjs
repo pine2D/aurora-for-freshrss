@@ -16,6 +16,7 @@ import { checkFootnoteRoundTrip, checkReaderContinuity, checkReaderFootnotes } f
 import { checkReadingNavigation, waitForStream } from './v3-reading-navigation.mjs';
 import { checkReadingActions } from './v3-reading-actions.mjs';
 import { checkGallery } from './v3-lightbox.mjs';
+import { checkPhoneList } from './v3-phone.mjs';
 
 const require = createRequire(import.meta.url);
 const { firefox, webkit } = require('@playwright/test');
@@ -406,6 +407,7 @@ async function runEngineSmoke(engineName, browserType) {
     const trip = await checkFootnoteRoundTrip(mPage);
     check(`${engineName}: In-article footnotes preserve focus and return without a new tab`,
       trip.ok, JSON.stringify(trip));
+    await checkPhoneList(mPage, check, engineName);
     await mCtx.close();
     activePage = null;
     check(`${engineName}: Mobile 375px drawer opens, inline article zero overflow & single-frame scroll-away toolbar reveals`,

@@ -21,6 +21,7 @@ import {
   checkSingleFocusRing,
   checkNoControlOverlap,
 } from './v3-ui-invariants.mjs';
+import { checkPhoneList } from './v3-phone.mjs';
 
 const OUT = getOutDir('tests/.shots/b1');
 const { check, finish } = createReporter('BATCH 1');
@@ -1178,11 +1179,13 @@ async function main() {
         w: Math.round(r.width),
         left: Math.round(r.left),
         visCss: st.visibility,
+        overscroll: getComputedStyle(a.querySelector('#sidebar')).overscrollBehaviorY,
         transform: st.transform,
       };
     });
     check('Mobile 375px 1st click opens feed drawer cleanly',
-      drawerOpen.visible && drawerOpen.w >= 260 && drawerOpen.left === 0 && drawerOpen.visCss === 'visible' && drawerOpen.transform === 'none',
+      drawerOpen.visible && drawerOpen.w >= 260 && drawerOpen.left === 0 && drawerOpen.visCss === 'visible'
+      && drawerOpen.overscroll === 'contain' && drawerOpen.transform === 'none',
       JSON.stringify(drawerOpen));
     await mPage.screenshot({ path: join(OUT, 'mobile-375-drawer-light.png') });
 
@@ -1215,7 +1218,8 @@ async function main() {
       const r = m?.getBoundingClientRect();
       const ir = inp?.getBoundingClientRect();
       const hit = ir ? document.elementFromPoint(ir.x + 20, ir.y + ir.height / 2) : null;
-      return { ok: !!(r && r.height > 50 && ir && hit === inp), rect: r ? { w: Math.round(r.width), h: Math.round(r.height) } : null };
+      return { ok: !!(r && r.height > 50 && ir && hit === inp && document.activeElement === inp
+        && parseFloat(getComputedStyle(inp).fontSize) >= 16), rect: r ? { w: Math.round(r.width), h: Math.round(r.height) } : null };
     });
     check('Mobile 375px search dropdown unclipped & clickable', mSearch.ok, JSON.stringify(mSearch));
     await mPage.keyboard.press('Escape');
@@ -1286,6 +1290,8 @@ async function main() {
       scheme: getComputedStyle(document.documentElement).colorScheme,
     }));
     check('darkMode=no stays light under dark OS', dmNo.bg === 'rgb(251, 249, 244)' && dmNo.scheme === 'light', JSON.stringify(dmNo));
+    await checkPhoneList(mPage, check, 'Chromium');
+    await mCtx.close();
 
     // =========================================================================
     // 5. Cross-Timezone Relative Time & Incremental Load-More Guard

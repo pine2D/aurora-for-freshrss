@@ -5,6 +5,7 @@
 ## Unreleased
 
 - Narrower lists give long headlines a second line. The current title uses the theme accent. On phones, dated entries without a thumbnail or reader button show the available source filter beside the date.
+- The phone navigation bar has larger tap targets and a List button for returning to the current row. Search receives focus when opened. Long tag menus scroll within the screen in landscape.
 - A focused image that briefly shrinks during keyboard use becomes reachable with Tab again when it grows back.
 
 - Article text now defaults to 1rem (16px at the standard browser setting) on desktop and mobile. User CSS overrides for the article title and body now work on phones too.

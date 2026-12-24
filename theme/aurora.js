@@ -2089,6 +2089,66 @@
 
   document.addEventListener('freshrss:load-more', enhanceVisibleStreamContent);
 
+  // FreshRSS owns the current row, expansion, read state and previous/next
+  // navigation. Remember only the screen position of a tap in this document.
+  function initMobileReturn(phone, toolbar, resetScroll) {
+    const stream = document.querySelector('body.normal main#stream');
+    const nav = document.getElementById('nav_entries');
+    const up = nav && nav.querySelector('.up');
+    if (!stream || !up || document.getElementById('threepanesviewcontainer')) return;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'aurora-back-list';
+    const lang = getDocLang();
+    button.textContent = isZhHantLang(lang) ? '清單' : lang.startsWith('zh') ? '列表' : 'List';
+    button.setAttribute('aria-label', isZhHantLang(lang) ? '返回清單' : lang.startsWith('zh') ? '返回列表' : 'Back to list');
+    button.addEventListener('keydown', function (ev) {
+      if (ev.key === ' ' || ev.key === 'Enter') ev.stopPropagation();
+    });
+    up.before(button);
+
+    const header = document.querySelector('header.header');
+    const inset = () => (header ? header.offsetHeight : 0) + toolbar.offsetHeight;
+    let origin = null;
+    stream.addEventListener('click', function (ev) {
+      if (!phone.matches || !stream.classList.contains('hide_posts')) return;
+      // Mouseup on a headline dispatches a click on its parent before the
+      // browser's own click. Only the first, still folded row is relevant.
+      const row = ev.target.closest('.flux:not(.active) > .flux_header');
+      if (row) origin = { id: row.parentElement.dataset.entry, top: row.getBoundingClientRect().top };
+    }, true);
+
+    stream.addEventListener('freshrss:openArticle', function (ev) {
+      const row = ev.target;
+      if (!phone.matches || !row.matches('#stream.hide_posts > .flux.current.active')) return;
+      const top = row.getBoundingClientRect().top;
+      // FreshRSS subtracts the secondary bar alone. When that leaves a
+      // clipped duplicate headline, align the actual article below both bars.
+      // Respect non-sticky rows and re-enhancement during reading.
+      const edge = inset();
+      if (top < 0 || top >= edge) return;
+      const article = row.querySelector(':scope > article.flux_content');
+      if (!article) return;
+      window.scrollBy(0, article.getBoundingClientRect().top - edge);
+      resetScroll();
+    });
+
+    button.addEventListener('click', function () {
+      const row = stream.querySelector(':scope > .flux.current.active');
+      const heading = row && row.querySelector(':scope > .flux_header');
+      if (!heading || !phone.matches || !stream.classList.contains('hide_posts')) return;
+      heading.click();
+      if (!row.isConnected || row.classList.contains('active')) return;
+      const title = heading.querySelector('a.title');
+      if (title) title.focus({ preventScroll: true });
+      const lower = nav.getBoundingClientRect().top - heading.offsetHeight;
+      const preferred = origin && origin.id === row.dataset.entry ? origin.top : inset();
+      window.scrollBy(0, heading.getBoundingClientRect().top - Math.max(inset(), Math.min(lower, preferred)));
+      origin = null;
+    });
+  }
+
   // Mobile (<=840px) secondary toolbar (nav.nav_menu) scroll-away while reading downward;
   // immediately reveals on upward scroll (including single-frame wheel/flick), top-of-page,
   // open dropdown/drawer, or focus inside nav.
@@ -2106,6 +2166,12 @@
     function revealNav() {
       document.documentElement.classList.remove(HIDDEN_CLS);
     }
+
+    initMobileReturn(mobileMq, nav, function () {
+      revealNav();
+      lastY = anchorY = Math.max(0, window.scrollY);
+      lastDir = 0;
+    });
 
     function updateMobileNav() {
       scrollRaf = 0;
@@ -2158,7 +2224,12 @@
 
     nav.addEventListener('focusin', revealNav);
     window.addEventListener('hashchange', function () {
-      if (openDropdownWrapper()) revealNav();
+      const wrapper = openDropdownWrapper();
+      if (wrapper) revealNav();
+      if (mobileMq.matches && wrapper && wrapper.id === 'dropdown-search-wrapper') {
+        const search = wrapper.querySelector('input[type="search"]');
+        if (search) search.focus({ preventScroll: true });
+      }
     });
     window.addEventListener('resize', function () {
       if (window.innerWidth > 840) revealNav();

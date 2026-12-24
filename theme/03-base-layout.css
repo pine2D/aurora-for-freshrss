@@ -768,6 +768,7 @@
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
       list-style: none;
       padding: var(--sp-2) var(--sp-2) calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
     }

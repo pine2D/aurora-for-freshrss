@@ -782,6 +782,7 @@
     border: 0;
     border-radius: 0;
     background: transparent;
+    font-size: max(16px, 1rem);
     box-shadow: none;
     outline: none;
   }
@@ -2006,6 +2007,26 @@
   #nav_entries button:hover {
     background: var(--bg-hover);
     color: var(--text-primary);
+  }
+
+  #nav_entries .aurora-back-list {
+    display: none;
+    color: var(--accent-text);
+    font-size: var(--fs-ui);
+    font-weight: 600;
+  }
+
+  @media (max-width: 840px) {
+    #nav_entries button {
+      flex: 1 1 0;
+      min-width: 48px;
+      max-width: 9rem;
+      height: 100%;
+    }
+
+    #stream.hide_posts:has(> .flux.current.active) ~ #nav_entries .aurora-back-list {
+      display: inline-flex;
+    }
   }
 
   /* === Article Image Lightbox (#aurora-lightbox) === */
