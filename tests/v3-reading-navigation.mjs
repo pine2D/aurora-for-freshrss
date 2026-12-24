@@ -28,6 +28,72 @@ async function section(page) {
   });
 }
 
+async function checkArticleChanges(page, check, engine) {
+  const art = page.locator(active);
+  const focus = art.locator('.aurora-focus-toggle');
+  const switchBack = async () => {
+    await page.keyboard.press('j');
+    await settle(page);
+    const other = await section(page);
+    await page.keyboard.press('k');
+    await settle(page);
+    return other.id;
+  };
+  // Place the reading line in the space between the table and heading.
+  await art.evaluate(a => {
+    const heading = a.querySelector('.text h2:nth-of-type(3)');
+    a.scrollTop += heading.getBoundingClientRect().top - a.getBoundingClientRect().top - 57;
+  });
+  await settle(page);
+  const start = await section(page);
+  await focus.click();
+  await settle(page);
+  const middle = await section(page);
+  await focus.click();
+  await settle(page);
+  const back = await section(page);
+  check(`${engine}: a gap before a heading keeps the same section in view both ways through focus`,
+    Math.abs(start.section - 57) < 2 && Math.abs(middle.section - start.section) < 3 &&
+    Math.abs(back.section - start.section) < 3, JSON.stringify({ start, middle, back }));
+
+  // An extension can replace .text first and fill its new node later.
+  await art.evaluate(a => {
+    a.scrollTop = 0;
+    const old = a.querySelector('.text');
+    old.replaceWith(old.cloneNode(false));
+  });
+  await settle(page);
+  const empty = await section(page);
+  await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    text.innerHTML = '<h2>One</h2><p>First</p><h2>Two</h2><p>Second</p><h2>Three</h2>';
+    for (const p of text.querySelectorAll('p')) p.style.height = '1500px';
+  });
+  await settle(page);
+  await art.evaluate(a => { a.scrollTop = 950; });
+  await settle(page);
+  const filled = await section(page);
+  const other = await switchBack();
+  const restored = await section(page);
+  check(`${engine}: replaced and later expanded article text updates Contents, progress and resume`,
+    !empty.toc && empty.bar === null && filled.toc && filled.bar > 0 && Math.abs(filled.bar - filled.ratio) < 0.002 &&
+    other !== filled.id && restored.id === filled.id && Math.abs(restored.top - 950) < 2,
+    JSON.stringify({ empty, filled, restored }));
+
+  // Emulate disabling the dates in the header and list without editing user settings.
+  await art.evaluate(a => {
+    a.scrollTop = 0;
+    a.querySelector('.content > header .subtitle .date').remove();
+    a.parentElement.querySelector('.flux_header .date').remove();
+  });
+  await settle(page);
+  await switchBack();
+  const date = await art.locator(':scope > footer .date time').evaluate(el => ({
+    width: el.offsetWidth, fits: el.closest('ul').scrollWidth <= el.closest('ul').clientWidth + 1,
+  }));
+  check(`${engine}: a compact toolbar retains the only publication date`, date.width > 0 && date.fits, JSON.stringify(date));
+}
+
 async function checkReadingTransitions(page, check, engine) {
   const art = page.locator(active);
   const footer = art.locator(':scope > footer');
@@ -69,6 +135,7 @@ async function checkReadingTransitions(page, check, engine) {
   await key('Escape');
   if (await menu.isVisible()) await key('Escape');
 
+  await checkArticleChanges(page, check, engine);
   await page.locator('#stream .flux .flux_header').nth(5).click();
   await footer.locator('.tags .dropdown-toggle').click();
   const tags = footer.locator('.tags .dropdown-menu');

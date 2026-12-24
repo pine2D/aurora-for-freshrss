@@ -48,13 +48,45 @@ export async function checkFootnoteRoundTrip(page) {
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     return { top: r.top, visible: a.contains(hit), focused: document.activeElement === a };
   });
+  // A feed can percent-encode either half of a reciprocal fragment pair.
+  // Keep the original anchors intact for the ordinary round trip below.
+  await reference.evaluate(a => {
+    const ref = document.createElement('sup');
+    ref.id = '正文引用';
+    ref.innerHTML = `<a href="#${encodeURIComponent('脚注一')}">[2]</a>`;
+    a.closest('sup').after(ref);
+    const details = document.createElement('details');
+    details.id = 'test-notes';
+    details.innerHTML = `<summary>Notes</summary><p id="脚注一"><a href="#${encodeURIComponent('正文引用')}">↩</a></p>`;
+    a.closest('.text').append(details);
+  });
+  const encodedRef = page.locator('.flux.current.active .text #正文引用 a');
+  const encodedBack = page.locator('.flux.current.active .text #脚注一 a');
+  let encoded, revealed;
+  try {
+    await encodedRef.click();
+    revealed = await encodedBack.isVisible();
+    if (!revealed) {
+      await page.locator('#test-notes summary').click();
+      await encodedRef.click();
+    }
+    const there = await inspect(encodedBack);
+    await page.keyboard.press('Enter');
+    const here = await inspect(encodedRef);
+    encoded = there.focused && there.visible && here.focused && here.visible;
+  } finally {
+    await encodedRef.evaluate(a => {
+      a.closest('.text').querySelector('#test-notes').remove();
+      a.closest('sup').remove();
+    });
+  }
   await reference.click();
   const forward = await inspect(note);
   await page.keyboard.press('Enter');
   const back = await inspect(reference);
   const samePage = page.url() === original && page.context().pages().length === pages;
-  const ok = samePage && forward.visible && forward.focused && back.visible && back.focused;
-  return { ok, forward, back, samePage };
+  const ok = samePage && revealed && encoded && forward.visible && forward.focused && back.visible && back.focused;
+  return { ok, forward, back, samePage, revealed, encoded };
 }
 
 function parsePx(val) {

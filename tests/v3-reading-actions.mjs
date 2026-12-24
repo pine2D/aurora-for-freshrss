@@ -127,9 +127,18 @@ export async function checkReadingActions(page, check, engine) {
   await page.keyboard.press('k');
   await settle(page);
   const prev = (await title.innerText()) === first && await focused();
+  await size(900);
   await toggle.click();
+  await settle(page);
   check(`${engine}: j/k keep temporary focus across host article switches and the same button restores the list`,
     next && prev && !(await focused()) && await splitter.isVisible(), JSON.stringify({ next, prev }));
+  const limits = await splitter.evaluate(el => ({
+    max: Number(el.getAttribute('aria-valuemax')), current: Number(el.getAttribute('aria-valuenow')),
+    expected: Math.floor(innerWidth - document.querySelector('#aside_feed').getBoundingClientRect().width - 376),
+    list: Math.round(document.querySelector('#stream').getBoundingClientRect().width),
+  }));
+  check(`${engine}: resizing in focus restores the splitter range for the visible sidebar`,
+    limits.max === limits.expected && limits.current === Math.min(limits.list, limits.max), JSON.stringify(limits));
   await node.dispose();
   await splitter.press('Home');
   await size(1440);

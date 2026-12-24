@@ -16,7 +16,13 @@ async function withGallery(page, run) {
       <figure><img id="gallery-tall" alt="Portrait" src="${svg(1000, 3000)}"><figcaption>Route map</figcaption></figure>
       <a href="#gallery-test"><img src="${photo}"></a><img class="icon" src="${photo}">
       <img src="${svg(16, 16)}"><img width="20" src="${photo}"><img hidden src="${photo}">
+      <img class="small-preview" src="${photo}">
+      <div><img class="small-preview" src="${photo}"></div>
+      <details><summary>Photo</summary><img alt="Ferry" src="${photo}"></details>
       <img id="gallery-last" alt="Sunset" src="${photo}">`;
+    const [thumb, nested] = sample.querySelectorAll('.small-preview');
+    thumb.style.maxWidth = '24px';
+    nested.parentElement.style.width = '24px';
     await Promise.all([...sample.querySelectorAll('img')].map((img) => img.decode()));
     art.closest('.flux').dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true }));
     sample.querySelector('#gallery-tall').scrollIntoView({ block: 'start' });
@@ -55,6 +61,23 @@ async function preview(page) {
 
 export async function checkGallery(page, check, engine) {
   await withGallery(page, async (tall) => {
+    const small = await page.locator('#gallery-test .small-preview').evaluateAll(imgs => imgs.map(img => ({
+      width: img.offsetWidth, active: img.matches('[data-aurora-zoomable], [tabindex], [role="button"], [aria-haspopup]'),
+      cursor: getComputedStyle(img).cursor,
+    })));
+    check(`${engine}: images constrained by CSS or a narrow parent have no inactive zoom controls`,
+      small.length === 2 && small.every(img => img.width === 24 && !img.active && img.cursor !== 'zoom-in'), JSON.stringify(small));
+    const disclosed = await page.locator('#gallery-test details').evaluate(async details => {
+      const img = details.querySelector('img');
+      const hidden = !img.hasAttribute('data-aurora-zoomable');
+      const toggled = new Promise(resolve => details.addEventListener('toggle', () => resolve(), { once: true }));
+      details.open = true;
+      await toggled;
+      const active = img.matches('[data-aurora-zoomable][role="button"][tabindex="0"]');
+      details.open = false;
+      return hidden && active;
+    });
+    check(`${engine}: opening a disclosure enables its newly visible photo for keyboard preview`, disclosed);
     await tall.focus();
     const before = await tall.evaluate(img => ({ width: img.getBoundingClientRect().width, y: img.getBoundingClientRect().y }));
     await page.keyboard.press('Enter');
@@ -86,6 +109,23 @@ export async function checkGallery(page, check, engine) {
     const byBackdrop = await tall.evaluate(img => document.activeElement === img);
     check(`${engine}: reopens at the top, buttons change images, caption stays open, image and backdrop dismiss`,
       byImage && reopened.top === 0 && button.pos === '2 / 2' && byBackdrop, JSON.stringify({ byImage, reopened, button, byBackdrop }));
+
+    await tall.press('Enter');
+    const caption = await page.locator('.aurora-lightbox-caption').evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      return { x: r.left + 1, y: r.top + r.height / 2, end: el.getBoundingClientRect().right + 6 };
+    });
+    await page.mouse.move(caption.x, caption.y);
+    await page.mouse.down();
+    await page.mouse.move(caption.end, caption.y, { steps: 8 });
+    await page.mouse.up();
+    const selected = await page.evaluate(() => getSelection().toString());
+    const open = await page.locator('#aurora-lightbox').isVisible();
+    check(`${engine}: dragging a selection beyond the caption keeps the preview and selected text`,
+      open && selected.includes('map'), JSON.stringify({ open, selected }));
+    if (open) await page.keyboard.press('Escape');
 
     await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
     await tall.press('Enter');

@@ -867,7 +867,7 @@
 
   function isEligibleLightboxImage(img) {
     if (!img || !img.isConnected || img.matches('.icon, .favicon, .emoji, .avatar')) return false;
-    if (img.closest('a[href], button, summary, [hidden], [aria-hidden="true"]')) return false;
+    if (img.closest('a[href], button, summary, details:not([open]), [hidden], [aria-hidden="true"]')) return false;
     if (!img.complete) {
       // Reusing one listener per event prevents duplicates without a DOM
       // bookkeeping attribute or a per-image closure during the read pass.
@@ -875,15 +875,11 @@
       img.addEventListener('error', onImageSettled);
       return false;
     }
-    const nw = img.naturalWidth;
-    const nh = img.naturalHeight;
-    if (nw <= 1 || nh <= 1) return false;
-    // Skip forced layout reads for ordinary large images, but check explicit thumbnails.
-    const smallWidth = parseFloat(img.style.width || img.getAttribute('width')) < 48;
-    const smallHeight = parseFloat(img.style.height || img.getAttribute('height')) < 48;
-    if ((nw >= 48 || nh >= 48) && !smallWidth && !smallHeight) return true;
+    if (img.naturalWidth <= 1 || img.naturalHeight <= 1) return false;
+    // A stylesheet or a narrow parent can turn a full-size source into a
+    // decoration. Use the same rendered threshold for Tab, click and gallery.
     const rect = img.getBoundingClientRect();
-    return rect.width >= 48 || rect.height >= 48;
+    return Math.max(rect.width, rect.height) >= 48 && Math.min(rect.width, rect.height) > 1;
   }
 
   function onImageSettled(ev) {
@@ -939,14 +935,17 @@
     }
   }
 
+  function fragmentId(link) {
+    try { return decodeURIComponent(link.getAttribute('href').slice(1)); } catch (_) { return ''; }
+  }
+
   // FreshRSS sets target="_blank" even on fragment links. Only handle plain
   // footnote clicks with a destination in this article (IDs can repeat in Reader).
   document.addEventListener('click', function (ev) {
     if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     const link = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text a[href^="#"]:not([download])');
     if (!link || link.querySelector('img')) return;
-    let id;
-    try { id = decodeURIComponent(link.getAttribute('href').slice(1)); } catch (_) { return; }
+    const id = fragmentId(link);
     if (!id) return;
     const text = link.closest('.text');
     const fragment = CSS.escape(id);
@@ -954,14 +953,24 @@
     const note = 'sup, [role="doc-noteref"], [role="doc-backlink"], [role="doc-footnote"], [role="doc-endnote"], .footnotes';
     if (!target || (!link.closest(note) && !target.closest(note))) return;
 
+    if (target.closest('[hidden], [inert]')) return;
+    for (let el = target.parentElement; el && el !== text; el = el.parentElement) {
+      if (el.matches('details:not([open])')) el.open = true;
+    }
+    if (!target.getClientRects().length) return;
     ev.preventDefault();
     target.scrollIntoView({ block: 'start' });
     // Keep keyboard navigation on the reciprocal link without changing the feed DOM or URL.
     const source = link.closest('[id], a[name]');
     if (!source || !text.contains(source)) return;
-    const back = 'a[href="#' + CSS.escape(source.id || source.getAttribute('name')) + '"]';
-    const next = target.matches(back) ? target : target.querySelector(back);
-    if (next) next.focus({ preventScroll: true });
+    const sourceId = source.id || source.getAttribute('name');
+    const fragmentLink = 'a[href^="#"]:not([download])';
+    const links = target.matches(fragmentLink) ? [target] : target.querySelectorAll(fragmentLink);
+    for (const next of links) {
+      if (fragmentId(next) !== sourceId) continue;
+      next.focus({ preventScroll: true });
+      break;
+    }
   });
 
   const copyResetTimers = new WeakMap();
@@ -1071,8 +1080,14 @@
     el.append(close, stage, bar);
     document.body.appendChild(el);
 
+    // Releasing a text selection outside the caption can dispatch the click
+    // on the bar or backdrop, their common ancestor with the starting point.
+    let selecting = false;
+    el.addEventListener('pointerdown', function (ev) {
+      selecting = info.contains(ev.target);
+    });
     el.addEventListener('click', function (ev) {
-      if (info.contains(ev.target)) return;
+      if (info.contains(ev.target) || (selecting && ev.detail > 0)) return;
       ev.preventDefault();
       ev.stopPropagation();
       if (ev.target === prev) moveLightbox(-1);
@@ -1085,12 +1100,11 @@
 
   // Inspect only the open article, in DOM order. Two posts may share a URL.
   function galleryImages(article) {
-    return Array.from(article.querySelectorAll('.text img')).filter(function (img) {
-      if (img.closest('article.flux_content') !== article || !isEligibleLightboxImage(img)) return false;
-      const rect = img.getBoundingClientRect();
-      return Math.max(rect.width, rect.height) >= 48 && Math.min(rect.width, rect.height) > 1
-        && getComputedStyle(img).visibility === 'visible';
-    });
+    // FreshRSS fires load-more before revealing Global's panel. Cached images
+    // need keyboard controls then, but only visible ones belong in a preview.
+    return Array.from(article.querySelectorAll('.text img')).filter(img =>
+      img.closest('article.flux_content') === article && isEligibleLightboxImage(img) &&
+      getComputedStyle(img).visibility === 'visible');
   }
 
   function showLightboxImage(source) {
@@ -1206,6 +1220,11 @@
   }
 
   function initImageLightbox() {
+    // Images inside a closed disclosure had no rendered size at article open.
+    document.addEventListener('toggle', function (ev) {
+      if (ev.target.matches && ev.target.matches('article.flux_content .text details[open]')) enhanceArticleImages(ev.target);
+    }, true);
+
     document.addEventListener('click', function (ev) {
       if (isLightboxOpen() || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       const img = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text img');
@@ -1433,18 +1452,29 @@
   function readingPoint(article) {
     const box = article.getBoundingClientRect();
     const y = box.top + 40;
-    const hit = document.elementFromPoint(box.left + box.width / 2, y);
-    const anchor = hit && hit.closest('p, li, h1, h2, h3, h4, h5, h6, table, pre, figure, img, blockquote, details');
     const content = article.querySelector(':scope > .content');
-    const node = anchor && content && content.contains(anchor) ? anchor : content;
-    const rect = node && node.getBoundingClientRect();
-    if (rect && rect.height) return { node, fraction: (y - rect.top) / rect.height };
-    return null;
+    if (!content) return null;
+    let node = content;
+    // A margin belongs to the text container. Prefer a nearby block over
+    // scaling that gap with the height of the entire article on reflow.
+    for (const offset of [0, 24, -24, 40]) {
+      const hit = document.elementFromPoint(box.left + box.width / 2, y + offset);
+      const anchor = hit && hit.closest('p, li, h1, h2, h3, h4, h5, h6, table, pre, figure, img, blockquote, details');
+      if (anchor && content.contains(anchor)) {
+        node = anchor;
+        break;
+      }
+    }
+    const rect = node.getBoundingClientRect();
+    if (!rect.height) return null;
+    // Text wraps, but the gap before a heading stays the same pixel distance.
+    const edge = Math.max(rect.top, Math.min(y, rect.bottom));
+    return { node, fraction: (edge - rect.top) / rect.height, gap: y - edge };
   }
 
   function scrollToPoint(article, point) {
     const rect = point.node.getBoundingClientRect();
-    article.scrollTop += rect.top + point.fraction * rect.height - article.getBoundingClientRect().top - 40;
+    article.scrollTop += rect.top + point.fraction * rect.height + point.gap - article.getBoundingClientRect().top - 40;
   }
 
   function setReadingFocus(on) {
@@ -1459,6 +1489,7 @@
     else if (end) art.scrollTop = art.scrollHeight;
     else if (point) scrollToPoint(art, point);
     reading.sync();
+    if (!on) scheduleSyncSplitterAria();
   }
 
   // Keep at most 40 positions per FreshRSS installation in this tab. Do not
@@ -1483,7 +1514,7 @@
           const node = Array.isArray(path) && path.every(Number.isInteger) &&
             path.reduce((el, index) => el && el.children[index], article);
           if (node && node.tagName === saved.tag && node.offsetHeight && Number.isFinite(saved.fraction)) {
-            pending = { node, fraction: saved.fraction };
+            pending = { node, fraction: saved.fraction, gap: Number.isFinite(saved.gap) ? saved.gap : 0 };
           } else {
             article.scrollTop = saved.top;
           }
@@ -1527,7 +1558,7 @@
           for (let el = point.node; el !== article; el = el.parentElement) {
             path.unshift(Array.prototype.indexOf.call(el.parentElement.children, el));
           }
-          list.push({ entry, top, path, tag: point.node.tagName, fraction: point.fraction });
+          list.push({ entry, top, path, tag: point.node.tagName, fraction: point.fraction, gap: point.gap });
         }
         if (list.length) sessionStorage.setItem(key, JSON.stringify(list.slice(-40)));
         else sessionStorage.removeItem(key);
@@ -1674,7 +1705,7 @@
   }
 
   function mountReadingProgress(article, footer, outline) {
-    const content = article.querySelector(':scope > .content .text');
+    let text = null;
     const history = readingHistory(article);
     const line = document.createElement('div');
     line.className = 'aurora-reading-progress';
@@ -1690,6 +1721,12 @@
     function sync(initial = false) {
       const height = article.clientHeight;
       if (!height) return;
+      const current = article.querySelector(':scope > .content .text');
+      if (current !== text) {
+        if (text) observer.unobserve(text);
+        text = current;
+        if (text) observer.observe(text);
+      }
       if (!initial) outline.collect();
       max = article.scrollHeight - height;
       line.hidden = max < 2 * height;
@@ -1702,7 +1739,6 @@
       frame = requestAnimationFrame(() => sync());
     });
     observer.observe(article);
-    if (content) observer.observe(content);
     observer.observe(footer);
     article.addEventListener('scroll', scroll, { passive: true });
     window.addEventListener('pagehide', history.save);
@@ -1723,6 +1759,7 @@
 
   function mountReadingActions(article, bar) {
     const row = article.parentElement;
+    const content = article.querySelector(':scope > .content');
     const labels = readingLabels();
     const link = bar.querySelector(':scope > .link > a');
     const original = document.createElement('span');
@@ -1756,11 +1793,14 @@
 
     // Cache natural widths per article. Dragging the splitter only compares the
     // observed width with these thresholds, never alternating writes and reads.
-    let actions, thresholds;
+    let actions, thresholds, repeatedDate;
     const date = bar.querySelector(':scope > .date');
     function fit(width) {
       if (!width || !bar.isConnected) return;
       if (!thresholds) {
+        const headerDate = content && content.querySelector(':scope > header .subtitle .date');
+        repeatedDate = !!(headerDate && headerDate.offsetWidth && headerDate.textContent.trim() &&
+          getComputedStyle(headerDate).visibility === 'visible');
         const style = getComputedStyle(bar);
         const gap = parseFloat(style.columnGap);
         const iconWidth = parseFloat(style.getPropertyValue('--action-size'));
@@ -1770,7 +1810,7 @@
           if (!w) continue;
           const action = actions.get(li);
           for (let i = 0; i < thresholds.length; i++) {
-            if (i && li === date) continue;
+            if (i && li === date && repeatedDate) continue;
             if (thresholds[i]) thresholds[i] += gap;
             thresholds[i] += action && i >= action.level ? iconWidth : w;
           }
@@ -1780,7 +1820,7 @@
       const density = index < 0 ? 4 : index;
       if (bar.dataset.auroraDensity === String(density)) return;
       bar.dataset.auroraDensity = String(density);
-      bar.classList.toggle('aurora-no-date', !date || density > 0);
+      bar.classList.toggle('aurora-no-date', !date || (repeatedDate && density > 0));
       for (const { control, level } of actions.values()) {
         control.classList.toggle('aurora-compact', density >= level);
       }
@@ -1821,10 +1861,14 @@
     }
 
     const changes = new MutationObserver(function (records) {
-      if (!row.matches('.current.active')) syncReadingActions();
-      else if (records.some(r => r.type === 'childList')) refresh();
+      if (!row.matches('.current.active')) return syncReadingActions();
+      if (records.some(r => r.target === content)) progress.sync();
+      if (records.some(r => r.type === 'childList' && r.target !== content)) refresh();
       else syncManage();
     });
+    // Some extensions replace .text before streaming into the new node.
+    // Watch only its parent, never mutations inside the body of the article.
+    if (content) changes.observe(content, { childList: true });
     changes.observe(row, { attributes: true, attributeFilter: ['class'] });
     changes.observe(bar, { childList: true });
     // Wrapping can change the bar's height. Keep writes outside the observer
@@ -1876,7 +1920,10 @@
     if (reading) reading.remove();
     const bar = article && article.querySelector(':scope > footer > ul.horizontal-list.bottom');
     reading = bar ? mountReadingActions(article, bar) : null;
-    if (!reading) document.body.classList.remove('aurora-focus');
+    if (!reading && document.body.classList.contains('aurora-focus')) {
+      document.body.classList.remove('aurora-focus');
+      scheduleSyncSplitterAria();
+    }
   }
 
   // FreshRSS can re-dispatch this event to enhance an already open article.

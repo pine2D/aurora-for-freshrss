@@ -69,6 +69,14 @@ After a reset, choose all articles (including read items) and search for **精�
 
 Use the first long article for wide tables, code, the sticky toolbar and keyboard navigation. It has four sections. Jump to the third, press `j` then `k`, and reopen the same article from search to check the restored position. The first river story has two visible headings until the appendix opens, when six headings should be available. `tests/v3-reading-navigation.mjs` also checks the rendered toolbar pixels at 1× and 2× and exercises unavailable session storage. The sixth article has 13 tags. Browser tests also simulate transient states such as late image loads and extra extension actions without modifying the stored entries.
 
+To repeat the reading regression checks in a browser, start at 1024 × 900.
+
+- In the first article, open Share with Enter, then Tab to Contents and press Enter. All four headings should be clickable. Resize to 900px in focus mode and exit to check the splitter’s accessible range.
+- In the sixth article, open the tags menu and narrow the window to 375px. All 13 links should remain reachable. Close and reopen the menu, then widen to 740px. Both sides should keep a 10px margin.
+- Search for **精读样文** and open the second story. Scroll partway down the map, enter focus mode, press `k` then `j` and check the position. Finish the story, leave focus mode and repeat the keys. The story should reopen at the top.
+
+The suites also test replacing the article body before appending new sections, a footer-only date, encoded links into closed footnotes, constrained thumbnails, selecting text beyond the caption and cached images in Global. These temporary variations exist only in the browser page.
+
 Environment overrides for `sandbox:*` and `verify:*`:
 - `V3_TEST_PORT` (default `18082`), `V3_TEST_URL` (default `http://127.0.0.1:18082`)
 - `V3_TEST_USER` (default `tester`), `V3_TEST_PASS` (default `testpass`)

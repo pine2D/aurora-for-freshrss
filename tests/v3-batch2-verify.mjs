@@ -846,11 +846,26 @@ async function main() {
 
       await page.goto(`${BASE}/i/?a=global&state=3`, { waitUntil: 'networkidle' });
       // Simulate host `display_posts = true` (`global.phtml:129` omits `.hide_posts` on `#panel` before AJAX open)
-      await page.evaluate(() => document.getElementById('panel')?.classList.remove('hide_posts'));
+      await page.locator('#panel').evaluate(async panel => {
+        panel.classList.remove('hide_posts');
+        // Supply an already decoded photo at the real AJAX event, before
+        // FreshRSS reveals the panel. No later load will repair its Tab stop.
+        const img = new Image(300, 200);
+        img.id = 'cached-photo';
+        img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"/>');
+        await img.decode();
+        document.addEventListener('freshrss:load-more', () => {
+          img.dataset.atLoad = getComputedStyle(panel).visibility;
+          panel.querySelector('article.flux_content .text').append(img);
+        }, { once: true, capture: true });
+      });
       await page.locator('main#stream.global .box.category', { hasText: '少数派精选' })
         .first().locator('.box-title a.open-panel').click();
       await page.waitForSelector('#panel.visible .flux', { state: 'visible', timeout: 5000 });
       await page.waitForTimeout(150);
+      const cached = await page.locator('#panel #cached-photo').evaluate(img =>
+        img.dataset.atLoad === 'hidden' && img.matches('[data-aurora-zoomable][tabindex="0"][role="button"]'));
+      check('Global prepares keyboard preview for a cached photo before the expanded panel becomes visible', cached);
       const globalExpandedPanelAudit = await page.evaluate(() => {
         const panel = document.getElementById('panel');
         const wrappers = [...panel.querySelectorAll('.table-wrapper')];

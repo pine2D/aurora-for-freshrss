@@ -6,11 +6,11 @@
 
 - Article text now defaults to 1rem (16px at the standard browser setting) on desktop and mobile. User CSS overrides for the article title and body now work on phones too.
 - Refined spacing for headings, mixed Chinese and English text, quotes, lists, code, tables and captions. Portrait videos fit within the screen.
-- Follow footnotes and return links within the same article without opening a new tab when the feed includes matching footnote anchors.
+- Follow footnotes and return links within the same article, including links with encoded names. A collapsed section opens when it contains the destination.
 - Widening a three-pane window past 1140px no longer makes the article suddenly narrower.
 - Scroll tall images vertically in the preview to read details at a larger size.
 - Browse images in the same article with the on-screen arrows, arrow keys or a horizontal swipe. The preview shows the position and caption, skips linked images and small decorations, and stops at either end. Close it to return to the image you opened.
-- The desktop article toolbar adapts as you resize the reading pane. It hides the repeated timestamp first, then shortens actions to icons. Hover or use Tab to see each action’s name.
+- The desktop article toolbar adapts as you resize the reading pane. It hides the timestamp only if the article header already shows it, then shortens actions to icons. Hover or use Tab to see each action’s name.
 - Choose **Focus** in the toolbar to center the current article at your FreshRSS reading width. Switch articles with `j` and `k`. Choose **Exit focus** or press Escape to restore the layout. Focus resets on reload.
 - In the desktop reading pane and focus mode, choose **Contents** to see the current section and jump to a heading. The button appears when the article has at least three visible headings.
 - A thin progress line appears above the toolbar for articles at least three screens long. Shorter articles keep the same layout.
