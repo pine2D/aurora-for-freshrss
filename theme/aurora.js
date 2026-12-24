@@ -1526,6 +1526,27 @@
     return ['Focus', 'Exit focus', 'Focus reading', 'Exit focus reading', 'Original', 'Mark as read', 'Mark as unread', 'Add to favourites', 'Remove from favourites'];
   }
 
+  const readingBlocks = 'p, li, h1, h2, h3, h4, h5, h6, table, pre, figure, img, blockquote, details';
+  // An extension may split a paragraph before the first scroll. Remember
+  // the original order once per article body, even across j/k switches.
+  const readingOrder = new WeakMap();
+  function rememberReadingOrder(text) {
+    if (!text || readingOrder.has(text)) return;
+    const blocks = text.querySelectorAll(readingBlocks);
+    if (!blocks.length) return;
+    const order = new WeakMap();
+    blocks.forEach((block, index) => order.set(block, index));
+    readingOrder.set(text, order);
+  }
+
+  function readingBlockMoved(node) {
+    const text = node.closest('.text');
+    const order = readingOrder.get(text);
+    if (!order) return false;
+    const index = order.get(node);
+    return index === undefined || text.querySelectorAll(readingBlocks)[index] !== node;
+  }
+
   // Track a point in the visible block. The same point works across changes
   // in line wrapping, including a switch between the list and focus layouts.
   function readingPoint(article) {
@@ -1538,7 +1559,7 @@
     // scaling that gap with the height of the entire article on reflow.
     for (const offset of [0, 24, -24, 40]) {
       const hit = document.elementFromPoint(box.left + box.width / 2, y + offset);
-      const anchor = hit && hit.closest('p, li, h1, h2, h3, h4, h5, h6, table, pre, figure, img, blockquote, details');
+      const anchor = hit && hit.closest(readingBlocks);
       if (anchor && content.contains(anchor)) {
         node = anchor;
         break;
@@ -1647,7 +1668,7 @@
       const restoredEnd = pending && lastMax !== null && top >= lastMax - 1;
       // A restored path can move even if its paragraph is still connected.
       // The new index may point to a different paragraph after a reload.
-      const stale = (point && !article.contains(point.node)) ||
+      const stale = (point && (!article.contains(point.node) || readingBlockMoved(point.node))) ||
         (pending && pending.node && nodeAt(pending.path) !== pending.node);
       if (!entry || (!dirty && !restoredEnd && !stale)) return;
       try {
@@ -1828,6 +1849,7 @@
         text = current;
         if (text) observer.observe(text);
       }
+      rememberReadingOrder(text);
       if (!initial) outline.collect();
       max = article.scrollHeight - height;
       line.hidden = max < 2 * height;

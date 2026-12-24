@@ -72,8 +72,12 @@ async function checkShiftedParagraph(page, check, engine) {
   const art = page.locator(active);
   const key = async name => { await page.keyboard.press(name); await settle(page); };
   const open = async () => {
-    if (!await art.count()) await row.locator('.flux_header').click();
-    await row.locator('article.flux_content').waitFor();
+    // FreshRSS 1.31 can retry init_normal after the load event when its
+    // script runs before #stream exists (main.js:2452-2462).
+    await page.waitForFunction(() => typeof document.getElementById('stream')?.onmouseup === 'function');
+    const article = row.locator('article.flux_content');
+    if (!await article.isVisible()) await row.locator('.flux_header').click();
+    await article.waitFor();
     await settle(page);
   };
   const read = () => art.evaluate(a => {
@@ -89,16 +93,34 @@ async function checkShiftedParagraph(page, check, engine) {
     const records = JSON.parse(sessionStorage.getItem(prefix + location.pathname) || '[]');
     return records.find(item => item.entry === id);
   }, [positions, await row.getAttribute('data-entry')]);
-
-  await page.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
-  await open();
-  for (const [route, top] of [['switch', 3050], ['reload', 3160], ['search', 3270]]) {
-    // Move once to create a fresh block record. Do not scroll after k.
+  const scroll = async top => {
     await art.evaluate((a, y) => { a.scrollTop = y; }, top);
     await settle(page);
-    await key('j');
+  };
+
+  const fullList = async () => {
+    await page.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
+    await open();
+  };
+  await fullList();
+  const cases = [
+    ['reload', 3160, 'first visit'],
+    ['switch', 3050, 'restored'],
+    ['reload', 3160, 'restored'],
+    ['reload', 3070, 'scroll before split'],
+    ['reload', 3160, 'scroll after split'],
+    ['reload', 3140, 'scroll after switch'],
+    ['search', 3270, 'restored'],
+    ['search', 3160, 'scroll after split'],
+  ];
+  for (const [route, start, timing] of cases) {
+    await scroll(start);
+    if (timing !== 'first visit') await key('j');
     const prior = await saved();
-    await key('k');
+    if (timing !== 'first visit') await key('k');
+    const restored = await read();
+    const top = timing.startsWith('scroll') ? start + 120 : start;
+    if (timing === 'scroll before split') await scroll(top);
     const before = await read();
     await art.evaluate(a => {
       const first = a.querySelector('.text > p:nth-of-type(2)');
@@ -110,6 +132,12 @@ async function checkShiftedParagraph(page, check, engine) {
       first.after(extra);
     });
     await settle(page);
+    if (timing === 'scroll after switch') {
+      // Reopening the same altered article must not make its path trusted.
+      await key('j');
+      await key('k');
+    }
+    if (timing.startsWith('scroll after')) await scroll(top);
     const split = await read();
     if (route === 'switch') {
       await key('j');
@@ -122,13 +150,15 @@ async function checkShiftedParagraph(page, check, engine) {
     }
     const result = await read();
     const record = await saved();
-    check(`${engine}: splitting an earlier paragraph preserves the reading line on ${route}`,
-      prior?.tag === 'P' && before.paragraphs === 4 && split.paragraphs === 5 &&
+    check(`${engine}: splitting an earlier paragraph preserves the reading line on ${route} (${timing})`,
+      (timing === 'first visit' ? !prior : prior?.tag === 'P' && prior.top === start) &&
+      restored.top === start && before.top === (timing === 'scroll before split' ? top : start) &&
+      before.paragraphs === 4 && split.paragraphs === 5 && split.top === top && result.top === top &&
       result.paragraphs === (route === 'switch' ? 5 : 4) &&
-      [before, split, result].every(s => s.id === before.id && s.phase === '加载中' &&
-        s.top === top && s.height === before.height) &&
+      [restored, before, split, result].every(s => s.id === before.id && s.phase === '加载中' &&
+        s.height === before.height) &&
       record?.top === top && Object.keys(record).length === 2,
-      JSON.stringify({ prior, before, split, result, record }));
+      JSON.stringify({ prior, restored, before, split, result, record }));
     if (route === 'switch') {
       await page.reload({ waitUntil: 'networkidle' });
       await open();
@@ -136,8 +166,30 @@ async function checkShiftedParagraph(page, check, engine) {
       check(`${engine}: the saved reading line also survives reloading the unsplit article after a switch`,
         fresh.id === before.id && fresh.paragraphs === 4 && fresh.phase === '加载中' && fresh.top === top,
         JSON.stringify(fresh));
+    } else if (route === 'search') {
+      // The search only has one result. Return to the full list for j/k.
+      await fullList();
     }
   }
+
+  // A new paragraph below the reading line leaves the block address valid.
+  await scroll(3400);
+  const stable = await read();
+  await art.evaluate(a => {
+    const extra = document.createElement('p');
+    extra.textContent = 'Additional text at the end';
+    a.querySelector('.text').append(extra);
+  });
+  await settle(page);
+  await key('j');
+  const record = await saved();
+  await key('k');
+  const longer = await read();
+  check(`${engine}: appending a paragraph retains the original block and fraction`,
+    stable.paragraphs === 4 && longer.paragraphs === 5 && longer.height > stable.height &&
+    stable.id === longer.id && longer.top === 3400 && longer.phase === '加载中' &&
+    record?.tag === 'P' && record.path.at(-1) === 2 && Number.isFinite(record.fraction),
+    JSON.stringify({ stable, longer, record }));
 }
 
 async function checkArticleChanges(page, check, engine) {

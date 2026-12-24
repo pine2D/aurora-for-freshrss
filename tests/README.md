@@ -81,7 +81,7 @@ To repeat the reading regression checks in a browser, start at 1024 × 900.
 
 `tests/v3-reading-navigation.mjs` replaces the entire article body and checks that a restored paragraph gets a new path. It also splits or replaces just that paragraph without changing the total height. After switching away and back, the reader should keep the same pixel offset whether or not the user scrolled after reopening.
 
-Article 019 (**长列表增量 DOM 观察器性能基线记录**) has three long paragraphs labelled **加载前**, **加载中** and **加载后**. The test reopens the middle one, then splits the preceding paragraph at the same total height. Switching articles keeps the split, while refreshing or searching loads the original markup. Both must reopen at the same offset in **加载中**. Only the entry ID and pixel offset should survive this temporary change.
+Article 019 (**长列表增量 DOM 观察器性能基线记录**) has three long paragraphs labelled **加载前**, **加载中** and **加载后**. The test splits the first long paragraph without changing the article height. It covers the first visit, an untouched restoration and scrolling before or after the split, including a second visit to the modified article. Switching articles keeps the split, while refreshing or searching loads the original markup. Both must reopen at the same offset in **加载中**. Only the entry ID and pixel offset should survive this temporary change. Appending a paragraph below the reading line should preserve the block path and fraction.
 
 Other browser-only cases include appending new sections, collapsing and reopening content below the reading position, a footer-only date, constrained thumbnails, selecting text beyond the caption and cached images in Global.
 
