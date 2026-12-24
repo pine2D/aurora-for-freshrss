@@ -1628,10 +1628,16 @@
       // scroll. Decide on exit using the last visible range: late content may
       // still extend it, and the host may already have hidden this article.
       const restoredEnd = pending && lastMax !== null && top >= lastMax - 1;
-      if (!entry || (!dirty && !restoredEnd)) return;
+      const block = point || pending;
+      const detached = block && block.node && !article.contains(block.node);
+      if (!entry || (!dirty && !restoredEnd && !detached)) return;
       try {
         const list = records().filter(item => item.entry !== entry);
-        if (point && article.contains(point.node)) {
+        // Replacing just a paragraph at the same height triggers no resize.
+        // Its old path may now point to unrelated text. Keep only the offset.
+        if (detached) {
+          if (top > 1 && top < lastMax - 1) list.push({ entry, top });
+        } else if (point) {
           const path = [];
           for (let el = point.node; el !== article; el = el.parentElement) {
             path.unshift(Array.prototype.indexOf.call(el.parentElement.children, el));

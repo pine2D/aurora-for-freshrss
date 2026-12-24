@@ -136,6 +136,66 @@ async function checkArticleChanges(page, check, engine) {
     away !== before.id && resumed.id === before.id && Math.abs(resumed.top - before.top) < 2,
     JSON.stringify({ before, replaced, resumed }));
 
+  // Reopen without scrolling. The old path must change even when the new
+  // article is the same height and both paths would restore the same pixels.
+  const saved = () => page.evaluate(([prefix, id]) => {
+    const list = JSON.parse(sessionStorage.getItem(prefix + location.pathname) || '[]');
+    return list.find(item => item.entry === id);
+  }, [positions, resumed.id]);
+  const oldBlock = await saved();
+  await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    const replacement = text.cloneNode(true);
+    const paragraph = replacement.querySelector('p');
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'contents';
+    paragraph.replaceWith(wrapper);
+    wrapper.append(paragraph);
+    text.replaceWith(replacement);
+  });
+  await settle(page);
+  await switchBack();
+  const newBlock = await saved();
+  const rewrapped = await section(page);
+  check(`${engine}: replacing a restored article with a different structure records its new paragraph path`,
+    newBlock?.tag === 'P' && newBlock.path.length === oldBlock.path.length + 1 &&
+    rewrapped.top === resumed.top && rewrapped.ratio === resumed.ratio,
+    JSON.stringify({ oldBlock, newBlock, resumed, rewrapped }));
+
+  // Keep .text and its dimensions intact, so no observer or scroll can
+  // resample the paragraph before the reader switches away.
+  for (const mode of ['restored', 'scrolled']) {
+    if (mode === 'scrolled') {
+      await art.evaluate(a => { a.scrollTop = 1150; });
+      await settle(page);
+    }
+    const start = await section(page);
+    await art.evaluate((a, mode) => {
+      const paragraph = a.querySelector('.text p');
+      const translated = paragraph.cloneNode(true);
+      translated.textContent = 'New translation';
+      paragraph.replaceWith(translated);
+      if (mode === 'restored') {
+        // The old path still points to a P, but its fraction is now wrong.
+        const tail = translated.cloneNode(true);
+        translated.style.height = '1250px';
+        translated.style.marginBottom = '0';
+        tail.style.height = '250px';
+        translated.after(tail);
+      }
+    }, mode);
+    await settle(page);
+    const changed = await section(page);
+    const other = await switchBack();
+    const record = await saved();
+    const result = await section(page);
+    check(`${engine}: swapping a ${mode} paragraph in place preserves only the pixel position`,
+      start.top === (mode === 'scrolled' ? 1150 : 1050) && start.top === changed.top &&
+      start.ratio === changed.ratio && other !== start.id && result.id === start.id &&
+      record?.top === start.top && Object.keys(record).length === 2 && result.top === start.top,
+      JSON.stringify({ start, changed, record, result }));
+  }
+
   // Collapse content below the restored paragraph so the end moves up to
   // the exact same offset. If it grows again, the article is unfinished.
   const limit = await art.evaluate(a => {

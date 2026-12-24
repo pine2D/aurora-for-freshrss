@@ -77,7 +77,9 @@ To repeat the reading regression checks in a browser, start at 1024 × 900.
 - In the sixth article, open the tags menu and narrow the window to 375px. All 13 links should remain reachable. Close and reopen the menu, then widen to 740px. Both sides should keep a 10px margin.
 - Search for **精读样文** and open the second story. Scroll partway down the map, enter focus mode, press `k` then `j` and check the position. Finish the story, leave focus mode and repeat the keys. The story should reopen at the top.
 
-The suites also test replacing the article body at the same height or before appending new sections, collapsing and reopening content below the reading position, a footer-only date, encoded links into closed footnotes, constrained thumbnails, selecting text beyond the caption and cached images in Global. These temporary variations exist only in the browser page.
+`tests/v3-reading-navigation.mjs` replaces the entire article body and checks that a restored paragraph gets a new path. It also splits or replaces just that paragraph without changing the total height. After switching away and back, the reader should keep the same pixel offset whether or not the user scrolled after reopening.
+
+Other browser-only cases include appending new sections, collapsing and reopening content below the reading position, a footer-only date, constrained thumbnails, selecting text beyond the caption and cached images in Global.
 
 Environment overrides for `sandbox:*` and `verify:*`:
 - `V3_TEST_PORT` (default `18082`), `V3_TEST_URL` (default `http://127.0.0.1:18082`)
