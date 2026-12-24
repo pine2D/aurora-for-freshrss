@@ -16,7 +16,7 @@ A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, a three-
 - Reopen an unfinished article in the same tab to pick up where you left off. Once you reach the end, it opens at the top again.
 - Switch between warm paper and charcoal with FreshRSS’s automatic dark mode.
 - Read mixed Chinese and English text at the same default size on desktop and mobile. Copy code in one click.
-- Follow a footnote within the article, even inside a collapsed section. When the note has a return link, press Enter to go back.
+- Follow a footnote within the article, even inside a collapsed section. When the note links back to your reference, press Enter to return.
 - Open an image to scroll through a tall illustration. Use the arrows or swipe sideways to browse other images in the same article.
 - Browse on a phone with a compact toolbar that slips away as you scroll.
 

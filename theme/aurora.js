@@ -1029,11 +1029,19 @@
     const source = link.closest('[id], [data-sanitized-id], a[name]');
     if (!source || !text.contains(source)) return;
     const links = target.matches(fragmentLink) ? [target] : target.querySelectorAll(fragmentLink);
+    // A backlink can name the surrounding sup or list item even when the
+    // clicked link has its own ID. Prefer the closest matching ancestor.
+    let origin = null;
+    let reciprocal = null;
     for (const next of links) {
-      if (fragmentTarget(text, next) !== source) continue;
-      next.focus({ preventScroll: true });
-      break;
+      const anchor = fragmentTarget(text, next);
+      if (!anchor || !anchor.contains(source) || anchor.contains(target)) continue;
+      if (origin && (origin === anchor || !origin.contains(anchor))) continue;
+      origin = anchor;
+      reciprocal = next;
+      if (anchor === source) break;
     }
+    if (reciprocal) reciprocal.focus({ preventScroll: true });
   });
 
   const copyResetTimers = new WeakMap();

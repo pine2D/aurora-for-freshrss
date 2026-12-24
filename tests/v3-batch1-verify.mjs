@@ -14,6 +14,7 @@ import {
 } from './v3-test-helpers.mjs';
 import {
   checkFootnoteRoundTrip,
+  checkReaderFootnotes,
   checkReaderContinuity,
   checkPseudoOverlayMutualExclusion,
   checkRowVerticalAlignment,
@@ -1072,6 +1073,7 @@ async function main() {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForTimeout(100);
     await page.screenshot({ path: join(OUT, 'reader-1920-dark.png') });
+    await checkReaderFootnotes(page, check, 'Chromium');
 
     // =========================================================================
     // 4. Mobile 375x812 (Fresh Cold Context!) — List, 1st-Click Drawer, Inline Read, Dropdowns

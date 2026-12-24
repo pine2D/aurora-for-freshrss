@@ -38,11 +38,11 @@ export async function checkReaderContinuity(page) {
 }
 
 /** Check actual link activation. A geometry-only scroll misses FreshRSS's _blank rewrite. */
-export async function checkFootnoteRoundTrip(page) {
+export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.current.active .text')) {
   const original = page.url();
   const pages = page.context().pages().length;
-  const reference = page.locator('.flux.current.active .text #fnref1 a');
-  const note = page.locator('.flux.current.active .text #fn1 a');
+  const reference = text.locator('#fnref1 a');
+  const note = text.locator('#fn1 a');
   const inspect = (link) => link.evaluate((a) => {
     // A wrapped link's bounding box can have empty space at its centre.
     const lines = [...a.getClientRects()].filter(r => r.width && r.height);
@@ -61,14 +61,13 @@ export async function checkFootnoteRoundTrip(page) {
 
   // These links came through the sandbox's RSS parser. Even a regression
   // that opens a new tab must never contact the fixture website.
-  const text = page.locator('.flux.current.active .text');
   const block = route => route.abort();
   const site = 'https://sandbox.aurora.local/**';
   const details = text.locator('details[data-sanitized-id="fn-%E6%B3%A8"]');
   await page.context().route(site, block);
   try {
-    await roundTrip('RSS', text.locator('sup[data-sanitized-id="rss-ref"] a'),
-      text.locator('[data-sanitized-id="rss-note"] a'));
+    await roundTrip('RSS nested IDs', text.locator('sup[data-sanitized-id="rss-ref"] a[data-sanitized-id="rss-link"]'),
+      text.locator('[data-sanitized-id="rss-note"] a[data-sanitized-id="rss-back"]'));
     await roundTrip('RSS disclosure', text.locator('a[data-sanitized-id="ref-%E6%B3%A8"]'),
       details.locator('a'));
   } finally {
@@ -78,7 +77,7 @@ export async function checkFootnoteRoundTrip(page) {
 
   // Some feeds encode only href, others put the literal percent escapes
   // in both IDs as well. A disclosure can itself be the destination.
-  for (const mode of ['decoded', 'literal', 'collision', 'disclosure']) {
+  for (const mode of ['decoded', 'literal', 'collision', 'disclosure', 'shared']) {
     await reference.evaluate((a, mode) => {
       const ref = document.createElement('sup');
       const details = document.createElement('details');
@@ -97,16 +96,28 @@ export async function checkFootnoteRoundTrip(page) {
         details.insertAdjacentHTML('beforeend', `<span id="${noteId}"></span><span id="${refId}"></span>`);
       }
       a.closest('sup').after(ref);
+      if (mode === 'shared') {
+        // A group link and a sibling reference both precede the right backlink.
+        const group = document.createElement('span');
+        group.id = 'ref-group';
+        ref.replaceWith(group);
+        group.innerHTML = `<sup id="other-ref"><a href="#${encodeURIComponent(noteId)}">[1b]</a></sup>`;
+        group.append(ref);
+        ref.querySelector('a').id = 'inner-ref';
+        const p = details.querySelector('p');
+        p.querySelector('a').id = 'inner-back';
+        p.insertAdjacentHTML('afterbegin', '<a href="#ref-group">Group</a> <a href="#other-ref">↩1</a> ');
+      }
       a.closest('.text').append(details);
     }, mode);
-    const ref = page.locator('.flux.current.active .text .test-reference a');
-    const note = page.locator('.flux.current.active .text .test-notes a');
+    const ref = text.locator('.test-reference a');
+    const note = text.locator('.test-notes a').last();
     try {
       await roundTrip(mode, ref, note);
     } finally {
       await ref.evaluate(a => {
         a.closest('.text').querySelector('.test-notes').remove();
-        a.closest('sup').remove();
+        (a.closest('#ref-group') || a.closest('sup')).remove();
       });
     }
   }
@@ -118,6 +129,47 @@ export async function checkFootnoteRoundTrip(page) {
   const ok = samePage && forward.visible && forward.focused && back.visible && back.focused &&
     variants.every(({ there, here }) => there.focused && there.visible && here.focused && here.visible);
   return { ok, forward, back, samePage, variants };
+}
+
+/** Reader renders all rows together, including the same anchor IDs in different articles. */
+export async function checkReaderFootnotes(page, check, engine) {
+  const rows = page.locator('body.reader #stream .flux');
+  const first = rows.filter({ has: page.locator('[data-sanitized-id="rss-ref"]') });
+  const original = await first.getAttribute('data-link');
+  const trip = await checkFootnoteRoundTrip(page, first.locator('article.flux_content .text'));
+  check(`${engine}: Reader keeps parsed footnotes and keyboard focus in the same article`,
+    original === 'https://sandbox.aurora.local/articles/001' && trip.ok, JSON.stringify({ original, trip }));
+
+  for (const [format, id] of [['RSS', '010'], ['Atom', '016']]) {
+    const url = `https://sandbox.aurora.local/articles/${id}?p=1&id=42`;
+    const result = await page.locator(`body.reader #stream .flux[data-link="${url}"] .text`).evaluate(text => {
+      // Observe Aurora's decision at window, then cancel navigation even on failure.
+      function handled(link) {
+        let intercepted;
+        window.addEventListener('click', event => {
+          intercepted = event.defaultPrevented;
+          event.preventDefault();
+        }, { once: true });
+        link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        return intercepted;
+      }
+      const links = [...text.querySelectorAll('sup a')];
+      const back = text.querySelector('[data-sanitized-id="query-note"] a');
+      const forward = handled(links[0]) && document.activeElement === back;
+      const returned = handled(back) && document.activeElement === links[0];
+      return {
+        hrefs: links.map(a => a.getAttribute('href')),
+        forward, returned, intercepted: links.slice(1).map(handled),
+      };
+    });
+    // FreshRSS 1.31 expands a relative fragment exactly like a different key named "amp;id".
+    const exact = url + '#query-note';
+    const ambiguous = exact.replace('&', '&amp;');
+    check(`${engine}: Reader ${format} query links require an exact match in both directions`,
+      result.forward && result.returned && result.hrefs.length === 4 && result.hrefs[0] === exact &&
+      result.hrefs[1] === ambiguous && result.hrefs[2] === ambiguous && result.hrefs[3] === exact.replace('42', '43') &&
+      result.intercepted.every(value => value === false), JSON.stringify(result));
+  }
 }
 
 function parsePx(val) {

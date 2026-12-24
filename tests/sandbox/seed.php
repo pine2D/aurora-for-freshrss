@@ -57,7 +57,7 @@ $sysConfigPath = $dataDir . '/config.php';
 $readyMarkerPath = $dataDir . '/.aurora-sandbox-ready.json';
 $expectedEntries = 26;
 $expectedMarker = [
-	'schemaVersion' => 3,
+	'schemaVersion' => 4,
 	'freshrssVersion' => FRESHRSS_VERSION,
 	'baseUrl' => $baseUrl,
 	'user' => $user,
@@ -326,16 +326,24 @@ foreach ($labelNames as $lname) {
 }
 
 // 4. Deterministic Rich Article Corpus (newest first)
-// Parse this excerpt as RSS so the sandbox exercises FreshRSS's real link
-// resolution and attribute renaming. Keep the other layout fixtures intact.
-$rss = new FreshRSS_SimplePieCustom();
-$rss->enable_cache(false);
-$rss->set_raw_data(file_get_contents(__DIR__ . '/fixtures/footnotes.xml'));
-if (!$rss->init()) {
-	throw new RuntimeException('Failed to parse the footnote fixture: ' . $rss->error());
+// Preserve the real parser's link resolution, escaping and attribute renaming.
+function parseFootnotes(string $fixture): array {
+	$rss = new FreshRSS_SimplePieCustom();
+	$rss->enable_cache(false);
+	$rss->set_raw_data(file_get_contents(__DIR__ . '/fixtures/' . $fixture));
+	if (!$rss->init()) {
+		throw new RuntimeException("Failed to parse $fixture: " . $rss->error());
+	}
+	$feed = new FreshRSS_Feed('https://sandbox.aurora.local/' . $fixture, false);
+	// Feed order can differ from file order. Match each excerpt by article.
+	$entries = [];
+	foreach ($feed->loadEntries($rss) as $entry) {
+		$entries[basename(parse_url($entry->link(), PHP_URL_PATH))] = $entry;
+	}
+	return $entries;
 }
-$notesFeed = new FreshRSS_Feed('https://sandbox.aurora.local/notes.xml', false);
-[$notesEntry] = iterator_to_array($notesFeed->loadEntries($rss), false);
+['001' => $notesEntry, '010' => $rssQuery] = parseFootnotes('footnotes.xml');
+['016' => $atomQuery] = parseFootnotes('footnotes.atom');
 $parsedNotes = $notesEntry->content();
 
 $longFormBody = <<<HTML
@@ -495,7 +503,7 @@ $riverGallery = <<<HTML
 HTML;
 
 $articlesSpec = [
-	// [feedId, offsetSec, title, author, isRead, isFav, tags, userLabels, content]
+	// [feedId, offsetSec, title, author, isRead, isFav, tags, userLabels, content, optional source URL]
 	[1, 45, '深入打磨 CSS 单引擎主题与 Refined Paper 长文排印实战', '林墨', 0, 1, '#CSS #Typography #Aurora', ['精读', '排版'], $longFormBody],
 	[2, 720, 'CSS Container Queries 在复杂多栏工作台中的克制落地', 'Alex Chen', 0, 0, '#CSS #Layout', ['排版'], '<p>探讨如何将容器查询精确施加在局部行容器上，避免干扰兄弟节点的固定定位包含块。</p><p>附带一段中等长度的正文用于滚动与移动端展开测试。</p>'],
 	[4, 2880, 'Browser Rendering Pipeline: Eliminating Read-After-Write Layout Thrashing', 'M. Sato', 0, 0, '#Performance #Browser', ['性能'], '<p>Writing a CSS custom property on <code>:root</code> and immediately reading <code>getBoundingClientRect()</code> inside a pointermove handler forces synchronous full-document layout.</p>'],
@@ -505,13 +513,13 @@ $articlesSpec = [
 	[1, 86400, '少数派精选：构建零构建链的原生 CSS 主题维护规范', '林墨', 0, 0, '#CSS #Engineering', ['精读'], '<p>这是 Feed #1 的第 3 篇未读文章（用于 MarkPreviousAsRead 同源标已读验证）。在它上方同时存在 Feed #1 与其他源的未读条目。</p><p>第二段用于确认阅读区内容高度充足。</p>'],
 	[7, 86400 * 2, '竖图缩略图比例测试：纸本杂志封面构图分析', '周衡', 0, 0, '#Visual #Portrait', ['排版'], '<p>包含 2:3 竖版插图，用于验证不同缩略图模式下的裁切与比例。</p><figure><img src="' . $portraitImg . '" alt="竖图样张"></figure>'],
 	[2, 86400 * 3, '方图缩略图比例测试：图标栅格与光学对齐手册', 'H. Lin', 0, 0, '#Icons #CSS', [], '<p>1:1 方形封面示例。</p><figure><img src="' . $squareImg . '" alt="方图样张"></figure>'],
-	[8, 86400 * 4, 'FreshRSS 1.31.0 主题宿主契约与暗色模式变更摘录', 'FreshRSS Bot', 0, 1, '#FreshRSS #Release', ['待整理'], '<p>FreshRSS 1.31.0 仅在自动暗色模式下输出 <code>html.darkMode_auto</code>，关闭时无暗色类。</p>'],
+	[8, 86400 * 4, 'FreshRSS 1.31.0 主题宿主契约与暗色模式变更摘录', 'FreshRSS Bot', 0, 1, '#FreshRSS #Release', ['待整理'], '<p>FreshRSS 1.31.0 仅在自动暗色模式下输出 <code>html.darkMode_auto</code>，关闭时无暗色类。</p>' . $rssQuery->content(), $rssQuery->link()],
 	[4, 86400 * 5, 'Understanding CSS Cascade Layers and :where() Specificity Discipline', 'R. Meyer', 0, 0, '#CSS #Cascade', [], '<p>Keeping base selectors at zero specificity via <code>:where()</code> eliminates specificity wars across interactive states.</p>'],
 	[5, 86400 * 7, '无图纯文本条目：终端工具链的最小依赖哲学', '陈实', 0, 0, '#Minimalism', [], '<p>本文刻意不包含任何图片或媒体标签，用于检验开启缩略图设置时无图条目的对齐与空间回收。</p>'],
 	[6, 86400 * 10, '中英混排标点挤压与字间距的微妙平衡', '沈言', 0, 0, '#Typography', ['排版'], '<p>中文方块字与拉丁字母混排时，恰当的字距与行高能够明显提升扫读舒适度。</p>'],
 	[1, 86400 * 12, '少数派精选：周末深度阅读清单与信息源整理术', '青杉', 1, 0, '#Workflow', [], '<p>已读状态示例文章，用于对比未读加粗标题与已读柔和字色的层次区分。</p>'],
 	[7, 86400 * 16, '暗色界面中的低饱和度暖炭纸配色实验', '周衡', 0, 0, '#Color #DarkMode', [], '<p>相比纯黑 OLED 极高对比带来的眩光，暖炭纸色系在夜间长文阅读中更加温和。</p>'],
-	[8, 86400 * 21, 'FreshRSS 扩展生态与原生 DOM 钩子兼容要点', 'FreshRSS Bot', 0, 0, '#FreshRSS #Extensions', [], '<p>梳理 MarkPreviousAsRead、YouTube 嵌入提示等扩展的真实注入节点与事件时序。</p>'],
+	[8, 86400 * 21, 'FreshRSS 扩展生态与原生 DOM 钩子兼容要点', 'FreshRSS Bot', 0, 0, '#FreshRSS #Extensions', [], '<p>梳理 MarkPreviousAsRead、YouTube 嵌入提示等扩展的真实注入节点与事件时序。</p>' . $atomQuery->content(), $atomQuery->link()],
 	[2, 86400 * 28, 'Modern Customizable Select Elements and Graceful Fallbacks', 'Alex Chen', 0, 0, '#CSS #Forms', [], '<p>Using <code>@supports (appearance: base-select)</code> provides bespoke dropdown styling in Chromium while degrading cleanly in Firefox and Safari.</p>'],
 	[4, 86400 * 40, '跨月短日期格式验证：MM-DD 紧凑列表对齐检查', 'M. Sato', 0, 0, '#Date #I18n', [], '<p>发布于 40 天前的条目，用于验证列表紧凑日期切换为 MM-DD 且与悬停完整时间一致。</p>'],
 	[5, 86400 * 65, '长列表增量 DOM 观察器性能基线记录', 'K. Wu', 1, 0, '#Performance', ['性能'], '<p>记录在 1000+ 条目下增量格式化相对时间的访问次数与回流开销。</p>'],
@@ -529,7 +537,7 @@ foreach ($articlesSpec as $idx => [$feedId, $offsetSec, $title, $author, $isRead
 	$pubDate = $now - $offsetSec;
 	$entryId = sprintf('%016d', $pubDate * 1000000 + ($seq - $idx * 100));
 	$guid = sprintf('urn:aurora:sandbox:entry:%03d', $idx + 1);
-	$link = sprintf('https://sandbox.aurora.local/articles/%03d', $idx + 1);
+	$link = $articlesSpec[$idx][9] ?? sprintf('https://sandbox.aurora.local/articles/%03d', $idx + 1);
 
 	$entry = new FreshRSS_Entry(
 		$feedId,

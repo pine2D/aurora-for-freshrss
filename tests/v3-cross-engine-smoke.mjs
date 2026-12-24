@@ -12,7 +12,7 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { BASE, createReporter, getOutDir, login } from './v3-test-helpers.mjs';
-import { checkFootnoteRoundTrip, checkReaderContinuity } from './v3-ui-invariants.mjs';
+import { checkFootnoteRoundTrip, checkReaderContinuity, checkReaderFootnotes } from './v3-ui-invariants.mjs';
 import { checkReadingNavigation } from './v3-reading-navigation.mjs';
 import { checkReadingActions } from './v3-reading-actions.mjs';
 import { checkGallery } from './v3-lightbox.mjs';
@@ -286,6 +286,9 @@ async function runEngineSmoke(engineName, browserType) {
     await page.waitForTimeout(80);
     const cfgHash = await page.evaluate(() => location.hash);
     check(`${engineName}: Header Configure :target dropdown opens & closes on Escape`, cfgHash === '#close', `hash=${cfgHash}`);
+
+    await page.goto(`${BASE}/i/?a=reader&state=3`, { waitUntil: 'networkidle' });
+    await checkReaderFootnotes(page, check, engineName);
 
     // 6. Global view #panel keyboard Enter open -> Enter expand article -> Shift+Tab wrap scrolls tail into view (B1) -> Escape restore
     await page.setViewportSize({ width: 1440, height: 650 });

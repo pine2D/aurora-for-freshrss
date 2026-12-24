@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Aurora</title>
+  <id>urn:aurora:notes</id>
+  <updated>2026-01-01T00:00:00Z</updated>
+  <entry>
+    <title>Atom 多参数脚注</title>
+    <id>urn:aurora:notes:016</id>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <link href="https://sandbox.aurora.local/articles/016?p=1&amp;id=42"/>
+    <content type="html"><![CDATA[
+      <p>链接格式对照
+        <sup id="query-ref"><a href="https://sandbox.aurora.local/articles/016?p=1&amp;id=42#query-note">完整地址</a></sup>
+        <sup><a href="#query-note">相对地址</a></sup>
+        <sup><a href="https://sandbox.aurora.local/articles/016?p=1&amp;amp;id=42#query-note">不同参数名</a></sup>
+        <sup><a href="https://sandbox.aurora.local/articles/016?p=1&amp;id=43#query-note">不同参数值</a></sup>
+      </p>
+      <p id="query-note">Atom 注释。<a href="https://sandbox.aurora.local/articles/016?p=1&amp;id=42#query-ref">返回正文</a></p>
+    ]]></content>
+  </entry>
+</feed>

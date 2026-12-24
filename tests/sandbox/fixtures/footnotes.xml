@@ -8,13 +8,26 @@
       <title>正文脚注</title>
       <link>https://sandbox.aurora.local/articles/001</link>
       <description><![CDATA[
-        <p>正文按阅读栏宽度换行。<sup id="rss-ref"><a href="#rss-note">[2]</a></sup>
+        <p>正文按阅读栏宽度换行。<sup id="rss-ref"><a id="rss-link" href="#rss-note">[2]</a></sup>
           <a id="ref-%E6%B3%A8" href="#fn-%E6%B3%A8">查看行宽说明</a></p>
-        <p id="rss-note">[2] 较长的代码行可以横向滚动。<a href="#rss-ref">返回正文</a></p>
+        <p id="rss-note">[2] 较长的代码行可以横向滚动。<a id="rss-back" href="#rss-ref">返回正文</a></p>
         <details class="notes footnotes" id="fn-%E6%B3%A8">
           <summary>行宽说明</summary>
           <p>专注阅读沿用 FreshRSS 的正文宽度设置。<a href="#ref-%E6%B3%A8">返回说明出处</a></p>
         </details>
+      ]]></description>
+    </item>
+    <item>
+      <title>RSS 多参数脚注</title>
+      <link>https://sandbox.aurora.local/articles/010?p=1&amp;id=42</link>
+      <description><![CDATA[
+        <p>链接格式对照
+          <sup id="query-ref"><a href="https://sandbox.aurora.local/articles/010?p=1&amp;id=42#query-note">完整地址</a></sup>
+          <sup><a href="#query-note">相对地址</a></sup>
+          <sup><a href="https://sandbox.aurora.local/articles/010?p=1&amp;amp;id=42#query-note">不同参数名</a></sup>
+          <sup><a href="https://sandbox.aurora.local/articles/010?p=1&amp;id=43#query-note">不同参数值</a></sup>
+        </p>
+        <p id="query-note">RSS 注释。<a href="https://sandbox.aurora.local/articles/010?p=1&amp;id=42#query-ref">返回正文</a></p>
       ]]></description>
     </item>
   </channel>
