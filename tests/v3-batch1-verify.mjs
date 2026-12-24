@@ -1588,6 +1588,25 @@ async function main() {
     };
 
     const wideRowAlign = await measureListAlignment(b2Page, null);
+    const midRowAlign = await measureListAlignment(b2Page, '310px');
+    const mixedRows = await b2Page.evaluate(() => {
+      const row = document.querySelector('#stream .flux > ul.flux_header');
+      const title = row.querySelector('a.title');
+      const original = [...title.childNodes];
+      try {
+        title.textContent = 'CSS';
+        const short = row.offsetHeight;
+        title.textContent = 'LongUnbrokenIdentifier'.repeat(8);
+        const line = parseFloat(getComputedStyle(title).lineHeight);
+        return { short, lines: Math.round(title.offsetHeight / line), overflow: title.scrollWidth - title.clientWidth };
+      } finally {
+        title.replaceChildren(...original);
+      }
+    });
+    check('Medium list shows up to two lines beside the date, preserving short rows and wrapping long words',
+      !midRowAlign.dateBelowTitle && midRowAlign.lineClamp === '2'
+      && mixedRows.short === 38 && mixedRows.lines === 2 && mixedRows.overflow <= 1,
+      JSON.stringify({ midRowAlign, mixedRows }));
     const narrowRowAlign = await measureListAlignment(b2Page, '260px');
     await measureListAlignment(b2Page, null);
     check('Batch 2: Wide 1440px list stays 38px 1-line (>=350px flush-left title) & aligns hover action slot with title within <=1.0px',
@@ -1952,10 +1971,12 @@ async function main() {
       const linkLi = row.querySelector('li.item.link');
       const dateCy = cy(dateEl);
       const starCy = cy(starImg);
-      const vals = [dateCy, starCy];
+      const source = webLi.querySelector('a');
+      const vals = [dateCy, starCy, cy(source)];
       return {
         readHidden: !!(readLi && getComputedStyle(readLi).display === 'none'),
-        websiteHidden: !!(webLi && getComputedStyle(webLi).display === 'none'),
+        sourceVisible: source.clientWidth > 0 && source.getBoundingClientRect().right <= dateEl.getBoundingClientRect().left
+          && source.getBoundingClientRect().top >= titleEl.getBoundingClientRect().bottom,
         linkHidden: !!(linkLi && getComputedStyle(linkLi).display === 'none'),
         titleW: Math.round(titleEl.getBoundingClientRect().width),
         opStarLight: Number(parseFloat(getComputedStyle(starImg).opacity).toFixed(2)),
@@ -1972,8 +1993,8 @@ async function main() {
       return starImg ? Number(parseFloat(getComputedStyle(starImg).opacity).toFixed(2)) : -1;
     });
     await mobB2Page.emulateMedia({ colorScheme: 'light' });
-    check('Batch 2: Mobile 375px full-width row (>=340px title) hides read/website/link, places subtle star (0.28/0.30, fav 1) on bottom date row aligned <=1.0px',
-      mobRowAlign.readHidden && mobRowAlign.websiteHidden && mobRowAlign.linkHidden
+    check('Mobile 375px keeps full-width titles and aligns the feed filter, date and bookmark within 1px',
+      mobRowAlign.readHidden && mobRowAlign.sourceVisible && mobRowAlign.linkHidden
       && mobRowAlign.titleW >= 340
       && Math.abs(mobRowAlign.opStarLight - 0.28) <= 0.02
       && Math.abs(mobStarDarkOp - 0.30) <= 0.02

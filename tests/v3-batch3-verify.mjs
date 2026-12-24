@@ -976,7 +976,7 @@ async function main() {
       && belowFoldRestore.isOpener && belowFoldRestore.inViewport,
       JSON.stringify({ pointerGlobalReturn, tabToNext, lbStateWhileOpen, afterCascadeEsc1, afterCascadeEsc2, afterCascadeEsc3, belowFoldRestore }));
 
-    // 4E. Verify FreshRSS built-in "User CSS" extension name (B5) AND execute all 8 published CSS code blocks
+    // 4E. Verify FreshRSS built-in "User CSS" extension name (B5) AND execute all published CSS code blocks
     //     directly parsed from docs/CUSTOM_CSS.md (B6) + programmatic WCAG AA >= 4.5:1 checks!
     await b3Page.goto(`${BASE}/i/?c=extension&a=index`, { waitUntil: 'networkidle' });
     const hasUserCssExt = await b3Page.evaluate(() =>
@@ -1138,9 +1138,38 @@ async function main() {
         };
       })
     );
+    const counts = await withRecipe(cssBlocks[8], () => b3Page.evaluate(() => {
+      const feed = document.querySelector('#aside_feed li.feed:not(.error) > a.item-title');
+      const indicator = () => getComputedStyle(feed, '::after');
+      feed.dataset.unread = '123456789';
+      delete feed.dataset.unreadHide;
+      const shows = indicator().content === '"123456789"' && feed.scrollWidth <= feed.clientWidth + 1;
+      feed.focus();
+      const gear = indicator().opacity === '0';
+      feed.blur();
+      feed.dataset.unreadHide = '1';
+      const hidden = indicator().content === 'none';
+      delete feed.dataset.unreadHide;
+      feed.dataset.unread = '0';
+      const zero = indicator().content === 'none';
+      feed.parentElement.classList.add('error');
+      return { shows, gear, hidden, zero, error: indicator().backgroundColor === 'rgb(198, 40, 40)' };
+    }));
+    const favicon = await withRecipe(cssBlocks[9], () => b3Page.evaluate(() => {
+      const source = document.querySelector('#stream .flux_header li.website');
+      return source.offsetWidth === 20 && source.querySelector('img').offsetWidth > 0
+        && !source.querySelector('.websiteName').offsetWidth;
+    }));
+    await b3Page.setViewportSize({ width: 1024, height: 740 });
+    const headline = () => b3Page.locator('#stream .flux_header a.title').first().evaluate(el => getComputedStyle(el).whiteSpace);
+    const wraps = await headline();
+    const compact = await withRecipe(cssBlocks[10], headline);
+    check('List recipes preserve counter privacy, error and gear states and restore compact sources and titles',
+      Object.values(counts).every(Boolean) && favicon && wraps === 'normal' && compact === 'nowrap',
+      JSON.stringify({ counts, favicon, wraps, compact }));
     await b3Ctx.close();
-    check('Batch 3: FreshRSS "User CSS" extension verified & all 8 docs/CUSTOM_CSS.md snippets apply to real rendered elements and clear WCAG AA >= 4.5:1',
-      hasUserCssExt && cssBlocks.length === 8
+    check('Batch 3: FreshRSS "User CSS" extension verified, all 11 snippets exercised and palette contrast >= 4.5:1',
+      hasUserCssExt && cssBlocks.length === 11
       && r1SerifTokens.bodyTokens.includes('georgia') && r1SerifTokens.bodyTokens.includes('serif') && !r1SerifTokens.bodyTokens.includes('sans-serif')
       && r1SerifTokens.h1Tokens.includes('georgia') && r1SerifTokens.h1Tokens.includes('serif')
       && r2aRoot === 17 && r2bBody.every(s => s.body === '17px' && s.title === '26px')

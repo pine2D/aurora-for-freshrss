@@ -164,7 +164,7 @@ By default Aurora floats desktop bookmark/label actions into the right-edge time
 
 ### 7. Restore Hidden List Row Elements (Read Toggle, Source, External Link, Day Dividers)
 
-Aurora hides the inline read toggle, website source column, external link icon, and day transition dividers in `theme/06-enhancements.css` (`@layer views`) so article titles get maximum horizontal space on desktop and mobile. Keep only the selectors you want to bring back:
+Aurora hides the inline read toggle, dedicated source column, external link icon and day dividers. On phones, dated rows without a thumbnail or reader button can show the source beside the date. Keep only the selectors you want to restore:
 
 ```css
 /* Restore inline read/unread toggle, website source, and row-end external link */
@@ -177,5 +177,70 @@ ul.flux_header > li.item.link:has(> a) {
 /* Restore day/group divider bars between articles */
 body.normal main#stream > .transition {
   display: flex;
+}
+```
+
+### 8. Scan a busy list · 快速扫读
+
+Use these snippets independently. With **User CSS** enabled, paste the rules you want in its configuration and save. They use the source and count attributes supplied by FreshRSS.
+
+在 FreshRSS 的「扩展」中启用 **User CSS**，点击配置按钮，粘贴所需片段并保存。各段可单独使用。来源、图标和未读数以 FreshRSS 实际提供的内容为准。
+
+**Show unread counts instead of feed dots · 将订阅源和标签的未读圆点换成数字**
+
+A broken feed keeps its red indicator. Hidden and zero counts stay hidden. The settings button still replaces the number on hover or focus. 超长数字会截断。出错的订阅源保留红点，已隐藏的计数和零值仍不显示。悬停或键盘聚焦时仍可使用设置按钮。
+
+```css
+#aside_feed li.item.feed:not(.error) > a.item-title[data-unread]:not([data-unread="0"], [data-unread=""], [data-unread-hide="1"]) {
+  padding-inline-end: 8px;
+}
+
+#aside_feed li.item.feed:not(.error) > a.item-title[data-unread]:not([data-unread="0"], [data-unread=""], [data-unread-hide="1"])::after {
+  content: attr(data-unread);
+  position: static;
+  flex: none;
+  width: auto;
+  max-width: 6ch;
+  height: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0;
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+```
+
+**Show source icons on desktop · 桌面列表显示来源图标**
+
+Requires favicons and a list source setting that includes icons. 需要在 FreshRSS 中启用网站图标，列表来源也要包含图标。
+
+```css
+@media (min-width: 841px) {
+  ul.flux_header > li.item.website:has(img.favicon) {
+    display: inline-flex;
+    flex: 0 0 20px;
+    max-width: 20px;
+  }
+  ul.flux_header > li.item.website:has(img.favicon) .websiteName {
+    display: none;
+  }
+}
+```
+
+**Prefer one-line desktop titles · 桌面列表优先显示更多条目**
+
+For widths where the date still fits beside the title, this restores the tighter layout. 日期能与标题并排时，将标题限制为一行。更窄的列表仍会把日期放到下方。
+
+```css
+@media (min-width: 841px) {
+  @container (width > 255px) {
+    ul.flux_header:not(.has-summary) > li.item.titleAuthorSummaryDate > a.title {
+      display: block;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
 }
 ```

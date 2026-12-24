@@ -360,6 +360,14 @@ async function runEngineSmoke(engineName, browserType) {
     await login(mPage);
     await mPage.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
 
+    const source = mPage.locator('#stream .flux_header li.website a').first();
+    const expected = await source.evaluate(a => new URL(a.href).searchParams.get('get'));
+    await source.click();
+    await mPage.waitForURL(url => url.searchParams.get('get') === expected);
+    check(`${engineName}: Phone source opens the selected feed without expanding an article`,
+      /^f_\d+$/.test(expected) && await mPage.locator('#stream .flux.current.active').count() === 0);
+    await mPage.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
+
     await mPage.locator('#global > nav.nav_menu .toggle_aside, #global > nav.nav_menu a[href*="#aside_feed"], #nav_menu_toggle_aside').first().click();
     await mPage.waitForTimeout(180);
     const drawerOpen = await mPage.evaluate(() => {

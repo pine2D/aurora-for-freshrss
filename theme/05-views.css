@@ -682,20 +682,25 @@
     line-height: 1.48;
   }
 
-  /* Narrow desktop list cell (dragged narrow <= ~320px on any desktop viewport, or tight 841px desktop):
-   * wrap title up to 2 lines, tuck date underneath, and align Line 1 glyph center strictly
-   * with 24px action icons & website favicon (<= 0.5px delta). */
+  /* Use the space left after thumbnails and controls. At intermediate widths
+   * keep the date beside the headline so short entries stay a single line. */
   @media (min-width: 841px) {
-    @container (max-width: 255px) {
-      .flux > ul.flux_header:not(.has-summary) > li.item.titleAuthorSummaryDate > a.item-element.title {
-        grid-column: 1 / -1;
-        padding-top: 2.5px;
+    @container (max-width: 320px) {
+      .flux > ul.flux_header > li.item.titleAuthorSummaryDate > a.item-element.title {
         white-space: normal;
+        overflow-wrap: anywhere;
         overflow: hidden;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         line-height: 1.42;
+      }
+    }
+
+    @container (max-width: 255px) {
+      .flux > ul.flux_header:not(.has-summary) > li.item.titleAuthorSummaryDate > a.item-element.title {
+        grid-column: 1 / -1;
+        padding-top: 2.5px;
       }
 
       .flux > ul.flux_header:not(.has-summary) > li.item.titleAuthorSummaryDate > span.item-element.date {
@@ -708,7 +713,7 @@
   }
 
   :where(body.normal, #panel) .flux > ul.flux_header a.item-element.title .author {
-    margin-left: 6px;
+    margin-inline-start: 6px;
     font-weight: 400;
     font-size: var(--fs-meta);
     color: var(--text-muted);
@@ -717,6 +722,7 @@
   :where(body.normal, #panel) .flux > ul.flux_header .summary {
     font-size: var(--fs-meta);
     line-height: 1.45;
+    overflow-wrap: anywhere;
     color: var(--text-muted);
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -730,7 +736,7 @@
   }
 
   :where(body.normal, #panel) .flux.current > ul.flux_header a.item-element.title {
-    color: var(--text-primary);
+    color: var(--accent-text);
   }
 
   :where(body.normal, #panel) .flux > ul.flux_header span.item-element.date {
@@ -2691,6 +2697,7 @@
       grid-column: 1 / -1;
       padding-top: 0;
       white-space: normal;
+      overflow-wrap: anywhere;
       overflow: hidden;
       display: -webkit-box;
       -webkit-line-clamp: 2;

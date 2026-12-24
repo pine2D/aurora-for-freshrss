@@ -13,16 +13,49 @@
     display: none;
   }
 
-  /* Distraction-free article list rows (desktop & mobile): hide inline read toggle,
-   * website source column, and row-end external link so article titles claim maximum
-   * horizontal space. Unread/read state is conveyed by title weight & ink; full source,
-   * read toggle, and original link remain in the reading pane header/footer.
+  /* Give headlines the full row width. Keep the host controls in the article.
    * Uses :has(> a) on li.item.link so `title_opens_website` users still keep their
    * "Read in FreshRSS" <button>. */
   :where(body.normal, #panel) .flux > ul.flux_header > li.item.manage:has(> a.item-element.read),
   :where(body.normal, #panel) .flux > ul.flux_header > li.item.website,
   :where(body.normal, #panel) .flux > ul.flux_header > li.item.link:has(> a) {
     display: none;
+  }
+
+  /* Use the existing phone metadata line for the native source filter.
+   * Keep the original cell for thumbnails, undated rows and reader buttons. */
+  @media (max-width: 840px) {
+    :where(body.normal, #panel) .flux > ul.flux_header.has-date:has(> li.website a > :is(img, .websiteName)):not(:has(> li.thumbnail img, > li.link > button)) {
+      & > li.item.titleAuthorSummaryDate {
+        display: contents;
+      }
+
+      & > li.item.titleAuthorSummaryDate > :is(.title, .summary) {
+        order: -1;
+        flex: 1 0 100%;
+      }
+
+      & > li.item.website {
+        display: inline-flex;
+        flex: 0 1 auto;
+        max-width: min(34%, 160px);
+        min-height: 26px;
+      }
+
+      & > li.item.website > a.item-element {
+        min-height: 26px;
+      }
+
+      & > li.item.titleAuthorSummaryDate > .date {
+        min-width: 0;
+        max-width: calc(66% - 114px);
+      }
+
+      & > li.item.titleAuthorSummaryDate > .date time {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
   }
 }
 
