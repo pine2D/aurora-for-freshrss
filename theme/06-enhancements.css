@@ -48,7 +48,7 @@
 
       & > li.item.titleAuthorSummaryDate > .date {
         min-width: 0;
-        max-width: calc(66% - 114px);
+        max-width: calc(66% - 124px);
       }
 
       & > li.item.titleAuthorSummaryDate > .date time {

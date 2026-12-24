@@ -399,7 +399,7 @@
       scrollbar-width: thin;
       scrollbar-color: var(--scrollbar-thumb) transparent;
       font-family: var(--font-sans);
-      font-size: var(--fs-ui);
+      font-size: inherit;
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -1996,7 +1996,10 @@
       width: min(100%, 13rem);
     }
 
-    :is(.post, main.prompt) :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], textarea, select) {
+    .dropdown-menu-scrollable li.item.addItem input.newTag,
+    :is(.post, main.prompt) :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"],
+      input[type="url"], input[type="password"], input[type="tel"], input[type="date"], input[type="time"],
+      input[type="number"], textarea, select) {
       font-size: max(16px, 1rem);
       max-width: 100%;
     }
@@ -2046,6 +2049,10 @@
       min-width: 48px;
       max-width: 9rem;
       height: 100%;
+    }
+
+    #nav_entries button:focus-visible {
+      outline-offset: -2px;
     }
 
     #stream.hide_posts:has(> .flux.current.active) ~ #nav_entries .aurora-back-list {

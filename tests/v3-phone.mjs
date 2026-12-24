@@ -18,6 +18,19 @@ export async function checkPhoneList(page, check, engine) {
   await page.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
   await waitForStream(page);
   const hidden = await back.isHidden();
+  await page.locator('#toggle-search').click();
+  await settle();
+  check(`${engine}: opening phone search focuses the search field`,
+    await page.evaluate(() => document.activeElement.matches('#dropdown-search-wrapper input[type="search"]')));
+  await page.keyboard.press('Escape');
+  await settle();
+  await rows.first().locator('a.title').click();
+  await back.waitFor();
+  const gap = await active.evaluate(el => el.querySelector('article').getBoundingClientRect().top
+    - document.querySelector('header.header').offsetHeight - document.querySelector('#global > nav.nav_menu').offsetHeight);
+  check(`${engine}: the first phone story opens clear of both bars`, Math.abs(gap) <= 1, String(gap));
+  await back.click();
+  await settle();
   const row = rows.nth(8);
   await row.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 290));
   await settle();
@@ -28,13 +41,18 @@ export async function checkPhoneList(page, check, engine) {
   await back.waitFor({ timeout: 3000 });
   const targets = await nav.locator('button:visible').evaluateAll(nodes => nodes.map(el => [el.offsetWidth, el.offsetHeight]));
   const entry = await active.getAttribute('data-entry');
+  await page.waitForFunction(() => document.querySelector('#stream .flux.current.active:not(.not_read)'), undefined, { timeout: 5000 });
+  await row.evaluate(el => {
+    el.addEventListener('click', event => { window.__hostHeadingClick = event.target === el; }, { once: true });
+  });
   await page.evaluate(() => window.scrollBy(0, 320));
   await settle();
   await tap(back);
   await settle();
   const after = await row.boundingBox();
+  const native = await row.evaluate(el => window.__hostHeadingClick && el.parentElement.matches('.current:not(.not_read)'));
   check(`${engine}: one tap returns to the same folded row and focus without losing the list position`,
-    hidden && await back.isHidden() && !await active.count() && await title.evaluate(el => document.activeElement === el)
+    native && hidden && await back.isHidden() && !await active.count() && await title.evaluate(el => document.activeElement === el)
     && start.y > 180 && Math.abs(start.y - after.y) <= 2 && targets.length === 4
     && targets.every(([w, h]) => w >= 48 && h >= 40), JSON.stringify({ start, after, targets }));
   await title.click();
@@ -91,8 +109,26 @@ export async function checkPhoneList(page, check, engine) {
   await size(320, 640);
   const fits = await nav.evaluate(el => el.scrollWidth <= innerWidth && document.documentElement.scrollWidth <= innerWidth);
   check(`${engine}: four phone controls fit at 320px`, fits && await back.isVisible());
-  await back.press('Space');
-  await settle();
-  check(`${engine}: Space on the return action closes only the current article`,
-    !await active.count() && await page.evaluate(() => document.activeElement.matches('.flux.current .flux_header a.title')));
+  const pages = page.context().pages().length;
+  await page.evaluate(() => {
+    window.__nativeOpen = window.open;
+    window.__openCount = 0;
+    window.open = () => { window.__openCount++; return null; };
+  });
+  try {
+    await nav.locator('.up').press('Space');
+    await settle();
+    await back.press('Space');
+    await settle();
+    check(`${engine}: Space on Up and List never opens an article website`,
+      !await active.count() && page.context().pages().length === pages
+      && await page.evaluate(() => !window.__openCount && document.activeElement.matches('.flux.current .flux_header a.title')));
+  } finally {
+    await page.evaluate(() => {
+      window.open = window.__nativeOpen;
+      delete window.__nativeOpen;
+      delete window.__openCount;
+      delete window.__hostHeadingClick;
+    });
+  }
 }

@@ -2136,8 +2136,8 @@
     const lang = getDocLang();
     button.textContent = isZhHantLang(lang) ? '清單' : lang.startsWith('zh') ? '列表' : 'List';
     button.setAttribute('aria-label', isZhHantLang(lang) ? '返回清單' : lang.startsWith('zh') ? '返回列表' : 'Back to list');
-    button.addEventListener('keydown', function (ev) {
-      if (ev.key === ' ' || ev.key === 'Enter') ev.stopPropagation();
+    nav.addEventListener('keydown', function (ev) {
+      if (phone.matches && ev.target.closest('button') && (ev.key === ' ' || ev.key === 'Enter')) ev.stopPropagation();
     });
     up.before(button);
 

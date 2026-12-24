@@ -617,15 +617,17 @@ async function main() {
         block.style.setProperty('--fg-pre', '#111');
         block.style.setProperty('--bg-pre', '#fff');
         const style = getComputedStyle(btn);
-        return [style.color, style.backgroundColor];
+        const selection = getComputedStyle(block.querySelector('pre'), '::selection');
+        return [style.color, style.backgroundColor, selection.color, selection.backgroundColor];
       } finally {
         if (old === null) block.removeAttribute('style');
         else block.setAttribute('style', old);
         btn.style.transition = transition;
       }
     });
-    check('Copy button follows a custom light code palette',
-      copyColors[0] === 'rgb(17, 17, 17)' && copyColors[1] === 'rgb(255, 255, 255)', JSON.stringify(copyColors));
+    check('Copy button follows a light code palette and selected code has a solid contrasting background',
+      copyColors[0] === 'rgb(17, 17, 17)' && copyColors[1] === 'rgb(255, 255, 255)'
+      && copyColors[2] === 'rgb(255, 255, 255)' && copyColors[3] === 'rgb(34, 104, 79)', JSON.stringify(copyColors));
     await copyBtnLoc.focus();
     await b3Page.keyboard.press('Space');
     await b3Page.waitForFunction(() =>
@@ -1170,6 +1172,24 @@ async function main() {
         };
       })
     );
+    const separateLinks = await withRecipe(cssBlocks[7], () => b3Page.evaluate(() => {
+      const style = document.documentElement.style;
+      const original = style.getPropertyValue('--list-w-pref');
+      style.setProperty('--list-w-pref', '640px');
+      try {
+        const row = document.querySelector('#stream .flux_header');
+        const link = row.querySelector('li.link > a');
+        link.focus();
+        const hit = el => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        };
+        return row.offsetWidth >= 600 && hit(link) && hit(row.querySelector('a.bookmark'));
+      } finally {
+        style.setProperty('--list-w-pref', original);
+      }
+    }));
+    check('Restored row link and bookmark remain separate on a wide single-line entry', separateLinks);
     const counts = await withRecipe(cssBlocks[8], () => b3Page.evaluate(() => {
       const feed = document.querySelector('#aside_feed li.feed:not(.error) > a.item-title:has(.title)');
       const name = feed.querySelector('.title');

@@ -766,7 +766,7 @@ async function main() {
         const titleR = titleEl?.getBoundingClientRect();
         const sumR = row?.querySelector('.summary')?.getBoundingClientRect();
         const dateR = row?.querySelector('span.item-element.date')?.getBoundingClientRect();
-        const actions = [...(row?.querySelectorAll('li.item.labels, li.item.share, li.item.link') || [])]
+        const actions = [...(row?.querySelectorAll('li.item.labels, li.item.share, li.item.link, li.manage:has(> .bookmark)') || [])]
           .filter((el) => parseFloat(getComputedStyle(el).opacity) > 0)
           .map((el) => el.getBoundingClientRect())
           .filter((r) => r.width > 0 && r.height > 0);
@@ -806,6 +806,26 @@ async function main() {
       await mPage.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
       await mPage.waitForTimeout(100);
       const crowdedMob375 = await auditCrowdedRow(mPage);
+      const share = mPage.locator('#stream .flux_header .share').first();
+      await share.locator('.dropdown-toggle').click();
+      const sheet = share.locator('.dropdown-menu');
+      await sheet.waitFor();
+      await mPage.waitForTimeout(200);
+      const hitSheet = await sheet.evaluate(menu => {
+        const r = menu.getBoundingClientRect();
+        const actions = [...document.querySelectorAll('#stream .flux_header .share .dropdown-toggle')]
+          .map(el => el.getBoundingClientRect()).filter(b => b.top >= r.top && b.bottom <= r.bottom);
+        const owner = menu.parentElement.querySelector('.dropdown-close');
+        return {
+          samples: actions.length,
+          coversRows: actions.every(b => menu.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))),
+          coversBars: [[12, 12], [80, innerHeight - 18]].every(([x, y]) => owner.contains(document.elementFromPoint(x, y))),
+        };
+      });
+      check('A phone sharing sheet and its backdrop block later row actions and both bars',
+        hitSheet.samples > 0 && hitSheet.coversRows && hitSheet.coversBars, JSON.stringify(hitSheet));
+      await mPage.keyboard.press('Escape');
+      await sheet.waitFor({ state: 'hidden' });
 
       await mPage.setViewportSize({ width: 320, height: 812 });
       await mPage.waitForTimeout(100);
@@ -913,7 +933,7 @@ async function main() {
         && websiteNameNarrow.webW >= 52 && websiteNameNarrow.titleCellW >= 104
         && crowdedDesktop260.overflowX <= 0 && crowdedDesktop260.cellW >= 104 && crowdedDesktop260.titleW >= 100 && !crowdedDesktop260.overlapsDate
         && crowdedMob375.overflowX <= 0 && crowdedMob375.cellW >= 112 && crowdedMob375.titleW >= 112
-        && crowdedMob375.actionCount === 2 && !crowdedMob375.overlapsDate && crowdedMob375.line1Delta <= 1.0
+        && crowdedMob375.actionCount === 3 && !crowdedMob375.overlapsDate && crowdedMob375.line1Delta <= 1.0
         && crowdedMob320.overflowX <= 0 && crowdedMob320.cellW >= 112 && crowdedMob320.titleW >= 112 && !crowdedMob320.overlapsDate,
         JSON.stringify({ websiteNameNarrow, crowdedDesktop260, crowdedMob375, crowdedMob320 }));
 

@@ -129,16 +129,20 @@ async function main() {
         st.overflowX <= 0 && st.canvasOk && st.navMobHidden,
         JSON.stringify(st));
       await page.screenshot({ path: join(OUT, `stats-${slug}-1440-light.png`) });
-      if (slug === 'index') {
-        const numbers = await page.locator('main.post .box-content > table tbody td.numeric').evaluateAll(cells => ({
+      if (slug !== 'idle') {
+        const selector = slug === 'unreadDates' ? 'main.post > table tbody td:last-child' : 'main.post .box-content > table tbody td.numeric';
+        const numbers = await page.locator(selector).evaluateAll(cells => ({
           count: cells.length,
           aligned: cells.every(cell => {
-            const heading = cell.closest('table').tHead.rows[0].cells[cell.cellIndex];
+            const heading = cell.closest('table').rows[0].cells[cell.cellIndex];
             return [cell, heading].every(el => getComputedStyle(el).textAlign === 'right')
               && Math.abs(cell.getBoundingClientRect().right - heading.getBoundingClientRect().right) < 1;
           }),
         }));
-        check('Statistics align numeric values under their headings', numbers.count >= 8 && numbers.aligned, JSON.stringify(numbers));
+        check(`stats/${slug} aligns figures under their headings`,
+          numbers.count >= ({ index: 8, repartition: 4, unreadDates: 1 })[slug] && numbers.aligned, JSON.stringify(numbers));
+      }
+      if (slug === 'index') {
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.waitForTimeout(120);
         await page.screenshot({ path: join(OUT, 'stats-index-1440-dark.png') });

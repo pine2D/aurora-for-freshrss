@@ -167,13 +167,17 @@ By default Aurora floats desktop bookmark/label actions into the right-edge time
 Aurora hides the inline read toggle, dedicated source column, external link icon and day dividers. On phones, dated rows without a thumbnail or reader button can show the source beside the date. Keep only the selectors you want to restore:
 
 ```css
-/* Restore extra desktop actions. On phones use the article footer.
-   桌面列表恢复这些控件，手机请用文章底部的操作栏。 */
+/* Keep the external link clear of the bookmark at the end of the row.
+   桌面外链放在行首，避开行末收藏按钮。手机请用文章底部的操作栏。 */
 @media (min-width: 841px) {
   ul.flux_header > li.item.manage:has(> a.item-element.read),
   ul.flux_header > li.item.website,
   ul.flux_header > li.item.link:has(> a) {
     display: flex;
+  }
+
+  ul.flux_header > li.item.link:has(> a) {
+    order: -1;
   }
 }
 

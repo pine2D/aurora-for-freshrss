@@ -1386,7 +1386,7 @@
     font-weight: 500;
     line-height: 1;
     cursor: pointer;
-    opacity: 0.88;
+    opacity: 1;
     transition: opacity var(--dur-fast) var(--ease),
                 background-color var(--dur-fast) var(--ease),
                 border-color var(--dur-fast) var(--ease),
@@ -2487,20 +2487,23 @@
     white-space: nowrap;
   }
 
-  /* FreshRSS statistics end in two numeric columns. Align the headings
-   * with these figures without changing ordinary text or feed tables. */
-  main.post .box-content > table:has(> tbody > tr > td.numeric + td.numeric:last-child) > thead th:nth-last-child(-n+2) {
+  /* Index ends in two measures. Repartition puts its four headings in
+   * tbody. Unread dates has a single numeric column without a class. */
+  main.post .box-content > table:has(> tbody > tr > td.numeric + td.numeric:last-child) > thead th:nth-last-child(-n+2),
+  body.repartition main.post .box-content > table tbody tr:first-child > th,
+  body.unreadDates main.post > table tr > :last-child {
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
 
-  main.post .box-content > table tbody th {
+  main.post .box-content > table tbody tr:has(> td) > th {
     background: transparent;
     font-weight: 500;
     font-size: var(--fs-ui);
   }
 
   main.post .box-content > table tbody tr:hover {
-    background: var(--bg-active);
+    background: var(--bg-hover);
   }
 
   main.post > .box > ul.box-content,
@@ -2683,7 +2686,8 @@
       bottom: 7px;
       height: 32px;
       inset-inline-end: 8px;
-      z-index: 2;
+      /* A stacking context here would trap the fixed sheet and backdrop
+       * below later rows and both navigation bars. */
     }
 
     :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.item.link > button)) > li.item.labels:has(~ li.item.share) {
@@ -2736,6 +2740,17 @@
       padding: 0;
       text-align: left;
       font-size: 0.71875rem;
+    }
+
+    /* Without script the full timestamp still needs to clear row actions. */
+    .flux_header:has(> .manage > .bookmark, > .labels, > .share):not(:has(> .link > button)) .date time {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .flux_header:has(> .manage > .bookmark, > .labels, > .share):not(:has(> .link > button)) > li.item.titleAuthorSummaryDate > span.item-element.date {
+      min-width: 0;
+      max-width: calc(100% - 110px);
     }
 
     /* Mobile inline article reading */
