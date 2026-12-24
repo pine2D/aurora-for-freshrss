@@ -1139,21 +1139,37 @@ async function main() {
       })
     );
     const counts = await withRecipe(cssBlocks[8], () => b3Page.evaluate(() => {
-      const feed = document.querySelector('#aside_feed li.feed:not(.error) > a.item-title');
+      const feed = document.querySelector('#aside_feed li.feed:not(.error) > a.item-title:has(.title)');
+      const name = feed.querySelector('.title');
+      const saved = { title: name.textContent, unread: feed.dataset.unread, hide: feed.dataset.unreadHide };
       const indicator = () => getComputedStyle(feed, '::after');
-      feed.dataset.unread = '123456789';
-      delete feed.dataset.unreadHide;
-      const shows = indicator().content === '"123456789"' && feed.scrollWidth <= feed.clientWidth + 1;
-      feed.focus();
-      const gear = indicator().opacity === '0';
-      feed.blur();
-      feed.dataset.unreadHide = '1';
-      const hidden = indicator().content === 'none';
-      delete feed.dataset.unreadHide;
-      feed.dataset.unread = '0';
-      const zero = indicator().content === 'none';
-      feed.parentElement.classList.add('error');
-      return { shows, gear, hidden, zero, error: indicator().backgroundColor === 'rgb(198, 40, 40)' };
+      try {
+        name.textContent = 'Long feed name '.repeat(6);
+        feed.dataset.unread = '123456789';
+        delete feed.dataset.unreadHide;
+        const shows = indicator().content === '"123456789"' && feed.scrollWidth <= feed.clientWidth + 1;
+        feed.dataset.unread = '12 345';
+        const nowrap = indicator().whiteSpace === 'nowrap';
+        feed.dataset.unread = '1';
+        feed.focus();
+        const gear = indicator().opacity === '0'
+          && name.getBoundingClientRect().right <= feed.parentElement.querySelector('.dropdown-toggle').getBoundingClientRect().left;
+        feed.blur();
+        feed.dataset.unreadHide = '1';
+        const hidden = indicator().content === 'none';
+        delete feed.dataset.unreadHide;
+        feed.dataset.unread = '0';
+        const zero = indicator().content === 'none';
+        feed.parentElement.classList.add('error');
+        return { shows, gear, nowrap, hidden, zero, error: indicator().backgroundColor === 'rgb(198, 40, 40)' };
+      } finally {
+        name.textContent = saved.title;
+        feed.parentElement.classList.remove('error');
+        for (const [key, value] of [['unread', saved.unread], ['unreadHide', saved.hide]]) {
+          if (value === undefined) delete feed.dataset[key];
+          else feed.dataset[key] = value;
+        }
+      }
     }));
     const favicon = await withRecipe(cssBlocks[9], () => b3Page.evaluate(() => {
       const source = document.querySelector('#stream .flux_header li.website');
@@ -1164,9 +1180,15 @@ async function main() {
     const headline = () => b3Page.locator('#stream .flux_header a.title').first().evaluate(el => getComputedStyle(el).whiteSpace);
     const wraps = await headline();
     const compact = await withRecipe(cssBlocks[10], headline);
+    await b3Page.locator('#stream .flux_header').first().evaluate(el => el.classList.add('has-summary'));
+    const withSummary = await withRecipe(cssBlocks[10], headline);
+    await b3Page.setViewportSize({ width: 375, height: 812 });
+    const phone = await withRecipe(cssBlocks[7], () => b3Page.evaluate(() =>
+      [...document.querySelectorAll('#stream .flux_header li.item.link:has(> a)')].some(el => el.offsetWidth > 0)));
     check('List recipes preserve counter privacy, error and gear states and restore compact sources and titles',
-      Object.values(counts).every(Boolean) && favicon && wraps === 'normal' && compact === 'nowrap',
-      JSON.stringify({ counts, favicon, wraps, compact }));
+      Object.values(counts).every(Boolean) && favicon && wraps === 'normal' && compact === 'nowrap'
+      && withSummary === 'nowrap' && !phone,
+      JSON.stringify({ counts, favicon, wraps, compact, withSummary, phone }));
     await b3Ctx.close();
     check('Batch 3: FreshRSS "User CSS" extension verified, all 11 snippets exercised and palette contrast >= 4.5:1',
       hasUserCssExt && cssBlocks.length === 11

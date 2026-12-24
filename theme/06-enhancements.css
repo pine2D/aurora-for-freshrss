@@ -25,7 +25,7 @@
   /* Use the existing phone metadata line for the native source filter.
    * Keep the original cell for thumbnails, undated rows and reader buttons. */
   @media (max-width: 840px) {
-    :where(body.normal, #panel) .flux > ul.flux_header.has-date:has(> li.website a > :is(img, .websiteName)):not(:has(> li.thumbnail img, > li.link > button)) {
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):has(> li.website a > :is(img, .websiteName:not(:empty))):not(:has(> li.thumbnail img, > li.link > button)) {
       & > li.item.titleAuthorSummaryDate {
         display: contents;
       }

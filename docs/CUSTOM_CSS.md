@@ -167,11 +167,14 @@ By default Aurora floats desktop bookmark/label actions into the right-edge time
 Aurora hides the inline read toggle, dedicated source column, external link icon and day dividers. On phones, dated rows without a thumbnail or reader button can show the source beside the date. Keep only the selectors you want to restore:
 
 ```css
-/* Restore inline read/unread toggle, website source, and row-end external link */
-ul.flux_header > li.item.manage:has(> a.item-element.read),
-ul.flux_header > li.item.website,
-ul.flux_header > li.item.link:has(> a) {
-  display: flex;
+/* Restore extra desktop actions. On phones use the article footer.
+   桌面列表恢复这些控件，手机请用文章底部的操作栏。 */
+@media (min-width: 841px) {
+  ul.flux_header > li.item.manage:has(> a.item-element.read),
+  ul.flux_header > li.item.website,
+  ul.flux_header > li.item.link:has(> a) {
+    display: flex;
+  }
 }
 
 /* Restore day/group divider bars between articles */
@@ -200,8 +203,11 @@ A broken feed keeps its red indicator. Hidden and zero counts stay hidden. The s
   position: static;
   flex: none;
   width: auto;
+  min-width: 14px;
   max-width: 6ch;
   height: auto;
+  text-align: end;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   border-radius: 0;
@@ -236,7 +242,7 @@ For widths where the date still fits beside the title, this restores the tighter
 ```css
 @media (min-width: 841px) {
   @container (width > 255px) {
-    ul.flux_header:not(.has-summary) > li.item.titleAuthorSummaryDate > a.title {
+    ul.flux_header > li.item.titleAuthorSummaryDate > a.title {
       display: block;
       white-space: nowrap;
       text-overflow: ellipsis;

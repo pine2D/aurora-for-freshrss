@@ -2344,7 +2344,11 @@ async function main() {
         const bmR = bmLi.getBoundingClientRect();
         const ix = Math.max(0, Math.min(titleR.right, bmR.right) - Math.max(titleR.left, bmR.left));
         const iy = Math.max(0, Math.min(titleR.bottom, bmR.bottom) - Math.max(titleR.top, bmR.top));
-        return { bmPos: getComputedStyle(bmLi).position, overlapArea: Math.round(ix * iy) };
+        const fallback = header => !header.querySelector('li.website').offsetWidth
+          && getComputedStyle(header.querySelector('li.titleAuthorSummaryDate')).display === 'grid';
+        const reader = document.getElementById('b1-reader-btn').closest('ul.flux_header');
+        return { bmPos: getComputedStyle(bmLi).position, overlapArea: Math.round(ix * iy),
+          noExtraSource: fallback(row) && fallback(reader) };
       } finally {
         if (dateParent && date) dateParent.appendChild(date);
       }
@@ -2354,7 +2358,7 @@ async function main() {
       b1BeforeClick.hitIsReaderBtn && b1BeforeClick.bmPos === 'static' && b1BeforeClick.bmDisplay !== 'none'
       && b1OpenedArticle && b1BookmarkReqs === 0
       && b1PrefVariants.noDateBmDisplay !== 'none' && b1PrefVariants.actionlessDateVisOnHover === 'visible'
-      && b1MobileNoDate.bmPos === 'static' && b1MobileNoDate.overlapArea === 0,
+      && b1MobileNoDate.noExtraSource && b1MobileNoDate.bmPos === 'static' && b1MobileNoDate.overlapArea === 0,
       JSON.stringify({ b1BeforeClick, b1OpenedArticle, b1BookmarkReqs, b1PrefVariants, b1MobileNoDate }));
 
     // A1: Wide-screen coarse pointer (1024x768 tablet with mouse hover) must hide unread dot whenever gear appears
