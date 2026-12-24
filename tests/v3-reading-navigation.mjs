@@ -65,6 +65,81 @@ async function checkRestoredEnd(page, check, engine) {
   }
 }
 
+// A temporary split can leave a perfectly valid path to a different P
+// once FreshRSS renders the original article on a new page.
+async function checkShiftedParagraph(page, check, engine) {
+  const row = page.locator('#stream .flux[data-link$="/articles/019"]');
+  const art = page.locator(active);
+  const key = async name => { await page.keyboard.press(name); await settle(page); };
+  const open = async () => {
+    if (!await art.count()) await row.locator('.flux_header').click();
+    await row.locator('article.flux_content').waitFor();
+    await settle(page);
+  };
+  const read = () => art.evaluate(a => {
+    const r = a.getBoundingClientRect();
+    const line = document.elementFromPoint(r.left + r.width / 2, r.top + 40);
+    return {
+      id: a.parentElement.dataset.entry, top: a.scrollTop, height: a.scrollHeight,
+      phase: line?.closest('p')?.textContent.slice(0, 3),
+      paragraphs: a.querySelectorAll('.text > p').length,
+    };
+  });
+  const saved = async () => page.evaluate(([prefix, id]) => {
+    const records = JSON.parse(sessionStorage.getItem(prefix + location.pathname) || '[]');
+    return records.find(item => item.entry === id);
+  }, [positions, await row.getAttribute('data-entry')]);
+
+  await page.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
+  await open();
+  for (const [route, top] of [['switch', 3050], ['reload', 3160], ['search', 3270]]) {
+    // Move once to create a fresh block record. Do not scroll after k.
+    await art.evaluate((a, y) => { a.scrollTop = y; }, top);
+    await settle(page);
+    await key('j');
+    const prior = await saved();
+    await key('k');
+    const before = await read();
+    await art.evaluate(a => {
+      const first = a.querySelector('.text > p:nth-of-type(2)');
+      const extra = first.cloneNode(false);
+      const lines = first.innerHTML.split('<br>');
+      first.innerHTML = lines.slice(0, 50).join('<br>');
+      extra.innerHTML = lines.slice(50).join('<br>');
+      first.style.marginBottom = extra.style.marginTop = '0';
+      first.after(extra);
+    });
+    await settle(page);
+    const split = await read();
+    if (route === 'switch') {
+      await key('j');
+      await key('k');
+    } else if (route === 'reload') {
+      await Promise.all([page.waitForEvent('load'), page.evaluate(() => location.reload())]);
+      await open();
+    } else {
+      await openFirst(page, '&search=' + encodeURIComponent('长列表增量'));
+    }
+    const result = await read();
+    const record = await saved();
+    check(`${engine}: splitting an earlier paragraph preserves the reading line on ${route}`,
+      prior?.tag === 'P' && before.paragraphs === 4 && split.paragraphs === 5 &&
+      result.paragraphs === (route === 'switch' ? 5 : 4) &&
+      [before, split, result].every(s => s.id === before.id && s.phase === '加载中' &&
+        s.top === top && s.height === before.height) &&
+      record?.top === top && Object.keys(record).length === 2,
+      JSON.stringify({ prior, before, split, result, record }));
+    if (route === 'switch') {
+      await page.reload({ waitUntil: 'networkidle' });
+      await open();
+      const fresh = await read();
+      check(`${engine}: the saved reading line also survives reloading the unsplit article after a switch`,
+        fresh.id === before.id && fresh.paragraphs === 4 && fresh.phase === '加载中' && fresh.top === top,
+        JSON.stringify(fresh));
+    }
+  }
+}
+
 async function checkArticleChanges(page, check, engine) {
   const art = page.locator(active);
   const focus = art.locator('.aurora-focus-toggle');
@@ -196,42 +271,6 @@ async function checkArticleChanges(page, check, engine) {
       JSON.stringify({ start, changed, record, result }));
   }
 
-  // Reopen on the second paragraph and leave it untouched. Splitting only
-  // the first one keeps the layout and node, but invalidates the saved path.
-  await art.evaluate(a => {
-    const text = a.querySelector('.text');
-    text.innerHTML = '<p>Above</p><p>Reading here</p>';
-    text.firstElementChild.style.height = '2400px';
-    text.lastElementChild.style.height = '2500px';
-    a.scrollTop = 3050;
-  });
-  await settle(page);
-  await switchBack();
-  const prior = await saved();
-  const beforeSplit = await section(page);
-  const kept = await art.evaluate(a => {
-    const text = a.querySelector('.text');
-    const current = text.lastElementChild;
-    const y = current.getBoundingClientRect().top;
-    const first = text.firstElementChild;
-    const extra = first.cloneNode(true);
-    first.style.height = '1480px';
-    first.style.marginBottom = '0';
-    extra.style.height = '920px';
-    first.after(extra);
-    return current === text.children[2] && current.getBoundingClientRect().top === y;
-  });
-  await settle(page);
-  const afterSplit = await section(page);
-  const switched = await switchBack();
-  const updated = await saved();
-  const reopened = await section(page);
-  check(`${engine}: splitting an earlier paragraph refreshes the restored path without a scroll`,
-    kept && beforeSplit.top === 3050 && afterSplit.top === beforeSplit.top && afterSplit.ratio === beforeSplit.ratio &&
-    prior?.tag === 'P' && prior.path.at(-1) === 1 && updated?.tag === 'P' && updated.path.at(-1) === 2 &&
-    updated.fraction === prior.fraction && switched !== beforeSplit.id && reopened.id === beforeSplit.id &&
-    reopened.top === beforeSplit.top, JSON.stringify({ kept, prior, beforeSplit, afterSplit, updated, reopened }));
-
   // Collapse content below the restored paragraph so the end moves up to
   // the exact same offset. If it grows again, the article is unfinished.
   const limit = await art.evaluate(a => {
@@ -331,6 +370,7 @@ async function checkReadingTransitions(page, check, engine) {
   }).length);
 
   await size(1024);
+  await checkShiftedParagraph(page, check, engine);
   await openFirst(page);
   await checkRestoredEnd(page, check, engine);
   const share = footer.locator('.share .dropdown-toggle');

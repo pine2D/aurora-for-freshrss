@@ -1638,24 +1638,21 @@
       // scroll. Decide on exit using the last visible range: late content may
       // still extend it, and the host may already have hidden this article.
       const restoredEnd = pending && lastMax !== null && top >= lastMax - 1;
-      const block = point || pending;
-      const detached = block && block.node && !article.contains(block.node);
-      // Splitting an earlier sibling can change the path without moving the
-      // reading line. Reuse the block's fraction only if it is still here.
-      const shifted = pending && pending.node && !detached && nodeAt(pending.path) !== pending.node;
-      if (!entry || (!dirty && !restoredEnd && !detached && !shifted)) return;
+      // A restored path can move even if its paragraph is still connected.
+      // The new index may point to a different paragraph after a reload.
+      const stale = (point && !article.contains(point.node)) ||
+        (pending && pending.node && nodeAt(pending.path) !== pending.node);
+      if (!entry || (!dirty && !restoredEnd && !stale)) return;
       try {
         const list = records().filter(item => item.entry !== entry);
-        // Replacing just a paragraph at the same height triggers no resize.
-        // Its old path may now point to unrelated text. Keep only the offset.
-        if (detached) {
+        if (stale) {
           if (top > 1 && top < lastMax - 1) list.push({ entry, top });
-        } else if (!restoredEnd && (point || shifted)) {
+        } else if (point) {
           const path = [];
-          for (let el = block.node; el !== article; el = el.parentElement) {
+          for (let el = point.node; el !== article; el = el.parentElement) {
             path.unshift(Array.prototype.indexOf.call(el.parentElement.children, el));
           }
-          list.push({ entry, top, path, tag: block.node.tagName, fraction: block.fraction, gap: block.gap });
+          list.push({ entry, top, path, tag: point.node.tagName, fraction: point.fraction, gap: point.gap });
         }
         if (list.length) sessionStorage.setItem(key, JSON.stringify(list.slice(-40)));
         else sessionStorage.removeItem(key);

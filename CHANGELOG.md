@@ -16,7 +16,7 @@
 - In the desktop reading pane and focus mode, choose **Contents** to see the current section and jump to a heading. The button appears when the article has at least three visible headings.
 - A thin progress line appears above the toolbar for articles at least three screens long. Shorter articles keep the same layout.
 - Reopen an unfinished article in the same tab to resume reading, including after a refresh or a change of feed or search. The last 40 positions stay in the tab. Reaching the end clears the position.
-- When an extension replaces the paragraph you’re reading or splits an earlier one without changing the article’s height, you can reopen the article at the same spot.
+- If an extension replaces the current paragraph or splits an earlier one without changing the article’s height, the reading pane keeps your place when you switch articles, refresh or reopen from search.
 - Aligned icons, text and timestamps in the article toolbar on high-density displays.
 
 ## 3.1.0
