@@ -70,7 +70,7 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
   const separateNote = text.locator('[data-sanitized-id="separate-ref"] + details[data-sanitized-id="separate-note"]');
   const multi = text.locator('[data-sanitized-id="multi-ref"]');
   const multiNote = multi.locator('details[data-sanitized-id="multi-note"]');
-  let ignoredGroup, sharedReturn;
+  let ignoredGroup, sharedReturn, emptyForward;
   await page.context().route(site, block);
   try {
     await roundTrip('RSS nested IDs', text.locator('sup[data-sanitized-id="rss-ref"] a[data-sanitized-id="rss-link"]'),
@@ -84,6 +84,9 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
     // The note IDs are on empty spans. Both return links point to the same
     // wrapper, so the second must not move keyboard focus to the first.
     const second = text.locator('[data-sanitized-id="empty-ref"] span[data-sanitized-id="empty-two"] + a');
+    const emptyRef = text.locator('[data-sanitized-id="empty-ref"] sup a').last();
+    await emptyRef.press('Enter');
+    emptyForward = await inspect(second);
     await second.press('Enter');
     sharedReturn = await inspect(second);
 
@@ -93,6 +96,16 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
       multiNote.locator('a[href$="#earlier-ref"]'), true);
     await roundTrip('RSS shared outer reference', multi.locator('sup:not([data-sanitized-id]) a'),
       multiNote.locator('a[href$="#multi-ref"]'), true);
+    // Some feeds also give each backlink its own ID. Both references now
+    // name an ancestor of the backlink, but only one belongs to its target.
+    const namedBack = multiNote.locator('a[href$="#multi-ref"]');
+    await namedBack.evaluate(a => { a.dataset.sanitizedId = 'test-return-id'; });
+    try {
+      await roundTrip('RSS shared note with named backlink', multi.locator('sup:not([data-sanitized-id]) a'),
+        namedBack, true);
+    } finally {
+      await namedBack.evaluate(a => { delete a.dataset.sanitizedId; });
+    }
 
     // With its own reference ID, the same link now has only a group backlink.
     // The note should still open, but that broader link must not take focus.
@@ -167,10 +180,10 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
   await page.keyboard.press('Enter');
   const back = await inspect(reference);
   const samePage = page.url() === original && page.context().pages().length === pages;
-  const ok = samePage && ignoredGroup && sharedReturn.visible && sharedReturn.focused &&
+  const ok = samePage && ignoredGroup && emptyForward.visible && sharedReturn.visible && sharedReturn.focused &&
     forward.visible && forward.focused && back.visible && back.focused &&
     variants.every(({ there, here }) => there.focused && there.visible && here.focused && here.visible);
-  return { ok, forward, back, samePage, ignoredGroup, sharedReturn, variants };
+  return { ok, forward, back, samePage, ignoredGroup, emptyForward, sharedReturn, variants };
 }
 
 /** Reader renders all rows together, including the same anchor IDs in different articles. */

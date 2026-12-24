@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { BASE, createReporter, getOutDir, login } from './v3-test-helpers.mjs';
 import { checkFootnoteRoundTrip, checkReaderContinuity, checkReaderFootnotes } from './v3-ui-invariants.mjs';
-import { checkReadingNavigation } from './v3-reading-navigation.mjs';
+import { checkReadingNavigation, waitForStream } from './v3-reading-navigation.mjs';
 import { checkReadingActions } from './v3-reading-actions.mjs';
 import { checkGallery } from './v3-lightbox.mjs';
 
@@ -94,6 +94,7 @@ async function runEngineSmoke(engineName, browserType) {
       keyboardRow.focused && keyboardRow.starVisible && keyboardRow.menu && keyboardRow.emphasized &&
       keyboardRow.date === (keyboardRow.fine ? 'hidden' : 'visible') && keyboardRow.restored, JSON.stringify(keyboardRow));
 
+    await waitForStream(page);
     await page.locator('#stream .flux .flux_header').first().click();
     await page.waitForSelector('.flux.current.active > article.flux_content', { state: 'visible', timeout: 10000 });
     await page.waitForTimeout(120);
@@ -297,7 +298,7 @@ async function runEngineSmoke(engineName, browserType) {
     await openerLoc.focus();
     await page.keyboard.press('Enter');
     await page.waitForSelector('#overlay.visible #panel.visible .flux', { state: 'visible', timeout: 10000 });
-    await page.waitForTimeout(120);
+    await page.waitForFunction(() => document.activeElement?.matches('#panel .flux a.item-element.title'));
     await page.keyboard.press('Enter');
     await page.waitForSelector('#panel .flux.current.active > article.flux_content', { state: 'visible', timeout: 10000 });
     await page.locator('#overlay > a.close').focus();
@@ -376,15 +377,19 @@ async function runEngineSmoke(engineName, browserType) {
     });
     await mPage.evaluate(() => document.getElementById('aside_feed')?.classList.remove('visible'));
 
+    await waitForStream(mPage);
     await mPage.locator('#stream .flux .flux_header').first().click();
     await mPage.waitForSelector('#stream .flux.current.active > article.flux_content', { state: 'visible', timeout: 10000 });
-    await mPage.evaluate(() => window.scrollTo(0, 80));
-    await mPage.waitForTimeout(60);
-    await mPage.evaluate(() => window.scrollTo(0, 170));
-    await mPage.waitForTimeout(100);
+    // Give the scroll handler and its animation frame separate turns so a
+    // busy renderer cannot merge the downward and upward moves.
+    const scrollFrame = y => mPage.evaluate(top => new Promise(resolve => {
+      window.scrollTo(0, top);
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    }), y);
+    await scrollFrame(80);
+    await scrollFrame(170);
     const hiddenDown = await mPage.evaluate(() => document.documentElement.classList.contains('aurora-mobile-nav-hidden'));
-    await mPage.evaluate(() => window.scrollTo(0, 150));
-    await mPage.waitForTimeout(100);
+    await scrollFrame(150);
     const revealedUp = await mPage.evaluate(() => {
       const nav = document.querySelector('#global > nav.nav_menu');
       nav?.getAnimations().forEach((a) => a.finish());

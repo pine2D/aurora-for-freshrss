@@ -9,7 +9,7 @@
 
 - Article text now defaults to 1rem (16px at the standard browser setting) on desktop and mobile. User CSS overrides for the article title and body now work on phones too.
 - Refined spacing for headings, mixed Chinese and English text, quotes, lists, code, tables and captions. Portrait videos fit within the screen.
-- Footnotes open in place when their links match the article URL, including its query parameters. Encoded anchors work in both directions, and collapsed notes open automatically. When an inline note has separate links back to different references, Enter returns to the one you followed. If several notes link back to the same section, focus stays on the return link you used.
+- Footnotes open in place when their links match the article URL, including its query parameters. Encoded anchors work in both directions, and collapsed notes open automatically. When a shared note has separate return links, Enter returns to the reference you followed, even if the return link has its own ID. If the references cannot be distinguished, focus stays on the return link you used.
 - Widening a three-pane window past 1140px no longer makes the article suddenly narrower.
 - Scroll tall images vertically in the preview to read details at a larger size.
 - Browse images in the same article with the on-screen arrows, arrow keys or a horizontal swipe. The preview shows the position and caption, skips linked images and small decorations, and stops at either end. Close it to return to the image you opened.
@@ -19,7 +19,7 @@
 - In the desktop reading pane and focus mode, choose **Contents** to see the current section and jump to a heading. The button appears when the article has at least three visible headings.
 - A thin progress line appears above the toolbar for articles at least three screens long. Shorter articles keep the same layout.
 - Reopen an unfinished article in the same tab to resume reading, including after a refresh or a change of feed or search. The last 40 positions stay in the tab. Reaching the end clears the position.
-- If an extension splits an earlier paragraph or replaces the current one without changing the layout height, you can keep scrolling and reopen the article at the same offset after a refresh or search.
+- If an extension inserts an element before your place, splits an earlier paragraph or replaces the current one without changing the layout height, you can keep scrolling and reopen the article at the same offset after a refresh or search.
 - Aligned icons, text and timestamps in the article toolbar on high-density displays.
 
 ## 3.1.0

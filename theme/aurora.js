@@ -1044,7 +1044,13 @@
         break;
       }
       if (!anchor || !anchor.contains(source) || (anchor !== source && anchor.contains(target))) continue;
-      if (origin && (origin === anchor || !origin.contains(anchor))) continue;
+      // A named backlink inside the note can make several references tie
+      // on the same ancestor. Prefer the reference owned by this target.
+      if (origin === anchor) {
+        if (reciprocal.closest(named) !== target && next.closest(named) === target) reciprocal = next;
+        continue;
+      }
+      if (origin && !origin.contains(anchor)) continue;
       origin = anchor;
       reciprocal = next;
     }
@@ -1531,24 +1537,35 @@
   }
 
   const readingBlocks = 'p, li, h1, h2, h3, h4, h5, h6, table, pre, figure, img, blockquote, details';
-  // An extension may split a paragraph before the first scroll. Remember
-  // the original order once per article body, even across j/k switches.
+  // Capture the same child coordinates used by nodeAt. A div or hr can
+  // change those coordinates without changing the order of paragraphs.
   const readingOrder = new WeakMap();
-  function rememberReadingOrder(text) {
+  function rememberReadingOrder(article, text) {
     if (!text || readingOrder.has(text)) return;
     const blocks = text.querySelectorAll(readingBlocks);
     if (!blocks.length) return;
     const order = new WeakMap();
-    blocks.forEach((block, index) => order.set(block, index));
+    for (const block of blocks) {
+      // Index each sibling group once, including wrappers. No layout reads.
+      for (let el = block; el !== article && !order.has(el); el = el.parentElement) {
+        const parent = el.parentElement;
+        Array.prototype.forEach.call(parent.children, (child, index) => order.set(child, { parent, index }));
+      }
+    }
     readingOrder.set(text, order);
   }
 
-  function readingBlockMoved(node) {
-    const text = node.closest('.text');
-    const order = readingOrder.get(text);
-    if (!order) return false;
-    const index = order.get(node);
-    return index === undefined || text.querySelectorAll(readingBlocks)[index] !== node;
+  function readingPath(article, node) {
+    if (!article.contains(node)) return null;
+    const order = readingOrder.get(node.closest('.text'));
+    const path = [];
+    for (let el = node; el !== article; el = el.parentElement) {
+      const parent = el.parentElement;
+      const original = order && order.get(el);
+      if (order && (!original || original.parent !== parent || parent.children[original.index] !== el)) return null;
+      path.unshift(original ? original.index : Array.prototype.indexOf.call(parent.children, el));
+    }
+    return path;
   }
 
   // Track a point in the visible block. The same point works across changes
@@ -1672,7 +1689,8 @@
       const restoredEnd = pending && lastMax !== null && top >= lastMax - 1;
       // A restored path can move even if its paragraph is still connected.
       // The new index may point to a different paragraph after a reload.
-      const stale = (point && (!article.contains(point.node) || readingBlockMoved(point.node))) ||
+      const path = point && readingPath(article, point.node);
+      const stale = (point && !path) ||
         (pending && pending.node && nodeAt(pending.path) !== pending.node);
       if (!entry || (!dirty && !restoredEnd && !stale)) return;
       try {
@@ -1680,10 +1698,6 @@
         if (stale) {
           if (top > 1 && top < lastMax - 1) list.push({ entry, top });
         } else if (point) {
-          const path = [];
-          for (let el = point.node; el !== article; el = el.parentElement) {
-            path.unshift(Array.prototype.indexOf.call(el.parentElement.children, el));
-          }
           list.push({ entry, top, path, tag: point.node.tagName, fraction: point.fraction, gap: point.gap });
         }
         if (list.length) sessionStorage.setItem(key, JSON.stringify(list.slice(-40)));
@@ -1853,9 +1867,10 @@
         text = current;
         if (text) observer.observe(text);
       }
-      rememberReadingOrder(text);
       if (!initial) outline.collect();
       max = article.scrollHeight - height;
+      // Do not snapshot a one-screen loading placeholder before the article arrives.
+      if (max > 1) rememberReadingOrder(article, text);
       line.hidden = max < 2 * height;
       history.restore();
       scroll();

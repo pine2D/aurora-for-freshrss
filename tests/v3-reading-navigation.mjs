@@ -7,9 +7,16 @@ const settle = page => page.evaluate(() => new Promise(resolve =>
 
 async function openFirst(page, query = '') {
   await page.goto(`${BASE}/i/?state=3${query}`, { waitUntil: 'networkidle' });
+  await waitForStream(page);
   await page.locator('#stream .flux .flux_header').first().click();
   await page.locator(active).waitFor();
   await settle(page);
+}
+
+// FreshRSS 1.31 retries init_normal when its script runs before #stream
+// exists. A completed navigation alone does not guarantee a working row.
+export async function waitForStream(page) {
+  await page.waitForFunction(() => typeof document.getElementById('stream')?.onmouseup === 'function');
 }
 
 async function section(page) {
@@ -72,9 +79,7 @@ async function checkShiftedParagraph(page, check, engine) {
   const art = page.locator(active);
   const key = async name => { await page.keyboard.press(name); await settle(page); };
   const open = async () => {
-    // FreshRSS 1.31 can retry init_normal after the load event when its
-    // script runs before #stream exists (main.js:2452-2462).
-    await page.waitForFunction(() => typeof document.getElementById('stream')?.onmouseup === 'function');
+    await waitForStream(page);
     const article = row.locator('article.flux_content');
     if (!await article.isVisible()) await row.locator('.flux_header').click();
     await article.waitFor();
@@ -143,6 +148,8 @@ async function checkShiftedParagraph(page, check, engine) {
       await key('j');
       await key('k');
     } else if (route === 'reload') {
+      // Exercise pagehide in the live document. Firefox's automation-level
+      // reload can expose the previous session record in the new document.
       await Promise.all([page.waitForEvent('load'), page.evaluate(() => location.reload())]);
       await open();
     } else {
@@ -190,6 +197,25 @@ async function checkShiftedParagraph(page, check, engine) {
     stable.id === longer.id && longer.top === 3400 && longer.phase === '加载中' &&
     record?.tag === 'P' && record.path.at(-1) === 2 && Number.isFinite(record.fraction),
     JSON.stringify({ stable, longer, record }));
+
+  // A non-reading sibling changes the saved children path without moving
+  // any paragraph in a flat list of blocks or changing the height.
+  await art.evaluate(a => {
+    const insert = document.createElement('div');
+    insert.hidden = true;
+    a.querySelector('.text').prepend(insert);
+  });
+  await scroll(3510);
+  const shifted = await read();
+  await key('j');
+  const moved = await saved();
+  await page.reload({ waitUntil: 'networkidle' });
+  await open();
+  const fresh = await read();
+  check(`${engine}: a non-paragraph insertion before the reading line cannot change the paragraph on reload`,
+    shifted.height === longer.height && shifted.phase === '加载中' && moved?.top === 3510 &&
+    Object.keys(moved).length === 2 && fresh.top === shifted.top && fresh.phase === shifted.phase,
+    JSON.stringify({ shifted, moved, fresh }));
 }
 
 async function checkArticleChanges(page, check, engine) {
@@ -229,6 +255,8 @@ async function checkArticleChanges(page, check, engine) {
   });
   await settle(page);
   const empty = await section(page);
+  await art.evaluate(a => { a.querySelector('.text').innerHTML = '<p>Loading…</p>'; });
+  await settle(page);
   await art.evaluate(a => {
     const text = a.querySelector('.text');
     text.innerHTML = '<h2>One</h2><p>First</p><h2>Two</h2><p>Second</p><h2>Three</h2>';
@@ -238,12 +266,17 @@ async function checkArticleChanges(page, check, engine) {
   await art.evaluate(a => { a.scrollTop = 950; });
   await settle(page);
   const filled = await section(page);
+  const saved = () => page.evaluate(([prefix, id]) => {
+    const list = JSON.parse(sessionStorage.getItem(prefix + location.pathname) || '[]');
+    return list.find(item => item.entry === id);
+  }, [positions, filled.id]);
   const other = await switchBack();
+  const filledBlock = await saved();
   const restored = await section(page);
   check(`${engine}: replaced and later expanded article text updates Contents, progress and resume`,
     !empty.toc && empty.bar === null && filled.toc && filled.bar > 0 && Math.abs(filled.bar - filled.ratio) < 0.002 &&
-    other !== filled.id && restored.id === filled.id && Math.abs(restored.top - 950) < 2,
-    JSON.stringify({ empty, filled, restored }));
+    filledBlock?.tag === 'P' && other !== filled.id && restored.id === filled.id && Math.abs(restored.top - 950) < 2,
+    JSON.stringify({ empty, filled, filledBlock, restored }));
 
   await art.evaluate(a => { a.scrollTop = 1050; });
   await settle(page);
@@ -265,10 +298,6 @@ async function checkArticleChanges(page, check, engine) {
 
   // Reopen without scrolling. The old path must change even when the new
   // article is the same height and both paths would restore the same pixels.
-  const saved = () => page.evaluate(([prefix, id]) => {
-    const list = JSON.parse(sessionStorage.getItem(prefix + location.pathname) || '[]');
-    return list.find(item => item.entry === id);
-  }, [positions, resumed.id]);
   const oldBlock = await saved();
   await art.evaluate(a => {
     const text = a.querySelector('.text');
@@ -326,7 +355,9 @@ async function checkArticleChanges(page, check, engine) {
   // Collapse content below the restored paragraph so the end moves up to
   // the exact same offset. If it grows again, the article is unfinished.
   const limit = await art.evaluate(a => {
-    const text = a.querySelector('.text');
+    const old = a.querySelector('.text');
+    const text = old.cloneNode(false);
+    old.replaceWith(text);
     text.innerHTML = '<p>Start</p><details><summary>More</summary><p>Inside</p></details><p>End</p>';
     text.firstElementChild.style.height = '2400px';
     text.querySelector('details p').style.height = '600px';
@@ -342,14 +373,15 @@ async function checkArticleChanges(page, check, engine) {
   const details = art.locator('.text details');
   const flip = async () => { await details.locator('summary').click(); await settle(page); };
   const open = await section(page);
+  const restoredBlock = await saved();
   await flip();
   const closed = await section(page);
   await flip();
   await switchBack();
   const unfinished = await section(page);
   check(`${engine}: a temporary end during restoration does not discard the position after content grows`,
-    open.top === limit && open.ratio < 1 && closed.top === limit && closed.ratio === 1 &&
-    unfinished.top === limit && unfinished.ratio < 1, JSON.stringify({ limit, open, closed, unfinished }));
+    restoredBlock?.tag === 'P' && open.top === limit && open.ratio < 1 && closed.top === limit && closed.ratio === 1 &&
+    unfinished.top === limit && unfinished.ratio < 1, JSON.stringify({ restoredBlock, limit, open, closed, unfinished }));
   await flip();
   const end = await section(page);
   await switchBack();
@@ -361,7 +393,9 @@ async function checkArticleChanges(page, check, engine) {
   // If the whole article fits, a stale position is only visible when we
   // return to the smaller window. Try both temporary and final resizes.
   await art.evaluate(a => {
-    const text = a.querySelector('.text');
+    const old = a.querySelector('.text');
+    const text = old.cloneNode(false);
+    old.replaceWith(text);
     text.innerHTML = '<p>First</p><p>Last</p>';
     text.firstElementChild.style.height = '620px';
   });
@@ -370,17 +404,19 @@ async function checkArticleChanges(page, check, engine) {
   await settle(page);
   await switchBack(1240);
   const fits = await art.evaluate(a => a.scrollHeight === a.clientHeight);
+  const fitBlock = await saved();
   await resizeHeight(page, 520);
   const temporary = await section(page);
   await switchBack(1240);
   await switchBack(520);
   const cleared = await section(page);
   check(`${engine}: a one-screen restore clears only if the article still fits on exit`,
-    fits && Math.abs(temporary.top - 250) < 2 && cleared.id === temporary.id && cleared.top === 0,
-    JSON.stringify({ fits, temporary, cleared }));
+    fitBlock?.tag === 'P' && fits && Math.abs(temporary.top - 250) < 2 && cleared.id === temporary.id && cleared.top === 0,
+    JSON.stringify({ fitBlock, fits, temporary, cleared }));
   await art.evaluate(a => { a.scrollTop = 250; });
   await settle(page);
   await switchBack(1240);
+  const replacedBlock = await saved();
   await art.evaluate(a => {
     const text = a.querySelector('.text');
     text.replaceWith(text.cloneNode(true));
@@ -390,8 +426,8 @@ async function checkArticleChanges(page, check, engine) {
   await switchBack(520);
   const afterReplacement = await section(page);
   check(`${engine}: replacing the restored block at the same height still clears a finished article`,
-    stillFits && afterReplacement.id === cleared.id && afterReplacement.top === 0,
-    JSON.stringify({ stillFits, afterReplacement }));
+    replacedBlock?.tag === 'P' && stillFits && afterReplacement.id === cleared.id && afterReplacement.top === 0,
+    JSON.stringify({ replacedBlock, stillFits, afterReplacement }));
   await resizeHeight(page, 900);
 
   // Emulate disabling the dates in the header and list without editing user settings.
@@ -549,7 +585,9 @@ export async function checkReadingNavigation(page, check, engine) {
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload({ waitUntil: 'networkidle' });
+  await waitForStream(page);
   if (!await art.count()) await page.locator('#stream .flux .flux_header').first().click();
+  await art.waitFor();
   await settle(page);
   const reload = await section(page);
   await art.evaluate(a => a.parentElement.dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true })));
