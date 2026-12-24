@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { BASE, createReporter, getOutDir, login } from './v3-test-helpers.mjs';
 import { checkFootnoteRoundTrip, checkReaderContinuity } from './v3-ui-invariants.mjs';
+import { checkReadingNavigation } from './v3-reading-navigation.mjs';
 import { checkReadingActions } from './v3-reading-actions.mjs';
 import { checkGallery } from './v3-lightbox.mjs';
 
@@ -260,6 +261,7 @@ async function runEngineSmoke(engineName, browserType) {
 
     await checkGallery(page, check, engineName);
     await checkReadingActions(page, check, engineName);
+    await checkReadingNavigation(page, check, engineName);
 
     // 4. Keyboard splitter resize (ArrowRight +24px & Home reset)
     await page.locator('#aurora-splitter').focus();

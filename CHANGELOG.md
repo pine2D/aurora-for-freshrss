@@ -12,6 +12,10 @@
 - Browse images in the same article with the on-screen arrows, arrow keys or a horizontal swipe. The preview shows the position and caption, skips linked images and small decorations, and stops at either end. Close it to return to the image you opened.
 - The desktop article toolbar adapts as you resize the reading pane. It hides the repeated timestamp first, then shortens actions to icons. Hover or use Tab to see each action’s name.
 - Choose **Focus** in the toolbar to center the current article at your FreshRSS reading width. Switch articles with `j` and `k`. Choose **Exit focus** or press Escape to restore the layout. Focus resets on reload.
+- In the desktop reading pane and focus mode, choose **Contents** to see the current section and jump to a heading. The button appears when the article has at least three visible headings.
+- A thin progress line appears above the toolbar for articles at least three screens long. Shorter articles keep the same layout.
+- Reopen an unfinished article in the same tab to resume reading, including after a refresh or a change of feed or search. The last 40 positions stay in the tab. Reaching the end clears the position.
+- Aligned icons, text and timestamps in the article toolbar on high-density displays.
 
 ## 3.1.0
 

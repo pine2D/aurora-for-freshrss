@@ -3,14 +3,14 @@
  * 1. Draggable (and keyboard/double-click adjustable) vertical splitter for zero-clone
  *    native 3-pane list width (--list-w-pref, live-clamped by CSS reserving 376px for the
  *    reading pane). Drag hot loop is rAF-coalesced with zero read-after-write reflows.
- * 2. Reset right reading pane scrollTop & hand focus to reading pane on openArticle
+ * 2. Resume the active article within a tab & hand focus to the reading pane
  *    (so PageDown / ArrowDown scroll the article instead of the left list).
  * 3. Escape & re-click toggle to close native :target dropdowns
  *    (without hiding native .dropdown-close; Escape priority: Lightbox -> :target dropdown -> Global #panel).
  * 4. Compact relative timestamps in article list rows (absolute short dates extract
  *    host ISO calendar fields while keeping full exact dates in `aria-label` / `title`
  *    and in the reading pane header/footer).
- * 5. Adaptive actions and temporary focus reading in the folded desktop stream.
+ * 5. Adaptive actions, temporary focus, section navigation and long-article progress.
  * 6. Progressive article enhancements: top-level .table-wrapper, code-block one-click copy
  *    button (with non-secure HTTP fallback), standalone image zoom lightbox, and Global
  *    #overlay / #panel modal keyboard focus loop + background `inert` isolation.
@@ -1428,27 +1428,288 @@
     return ['Focus', 'Exit focus', 'Focus reading', 'Exit focus reading', 'Original', 'Mark as read', 'Mark as unread', 'Add to favourites', 'Remove from favourites'];
   }
 
-  function setReadingFocus(on) {
-    if (!reading) return;
-    const art = reading.article;
-    // Track a point in the visible paragraph or illustration across reflow.
-    // At either end, stay pinned there even if wrapping changes the page count.
-    const top = art.scrollTop;
-    const end = top + art.clientHeight >= art.scrollHeight - 1;
-    const box = art.getBoundingClientRect();
+  // Track a point in the visible block. The same point works across changes
+  // in line wrapping, including a switch between the list and focus layouts.
+  function readingPoint(article) {
+    const box = article.getBoundingClientRect();
     const y = box.top + 40;
     const hit = document.elementFromPoint(box.left + box.width / 2, y);
     const anchor = hit && hit.closest('p, li, h1, h2, h3, h4, h5, h6, table, pre, figure, img, blockquote, details');
-    const node = anchor && art.contains(anchor) ? anchor : art.querySelector(':scope > .content');
-    const before = node && node.getBoundingClientRect();
+    const content = article.querySelector(':scope > .content');
+    const node = anchor && content && content.contains(anchor) ? anchor : content;
+    const rect = node && node.getBoundingClientRect();
+    if (rect && rect.height) return { node, fraction: (y - rect.top) / rect.height };
+    return null;
+  }
+
+  function scrollToPoint(article, point) {
+    const rect = point.node.getBoundingClientRect();
+    article.scrollTop += rect.top + point.fraction * rect.height - article.getBoundingClientRect().top - 40;
+  }
+
+  function setReadingFocus(on) {
+    if (!reading) return;
+    const art = reading.article;
+    const top = art.scrollTop;
+    const end = top + art.clientHeight >= art.scrollHeight - 1;
+    const point = readingPoint(art);
     document.body.classList.toggle('aurora-focus', on);
     reading.refresh();
     if (top < 1) art.scrollTop = 0;
     else if (end) art.scrollTop = art.scrollHeight;
-    else if (before && before.height) {
-      const after = node.getBoundingClientRect();
-      art.scrollTop += after.top + (y - before.top) * after.height / before.height - y;
+    else if (point) scrollToPoint(art, point);
+  }
+
+  // Keep at most 40 positions per FreshRSS installation in this tab. Do not
+  // store article text or URLs. Only persist on article switch or page hide.
+  function readingHistory(article) {
+    const key = 'aurora_v3_positions:' + location.pathname;
+    const entry = article.parentElement.dataset.entry;
+    function records() {
+      const list = JSON.parse(sessionStorage.getItem(key) || '[]');
+      return Array.isArray(list) ? list.filter(item => item && typeof item.entry === 'string') : [];
     }
+    let pending = null;
+    let point = null;
+    let top = 0;
+    let dirty = false;
+    if (entry) {
+      try {
+        const saved = records().find(item => item.entry === entry);
+        if (saved && Number.isFinite(saved.top)) {
+          const path = saved.path;
+          const node = Array.isArray(path) && path.every(Number.isInteger) &&
+            path.reduce((el, index) => el && el.children[index], article);
+          if (node && node.tagName === saved.tag && node.offsetHeight && Number.isFinite(saved.fraction)) {
+            pending = { node, fraction: saved.fraction };
+          } else {
+            article.scrollTop = saved.top;
+          }
+          top = article.scrollTop;
+        }
+      } catch (_) { /* Storage unavailable or invalid. Start at the top. */ }
+    }
+
+    function restore() {
+      if (!pending) return;
+      // A late image may move the block. Never reuse its former position
+      // after a feed extension has replaced that part of the article.
+      if (!article.contains(pending.node) || !pending.node.offsetHeight || article.scrollTop !== top) {
+        pending = null;
+        return;
+      }
+      scrollToPoint(article, pending);
+      top = article.scrollTop;
+    }
+
+    function track(max) {
+      // Keep correcting for late media until the reader moves away.
+      if (!entry || top === article.scrollTop) return;
+      pending = null;
+      dirty = true;
+      top = article.scrollTop;
+      point = top > 1 && top < max - 1 ? readingPoint(article) : null;
+    }
+
+    function save() {
+      if (!entry || !dirty) return;
+      try {
+        const list = records().filter(item => item.entry !== entry);
+        if (point && article.contains(point.node)) {
+          const path = [];
+          for (let el = point.node; el !== article; el = el.parentElement) {
+            path.unshift(Array.prototype.indexOf.call(el.parentElement.children, el));
+          }
+          list.push({ entry, top, path, tag: point.node.tagName, fraction: point.fraction });
+        }
+        if (list.length) sessionStorage.setItem(key, JSON.stringify(list.slice(-40)));
+        else sessionStorage.removeItem(key);
+        dirty = false;
+      } catch (_) { /* Optional storage can be blocked or full. */ }
+    }
+    return { track, restore, save };
+  }
+
+  function readingAction(kind) {
+    const item = document.createElement('li');
+    item.className = 'item aurora-' + kind + '-item';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'aurora-reading-toggle aurora-' + kind + '-toggle';
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 20 20');
+    icon.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(icon.namespaceURI, 'path');
+    icon.appendChild(path);
+    const caption = document.createElement('span');
+    button.append(icon, caption);
+    item.appendChild(button);
+    // Native Space / Enter must not bubble to FreshRSS's open-website shortcut.
+    item.addEventListener('keydown', function (ev) {
+      if (ev.key === ' ' || ev.key === 'Enter') ev.stopPropagation();
+    });
+    return { item, button, caption, path };
+  }
+
+  // A disclosure, not a second article view. Keep direct references to the
+  // host headings, including duplicate titles and headings without IDs.
+  function articleOutline(article, before) {
+    const { item, button, caption, path } = readingAction('toc');
+    const lang = getDocLang();
+    const zh = lang.startsWith('zh');
+    caption.textContent = zh ? (isZhHantLang(lang) ? '目錄' : '目录') : 'Contents';
+    button.title = zh ? '文章' + caption.textContent : 'Table of contents';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-expanded', 'false');
+    path.setAttribute('d', 'M3 5h.5M7 5h10M3 10h.5M7 10h10M3 15h.5M7 15h10');
+    const panel = document.createElement('nav');
+    panel.id = 'aurora-toc';
+    panel.setAttribute('aria-label', button.title);
+    panel.hidden = true;
+    button.setAttribute('aria-controls', panel.id);
+    const title = document.createElement('strong');
+    title.textContent = button.title;
+    const list = document.createElement('div');
+    panel.append(title, list);
+    item.appendChild(panel);
+    let headings = [];
+    let current = -1;
+
+    function close(returnFocus) {
+      if (panel.hidden) return false;
+      panel.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside, true);
+      if (returnFocus) button.focus({ preventScroll: true });
+      return true;
+    }
+
+    function outside(ev) {
+      if (!item.contains(ev.target)) close(false);
+    }
+
+    function collect() {
+      const visible = Array.from(article.querySelectorAll('.text :is(h1,h2,h3,h4,h5,h6)')).filter(h =>
+        h.textContent.trim() && !h.closest('[hidden], [aria-hidden="true"], [inert]') &&
+        h.offsetHeight && getComputedStyle(h).visibility === 'visible' && h.innerText.trim());
+      if (visible.length < 3) {
+        close(false);
+        item.remove();
+      } else if (!item.isConnected) before.before(item);
+      if (!panel.hidden && (visible.length !== headings.length || visible.some((h, i) => h !== headings[i]))) close(false);
+      headings = visible;
+    }
+
+    function highlight() {
+      if (panel.hidden) return;
+      const edge = article.getBoundingClientRect().top + 40;
+      let index = 0;
+      for (let i = 0; i < headings.length; i++) {
+        if (headings[i].getBoundingClientRect().top > edge) break;
+        index = i;
+      }
+      if (article.scrollTop > 0 && article.scrollTop + article.clientHeight >= article.scrollHeight - 1) {
+        index = headings.length - 1;
+      }
+      if (index === current) return;
+      if (current >= 0) list.children[current].removeAttribute('aria-current');
+      current = index;
+      list.children[index].setAttribute('aria-current', 'location');
+    }
+
+    button.addEventListener('click', function () {
+      if (close(false)) return;
+      collect();
+      if (!item.isConnected) return;
+      const levels = headings.map(h => Number(h.tagName[1]));
+      const base = Math.min(...levels);
+      list.replaceChildren();
+      headings.forEach(function (heading, i) {
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.dir = 'auto';
+        jump.textContent = heading.innerText.trim().replace(/\s+/g, ' ');
+        jump.title = jump.textContent;
+        jump.style.paddingInlineStart = (12 + Math.min(levels[i] - base, 3) * 14) + 'px';
+        jump.addEventListener('click', function () {
+          close(false);
+          article.scrollTop += heading.getBoundingClientRect().top - article.getBoundingClientRect().top - 20;
+          article.focus({ preventScroll: true });
+        });
+        list.appendChild(jump);
+      });
+      button.setAttribute('aria-expanded', 'true');
+      panel.hidden = false;
+      current = -1;
+      highlight();
+      const selected = list.children[current];
+      selected.focus({ preventScroll: true });
+      ensureVisibleInScrollContainer(selected, list);
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('focusin', outside, true);
+    });
+
+    list.addEventListener('keydown', function (ev) {
+      const actions = list.children;
+      const i = Array.prototype.indexOf.call(actions, ev.target);
+      const next = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: actions.length - 1 }[ev.key];
+      if (typeof next !== 'number') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const target = actions[Math.max(0, Math.min(next, actions.length - 1))];
+      target.focus({ preventScroll: true });
+      ensureVisibleInScrollContainer(target, list);
+    });
+    return { item, button, close, collect, highlight };
+  }
+
+  function mountReadingProgress(article, footer, outline) {
+    const content = article.querySelector(':scope > .content .text');
+    const history = readingHistory(article);
+    const line = document.createElement('div');
+    line.className = 'aurora-reading-progress';
+    line.setAttribute('aria-hidden', 'true');
+    footer.appendChild(line);
+    let max = 0;
+    function scroll() {
+      const top = article.scrollTop;
+      history.track(max);
+      outline.highlight();
+      if (!line.hidden) line.style.transform = 'scaleX(' + Math.max(0, Math.min(1, top / max)) + ')';
+    }
+    function sync(initial = false) {
+      const height = article.clientHeight;
+      if (!height) return;
+      if (!initial) outline.collect();
+      max = article.scrollHeight - height;
+      line.hidden = max < 2 * height;
+      history.restore();
+      scroll();
+    }
+    let frame = 0;
+    const observer = new ResizeObserver(function () {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => sync());
+    });
+    observer.observe(article);
+    if (content) observer.observe(content);
+    observer.observe(footer);
+    article.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('pagehide', history.save);
+    return {
+      sync,
+      remove() {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        article.removeEventListener('scroll', scroll);
+        window.removeEventListener('pagehide', history.save);
+        history.save();
+        outline.close(false);
+        outline.item.remove();
+        line.remove();
+      },
+    };
   }
 
   function mountReadingActions(article, bar) {
@@ -1459,27 +1720,14 @@
     original.textContent = labels[4];
     if (link) link.appendChild(original);
 
-    const item = document.createElement('li');
-    item.className = 'item aurora-focus-item';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'aurora-focus-toggle';
-    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    icon.setAttribute('viewBox', '0 0 20 20');
-    icon.setAttribute('aria-hidden', 'true');
-    const corners = document.createElementNS(icon.namespaceURI, 'path');
-    icon.appendChild(corners);
-    const caption = document.createElement('span');
-    button.append(icon, caption);
-    item.appendChild(button);
+    const { item, button, caption, path: corners } = readingAction('focus');
     bar.insertBefore(item, link ? link.parentElement : null);
+    const outline = articleOutline(article, item);
+    outline.collect();
     bar.classList.add('aurora-actions');
     bar.parentElement.classList.add('aurora-action-bar');
     button.addEventListener('click', function () {
       setReadingFocus(!document.body.classList.contains('aurora-focus'));
-    });
-    button.addEventListener('keydown', function (ev) {
-      if (ev.key === ' ' || ev.key === 'Enter') ev.stopPropagation();
     });
 
     const saved = new Map();
@@ -1542,7 +1790,7 @@
       delete bar.dataset.auroraDensity;
       actions = new Map();
       for (const li of bar.children) {
-        const control = li.querySelector(':scope > a, :scope > .dropdown > .dropdown-toggle, :scope > .aurora-focus-toggle');
+        const control = li.querySelector(':scope > a, :scope > .dropdown > .dropdown-toggle, :scope > .aurora-reading-toggle');
         if (!control) continue;
         control.classList.remove('aurora-compact');
         if (li.classList.contains('mark-previous-as-read')) {
@@ -1552,9 +1800,9 @@
           name(control, control.textContent.trim());
         } else if (li.matches('.manage, .labels, .tags, .share, .link')) {
           name(control, control.getAttribute('aria-label') || control.title || control.textContent.trim());
-        } else if (control !== button) continue;
+        } else if (control !== button && control !== outline.button) continue;
         if (!control.title || !control.querySelector(':scope > img.icon, :scope > svg')) continue;
-        const level = control === button || control === link ? 4 :
+        const level = control === button || control === outline.button || control === link ? 4 :
           li.matches('.labels, .tags, .share') ? 2 : 3;
         actions.set(li, { control, level });
       }
@@ -1583,9 +1831,12 @@
     });
     resize.observe(bar);
     refresh();
+    const progress = mountReadingProgress(article, bar.parentElement, outline);
+    progress.sync(true);
 
     function remove() {
       changes.disconnect();
+      progress.remove();
       resize.disconnect();
       cancelAnimationFrame(frame);
       for (const [control, values] of saved) {
@@ -1601,27 +1852,30 @@
       if (bar.parentElement) bar.parentElement.classList.remove('aurora-action-bar');
       delete bar.dataset.auroraDensity;
     }
-    return { article, refresh, remove };
+    return { article, refresh, remove, closeOutline: outline.close, sync: progress.sync };
   }
 
   function syncReadingActions() {
     const article = typeof ResizeObserver === 'function' && typeof MutationObserver === 'function' &&
       readingDesktop.matches && isZeroClone3PaneContext() &&
       document.querySelector('#stream .flux.current.active > article.flux_content');
-    if (reading && reading.article === article) return;
+    if (reading && reading.article === article) {
+      reading.sync();
+      return;
+    }
     if (reading) reading.remove();
     const bar = article && article.querySelector(':scope > footer > ul.horizontal-list.bottom');
     reading = bar ? mountReadingActions(article, bar) : null;
     if (!reading) document.body.classList.remove('aurora-focus');
   }
 
-  // Reset right-pane scroll, enhance tables/code blocks lazily, & hand keyboard scroll focus to the fixed reading pane
+  // FreshRSS can re-dispatch this event to enhance an already open article.
   document.addEventListener('freshrss:openArticle', function (ev) {
     closeLightbox(true);
     const content = ev.target && ev.target.querySelector && ev.target.querySelector('article.flux_content');
     if (!content) return;
     enhanceArticleContent(content);
-    content.scrollTop = 0;
+    if (!reading || reading.article !== content) content.scrollTop = 0;
     syncReadingActions();
 
     if (window.innerWidth <= 840 || !isZeroClone3PaneContext()) return;
@@ -1860,7 +2114,7 @@
 
   // Unified modal/overlay keyboard capture hierarchy:
   //   1. Image Lightbox (#aurora-lightbox) traps Tab, blocks background shortcuts, and closes first on Escape
-  //   2. Open :target dropdown closes second on Escape (before Global view dismisses #panel)
+  //   2. Close the contents list or native :target dropdown before leaving focus.
   //   3. Global #panel closes last via FreshRSS global_view.js bubble listener
   document.addEventListener('keydown', function (ev) {
     if (isLightboxOpen()) {
@@ -1906,7 +2160,10 @@
     }
 
     if (ev.key !== 'Escape') return;
-    if (openDropdownWrapper()) {
+    if (reading && reading.closeOutline(true)) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    } else if (openDropdownWrapper()) {
       ev.stopImmediatePropagation();
       location.hash = '#close';
     } else if (reading && document.body.classList.contains('aurora-focus') &&

@@ -1610,6 +1610,24 @@
     inset-inline-end: auto;
   }
 
+  /* Fractional and HiDPI text rasterization puts 12px label ink ~1px
+   * high. At 1x the labels already snap to the icon centre. Include the
+   * extension's anonymous text, without moving the icon or hit area. */
+  @media screen and (resolution > 1dppx) {
+    article.flux_content > footer > ul.horizontal-list.bottom > li.item > a,
+    article.flux_content > footer > ul.horizontal-list.bottom > li.item > .dropdown > .dropdown-toggle,
+    article.flux_content > footer > ul.horizontal-list.bottom > li.item > .aurora-reading-toggle,
+    article.flux_content > footer > ul.horizontal-list.bottom > li.item.date > time {
+      padding-block: 2px 0;
+      line-height: 16px;
+    }
+
+    article.flux_content > footer > ul.horizontal-list.bottom > li.item > :is(a, .aurora-reading-toggle) > :is(img.icon, svg),
+    article.flux_content > footer > ul.horizontal-list.bottom > li.item > .dropdown > .dropdown-toggle > img.icon {
+      margin-block: -2px 0;
+    }
+  }
+
   /* Folded desktop reading only. Keep the host footer and its :target menus
    * in place, including extensions that add their own controls after open. */
   @media screen and (min-width: 841px) {
@@ -1619,6 +1637,7 @@
 
     article.flux_content > footer > ul.bottom.aurora-actions {
       --action-size: 34px;
+      position: relative;
       gap: 4px;
       margin-inline: auto;
     }
@@ -1640,7 +1659,7 @@
       margin-left: auto;
     }
 
-    article.flux_content > footer > ul.bottom.aurora-actions > li.item > :is(a, .aurora-focus-toggle),
+    article.flux_content > footer > ul.bottom.aurora-actions > li.item > :is(a, .aurora-reading-toggle),
     article.flux_content > footer > ul.bottom.aurora-actions > li.item > .dropdown > .dropdown-toggle {
       display: inline-flex;
       position: relative;
@@ -1649,12 +1668,98 @@
       gap: 5px;
       min-width: var(--action-size);
       height: 32px;
-      padding-inline: 9px;
+      padding-inline: 8px;
       white-space: nowrap;
       font-size: 12px;
     }
 
-    .aurora-focus-toggle {
+    .aurora-actions.aurora-no-date > .aurora-toc-item {
+      margin-left: auto;
+    }
+
+    .aurora-actions.aurora-no-date > .aurora-toc-item + .aurora-focus-item {
+      margin-left: 0;
+    }
+
+    article.flux_content > footer > ul.bottom.aurora-actions[data-aurora-density="4"] {
+      column-gap: 3px;
+    }
+
+    .aurora-reading-progress {
+      position: absolute;
+      inset: -1px 0 auto;
+      height: 2px;
+      background: var(--accent-solid);
+      pointer-events: none;
+      transform-origin: left;
+    }
+
+    #aurora-toc {
+      position: absolute;
+      inset: auto 0 calc(100% + 10px) auto;
+      width: min(380px, 100%);
+      max-height: min(400px, 55dvh);
+      display: flex;
+      flex-direction: column;
+      padding: 6px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-pop);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: var(--fs-ui);
+      white-space: normal;
+      z-index: 2;
+    }
+
+    #aurora-toc > strong {
+      padding: 8px 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    #aurora-toc > div {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 5px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    #aurora-toc button {
+      display: block;
+      width: 100%;
+      border: 0;
+      border-radius: var(--r-md);
+      padding: 9px 12px;
+      color: inherit;
+      background: transparent;
+      text-align: start;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+      font: inherit;
+      line-height: 1.5;
+    }
+
+    #aurora-toc button:hover {
+      background: var(--bg-hover);
+    }
+
+    #aurora-toc [aria-current],
+    .aurora-toc-toggle[aria-expanded="true"] {
+      color: var(--accent-text);
+      background: var(--bg-active);
+    }
+
+    #aurora-toc [aria-current] {
+      box-shadow: inset 3px 0 var(--accent-solid);
+      font-weight: 600;
+    }
+
+    #aurora-toc button:focus-visible {
+      outline-offset: -2px;
+    }
+
+    .aurora-reading-toggle {
       color: var(--text-secondary);
       background: transparent;
       border: 0;
@@ -1663,9 +1768,9 @@
       font-weight: 500;
     }
 
-    .aurora-focus-toggle svg {
-      width: 17px;
-      height: 17px;
+    .aurora-reading-toggle svg {
+      width: 16px;
+      height: 16px;
       fill: none;
       stroke: currentColor;
       stroke-width: 1.7;
@@ -1673,7 +1778,7 @@
       stroke-linecap: round;
     }
 
-    .aurora-focus-toggle:hover {
+    .aurora-reading-toggle:hover {
       color: var(--text-primary);
       background: var(--bg-hover);
     }
@@ -1712,12 +1817,22 @@
       pointer-events: none;
     }
 
-    .aurora-actions > :is(.aurora-focus-item, .link, .mark-previous-as-read) > [title]:focus-visible::after {
+    .aurora-actions > :is(.aurora-focus-item, .aurora-toc-item, .link, .mark-previous-as-read) > [title]:focus-visible::after {
       left: auto;
       right: 0;
     }
 
     @media (forced-colors: active) {
+      .aurora-reading-progress {
+        background: Highlight;
+        forced-color-adjust: none;
+      }
+
+      #aurora-toc [aria-current] {
+        border-inline-start: 3px solid Highlight;
+      }
+
+      .aurora-toc-toggle[aria-expanded="true"],
       .aurora-focus-toggle[aria-pressed="true"],
       .aurora-actions :focus-visible::after {
         outline: 1px solid ButtonText;

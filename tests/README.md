@@ -67,7 +67,7 @@ After a reset, choose all articles (including read items) and search for **精�
 - **在江边，等清晨的第一班船** includes mixed Chinese and English text, nested lists, a quotation, an attachment and a footnote with a return link. Expand the second disclosure to check heading levels and a portrait video poster. The player has no media source.
 - **江岸观察手记，从渡口到灯塔** includes a landscape, a 1000 × 3000 route map and a square image. Only those three belong in the gallery. A small decoration and linked cover follow them. Source illustrations live in `tests/sandbox/fixtures/`.
 
-Use the first long article for wide tables, code, the sticky toolbar and keyboard navigation. The sixth article has 13 tags. Browser tests also simulate transient states such as late image loads and extra extension actions without modifying the stored entries.
+Use the first long article for wide tables, code, the sticky toolbar and keyboard navigation. It has four sections. Jump to the third, press `j` then `k`, and reopen the same article from search to check the restored position. The first river story has two visible headings until the appendix opens, when six headings should be available. `tests/v3-reading-navigation.mjs` also checks the rendered toolbar pixels at 1× and 2× and exercises unavailable session storage. The sixth article has 13 tags. Browser tests also simulate transient states such as late image loads and extra extension actions without modifying the stored entries.
 
 Environment overrides for `sandbox:*` and `verify:*`:
 - `V3_TEST_PORT` (default `18082`), `V3_TEST_URL` (default `http://127.0.0.1:18082`)

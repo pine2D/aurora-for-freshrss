@@ -9,6 +9,7 @@
  *  - Advanced Search form, Search results, Tag management + #slider edit drawer
  *  - Desktop (1440x900) + Mobile (375x812) light/dark + interactive invariants
  */
+import { checkActionAlignment, checkReadingEdges, checkReadingNavigation } from './v3-reading-navigation.mjs';
 import { checkReadingActions, checkReadingFallbacks } from './v3-reading-actions.mjs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -279,6 +280,18 @@ async function main() {
     await page.waitForTimeout(100);
 
     await checkReadingFallbacks(page, check);
+    await checkActionAlignment(page, check);
+    await checkReadingNavigation(page, check, 'Chromium');
+    await checkReadingEdges(page, check);
+
+    const hd = await browser.newContext({ viewport: { width: 1680, height: 900 }, deviceScaleFactor: 2 });
+    try {
+      const hdPage = await hd.newPage();
+      await login(hdPage);
+      await checkActionAlignment(hdPage, check);
+    } finally {
+      await hd.close();
+    }
 
     // =========================================================================
     // 2. Global View (1440x900) + #overlay/#panel + 2-Step Escape Hierarchy
