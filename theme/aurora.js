@@ -1561,7 +1561,9 @@
           if (node && node.tagName === saved.tag && node.offsetHeight && Number.isFinite(saved.fraction)) {
             pending = { node, fraction: saved.fraction, gap: Number.isFinite(saved.gap) ? saved.gap : 0 };
           } else {
-            article.scrollTop = saved.top;
+            // Keep the pixel fallback too: the initial layout can fit on
+            // one screen until the images have loaded.
+            pending = { top: saved.top };
           }
           top = article.scrollTop;
         }
@@ -1572,11 +1574,13 @@
       if (!pending) return;
       // A late image may move the block. Never reuse its former position
       // after a feed extension has replaced that part of the article.
-      if (!article.contains(pending.node) || !pending.node.offsetHeight || article.scrollTop !== top) {
+      if (article.scrollTop !== top ||
+          (pending.node && (!article.contains(pending.node) || !pending.node.offsetHeight))) {
         pending = null;
         return;
       }
-      scrollToPoint(article, pending);
+      if (pending.node) scrollToPoint(article, pending);
+      else article.scrollTop = pending.top;
       top = article.scrollTop;
     }
 
@@ -1601,8 +1605,8 @@
       // A restored block or pixel offset can land at the end without another
       // scroll. Decide on exit using the last visible range: late content may
       // still extend it, and the host may already have hidden this article.
-      const atEnd = lastMax > 1 && top >= lastMax - 1;
-      if (!entry || (!dirty && !atEnd)) return;
+      const restoredEnd = pending && lastMax !== null && top >= lastMax - 1;
+      if (!entry || (!dirty && !restoredEnd)) return;
       try {
         const list = records().filter(item => item.entry !== entry);
         if (point && article.contains(point.node)) {

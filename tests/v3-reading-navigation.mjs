@@ -28,17 +28,18 @@ async function section(page) {
   });
 }
 
+async function resizeHeight(page, height) {
+  await page.setViewportSize({ width: 1024, height });
+  await settle(page);
+}
+
 async function checkRestoredEnd(page, check, engine) {
   const art = page.locator(active);
   const key = async name => { await page.keyboard.press(name); await settle(page); };
-  const resize = async height => {
-    await page.setViewportSize({ width: 1024, height });
-    await settle(page);
-  };
   // Increase the height while the other article is open. Scrolling after
   // restoration would mark the position dirty and hide a missed cleanup.
   for (const mode of ['block', 'pixel fallback']) {
-    await resize(690);
+    await resizeHeight(page, 690);
     await art.evaluate(a => { a.scrollTop = a.scrollHeight - a.clientHeight - 90; });
     await settle(page);
     const near = await section(page);
@@ -51,7 +52,7 @@ async function checkRestoredEnd(page, check, engine) {
         sessionStorage.setItem(key, JSON.stringify(list));
       }, [positions, near.id]);
     }
-    await resize(900);
+    await resizeHeight(page, 900);
     await key('k');
     const clamped = await section(page);
     await key('j');
@@ -67,10 +68,11 @@ async function checkRestoredEnd(page, check, engine) {
 async function checkArticleChanges(page, check, engine) {
   const art = page.locator(active);
   const focus = art.locator('.aurora-focus-toggle');
-  const switchBack = async () => {
+  const switchBack = async height => {
     await page.keyboard.press('j');
     await settle(page);
     const other = await section(page);
+    if (height) await resizeHeight(page, height);
     await page.keyboard.press('k');
     await settle(page);
     return other.id;
@@ -168,6 +170,28 @@ async function checkArticleChanges(page, check, engine) {
   check(`${engine}: collapsing to the restored offset clears the finished article without a scroll event`,
     end.top === limit && end.ratio === 1 && restart.id === end.id && restart.top === 0,
     JSON.stringify({ limit, end, restart }));
+
+  // If the whole article fits, a stale position is only visible when we
+  // return to the smaller window. Try both temporary and final resizes.
+  await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    text.innerHTML = '<p>First</p><p>Last</p>';
+    text.firstElementChild.style.height = '620px';
+  });
+  await resizeHeight(page, 520);
+  await art.evaluate(a => { a.scrollTop = 250; });
+  await settle(page);
+  await switchBack(1240);
+  const fits = await art.evaluate(a => a.scrollHeight === a.clientHeight);
+  await resizeHeight(page, 520);
+  const temporary = await section(page);
+  await switchBack(1240);
+  await switchBack(520);
+  const cleared = await section(page);
+  check(`${engine}: a one-screen restore clears only if the article still fits on exit`,
+    fits && Math.abs(temporary.top - 250) < 2 && cleared.id === temporary.id && cleared.top === 0,
+    JSON.stringify({ fits, temporary, cleared }));
+  await resizeHeight(page, 900);
 
   // Emulate disabling the dates in the header and list without editing user settings.
   await art.evaluate(a => {
