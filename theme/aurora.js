@@ -1327,7 +1327,11 @@
       // Consume activation of our old button even if it just became too small.
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      if (!isEligibleLightboxImage(img)) commitZoomableImageState(img, false);
+      // Restart observation when measuring between frames. If the image
+      // grows back to its last reported size before delivery, a continuous
+      // observer sees no change and leaves a working button out of Tab order.
+      if (imageSizes) imageSizes.unobserve(img);
+      if (!isEligibleLightboxImage(img, true)) commitZoomableImageState(img, false);
       else if (!ev.repeat) openLightbox(img);
     }, true);
   }

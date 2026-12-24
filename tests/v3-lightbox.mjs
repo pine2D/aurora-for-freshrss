@@ -68,6 +68,22 @@ async function checkResponsiveImage(page, check, engine) {
   check(`${engine}: a thumbnail that grows with its parent gains a working Tab stop`,
     large.width >= 48 && large.active && large.focused && large.cursor === 'zoom-in', JSON.stringify(large));
 
+  // Shrink, activate, then restore the exact previous size in one task.
+  // No intermediate resize notification can rescue stale control attributes.
+  const suppressed = await img.evaluate(el => {
+    el.parentElement.style.width = '24px';
+    const key = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    el.dispatchEvent(key);
+    const retired = key.defaultPrevented && el.tabIndex === -1 && el.getAttribute('role') === 'img';
+    el.parentElement.style.width = '10%';
+    return retired;
+  });
+  await settle();
+  const rebound = await inspect();
+  check(`${engine}: an image restored before the next paint regains its focused button and Tab stop`,
+    suppressed && rebound.active && rebound.focused && rebound.width === large.width
+    && !await page.locator('#aurora-lightbox').isVisible(), JSON.stringify({ suppressed, rebound }));
+
   // Put this check on a known large image even if the previous assertion failed.
   // Resize during capture so the key reaches Aurora before ResizeObserver runs.
   await img.evaluate(el => {
