@@ -1458,6 +1458,7 @@
     if (top < 1) art.scrollTop = 0;
     else if (end) art.scrollTop = art.scrollHeight;
     else if (point) scrollToPoint(art, point);
+    reading.sync();
   }
 
   // Keep at most 40 positions per FreshRSS installation in this tab. Do not
@@ -1472,6 +1473,7 @@
     let pending = null;
     let point = null;
     let top = 0;
+    let lastMax = null;
     let dirty = false;
     if (entry) {
       try {
@@ -1503,8 +1505,13 @@
     }
 
     function track(max) {
-      // Keep correcting for late media until the reader moves away.
-      if (!entry || top === article.scrollTop) return;
+      if (!entry) return;
+      // Native scroll anchoring can fire before resize delivers the new end.
+      // Reclassify the same offset, but leave a pending restoration in charge
+      // until the reader moves away.
+      const resized = lastMax !== null && lastMax !== max;
+      lastMax = max;
+      if (top === article.scrollTop && (!resized || pending)) return;
       pending = null;
       dirty = true;
       top = article.scrollTop;
@@ -1622,6 +1629,8 @@
       if (close(false)) return;
       collect();
       if (!item.isConnected) return;
+      // Tab can reach Contents while a native :target menu is still open.
+      if (openDropdownWrapper()) location.replace('#close');
       const levels = headings.map(h => Number(h.tagName[1]));
       const base = Math.min(...levels);
       list.replaceChildren();
@@ -1848,6 +1857,7 @@
       }
       item.remove();
       original.remove();
+      if (bar.contains(adjustedDropdownMenu)) resetAdjustedDropdownPosition();
       bar.classList.remove('aurora-actions', 'aurora-no-date');
       if (bar.parentElement) bar.parentElement.classList.remove('aurora-action-bar');
       delete bar.dataset.auroraDensity;
@@ -2015,10 +2025,11 @@
     resetAdjustedDropdownPosition();
     const wrapper = openDropdownWrapper();
     if (!wrapper) return;
+    if (reading) reading.closeOutline(false);
     const menu = wrapper.querySelector(':scope > .dropdown-menu');
     if (!menu) return;
 
-    if (wrapper.closest('.aurora-actions')) {
+    if (readingDesktop.matches && wrapper.closest('.aurora-actions')) {
       const bounds = getDropdownClipBounds(wrapper);
       const toggle = wrapper.getBoundingClientRect();
       menu.style.maxWidth = Math.floor(bounds.right - bounds.left) + 'px';

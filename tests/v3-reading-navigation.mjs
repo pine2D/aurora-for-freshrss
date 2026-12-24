@@ -28,7 +28,99 @@ async function section(page) {
   });
 }
 
+async function checkReadingTransitions(page, check, engine) {
+  const art = page.locator(active);
+  const footer = art.locator(':scope > footer');
+  const size = async width => {
+    await page.setViewportSize({ width, height: 900 });
+    await settle(page);
+  };
+  const key = async name => { await page.keyboard.press(name); await settle(page); };
+  const hits = controls => controls.evaluateAll(nodes => nodes.filter(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }).length);
+
+  await size(1024);
+  await openFirst(page);
+  const share = footer.locator('.share .dropdown-toggle');
+  const menu = footer.locator('.share .dropdown-menu');
+  const toc = footer.locator('.aurora-toc-toggle');
+  await share.press('Enter');
+  await menu.waitFor();
+  const length = await page.evaluate(() => history.length);
+  for (let i = 0; i < 16 && !await toc.evaluate(el => el === document.activeElement); i++) {
+    await page.keyboard.press('Tab');
+  }
+  const reached = await toc.evaluate(el => el === document.activeElement);
+  if (reached) await key('Enter');
+  const buttons = await hits(footer.locator('#aurora-toc button'));
+  check(`${engine}: tabbing from Share to Contents leaves all four section buttons clickable without adding history`,
+    reached && buttons === 4 && await menu.isHidden() && await page.evaluate(() => history.length) === length,
+    JSON.stringify({ reached, buttons }));
+  await key('Escape');
+  if (await menu.isVisible()) await key('Escape');
+  await toc.press('Enter');
+  await share.evaluate(el => el.click());
+  await menu.waitFor();
+  await settle(page);
+  check(`${engine}: a native dropdown opened without moving focus also dismisses Contents`,
+    await footer.locator('#aurora-toc').isHidden() && await toc.getAttribute('aria-expanded') === 'false');
+  await key('Escape');
+  if (await menu.isVisible()) await key('Escape');
+
+  await page.locator('#stream .flux .flux_header').nth(5).click();
+  await footer.locator('.tags .dropdown-toggle').click();
+  const tags = footer.locator('.tags .dropdown-menu');
+  await tags.waitFor();
+  await settle(page);
+  await size(375);
+  const small = await hits(tags.locator('a'));
+  await key('Escape');
+  await footer.locator('.tags .dropdown-toggle').click();
+  await tags.waitFor();
+  await size(740);
+  const wide = await tags.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { left: rect.left, right: document.documentElement.clientWidth - rect.right, max: el.style.maxWidth };
+  });
+  check(`${engine}: open desktop tag menu follows the mobile viewport across 840px and on reopening`,
+    small === 13 && wide.left === 10 && wide.right === 10 && !wide.max && await hits(tags.locator('a')) === 13,
+    JSON.stringify({ small, wide }));
+  await key('Escape');
+
+  await size(1024);
+  await openFirst(page, '&search=' + encodeURIComponent('精读样文'));
+  await key('j');
+  await art.evaluate(async a => {
+    await Promise.all([...a.querySelectorAll('.text figure img')].map(img => img.decode()));
+    a.scrollTop = (a.scrollHeight - a.clientHeight) * 0.7;
+  });
+  await settle(page);
+  await footer.locator('.aurora-focus-toggle').click();
+  await settle(page);
+  const mid = await section(page);
+  await key('k');
+  const previous = await section(page);
+  await key('j');
+  const resumed = await section(page);
+  check(`${engine}: entering focus and switching articles preserves the map reading position`,
+    mid.ratio > 0.3 && mid.ratio < 0.95 && previous.id !== mid.id && resumed.id === mid.id &&
+    Math.abs(resumed.top - mid.top) < 3, JSON.stringify({ mid, previous, resumed }));
+  await art.evaluate(a => { a.scrollTop = a.scrollHeight; });
+  await settle(page);
+  await key('Escape');
+  const end = await section(page);
+  await key('k');
+  await key('j');
+  const restart = await section(page);
+  check(`${engine}: exiting focus at the end clears the saved position after the layout shrinks`,
+    end.ratio > 0.999 && restart.id === mid.id && restart.top === 0, JSON.stringify({ end, restart }));
+  await size(1440);
+}
+
 export async function checkReadingNavigation(page, check, engine) {
+  await checkReadingTransitions(page, check, engine);
   const art = page.locator(active);
   const toggle = art.locator('.aurora-toc-toggle');
   const panel = art.locator('#aurora-toc');
@@ -111,6 +203,26 @@ export async function checkReadingNavigation(page, check, engine) {
   const restart = await section(page);
   check(`${engine}: full progress clears the saved location so completed articles reopen at the top`,
     Math.abs(end.bar - 1) < 0.002 && restart.top === 0 && restart.bar === 0, JSON.stringify({ end, restart }));
+
+  // Keep native scroll anchoring enabled. A late picture can move scrollTop
+  // beyond the old end before the next ResizeObserver delivery.
+  await art.evaluate(a => { a.scrollTop = a.scrollHeight - a.clientHeight - 180; });
+  await settle(page);
+  await art.evaluate(async a => {
+    const img = new Image();
+    img.id = 'anchored-picture';
+    img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="520"/>');
+    await img.decode();
+    a.querySelector('.text > p').appendChild(img);
+  });
+  await settle(page);
+  const grown = await section(page);
+  await key('j');
+  await key('k');
+  const saved = await section(page);
+  check(`${engine}: late media with native scroll anchoring retains an unfinished reading position`,
+    grown.top > 0 && grown.ratio < 1 && Math.abs(grown.top - saved.top) < 3, JSON.stringify({ grown, saved }));
+  await art.evaluate(a => { a.querySelector('#anchored-picture').remove(); a.scrollTop = 0; });
   await page.setViewportSize({ width: 1440, height: 900 });
   await settle(page);
 }
