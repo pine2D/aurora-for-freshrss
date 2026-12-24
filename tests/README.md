@@ -116,6 +116,17 @@ npm run verify:engines  # Sequential Firefox & WebKit cross-engine core smoke su
 
 The hover probe observes the class on `ul.flux_header` through a rapid sweep, a real dwell and a wheel scroll with the pointer stationary. It must see both positive activations. CDP style, layout, script and task durations are diagnostic and can overlap. CI gates on behavior and counts. The streaming fixture runs without the AI extension and tests the theme's own observers. Reader checks include a second enhancement pass and late additions to an existing article.
 
+### Optional reading comparison
+
+With the sandbox running, use `node tests/v3-reading-bench.mjs <commit>` at the
+repository root. Supply a reviewed local hash from a compatible version.
+Chromium runs its `aurora.js` (A) and the current script (B) in ABBA then BAAB
+order, with the same host and current CSS. A clean checkout and its own hash
+give a noise check. The test verifies the order of all 4 or 400 headings,
+measures synchronous repeat-open events and opening the contents menu, and
+counts point lookups over 30 scroll steps. These are diagnostics, not overall
+page timings or pass thresholds. Repeat comparisons before attributing a gain.
+
 ## 3. Shared Interactive Geometry Invariants (`tests/v3-ui-invariants.mjs`)
 
 - `checkPseudoOverlayMutualExclusion` — hover overlays (e.g. sidebar gear) never collide with `::before`/`::after` status dots
