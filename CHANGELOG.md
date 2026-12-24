@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- Article text now defaults to 1rem (16px at the standard browser setting) on desktop and mobile. User CSS overrides for the article title and body now work on phones too.
+- Refined spacing for headings, mixed Chinese and English text, quotes, lists, code, tables and captions. Portrait videos fit within the screen.
+- Follow footnotes and return links within the same article without opening a new tab when the feed includes matching footnote anchors.
+- Widening a three-pane window past 1140px no longer makes the article suddenly narrower.
+
 ## 3.1.0
 
 First public release of Aurora for FreshRSS.

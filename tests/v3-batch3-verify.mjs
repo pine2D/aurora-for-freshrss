@@ -976,9 +976,23 @@ async function main() {
     const r2aRoot = await withRecipe(cssBlocks[1], () =>
       b3Page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))
     );
-    const r2bBody = await withRecipe(cssBlocks[2], () =>
-      b3Page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.flux.current.active .text')).fontSize))
-    );
+    const r2bBody = await withRecipe(cssBlocks[2], async () => {
+      const initial = b3Page.viewportSize();
+      const sizes = [];
+      try {
+        for (const width of [initial.width, 841, 840, 375]) {
+          await b3Page.setViewportSize({ width, height: initial.height });
+          sizes.push(await b3Page.evaluate(() => ({
+            width: innerWidth,
+            body: getComputedStyle(document.querySelector('.flux.current.active .text')).fontSize,
+            title: getComputedStyle(document.querySelector('.flux.current.active header h1.title')).fontSize,
+          })));
+        }
+        return sizes;
+      } finally {
+        await b3Page.setViewportSize(initial);
+      }
+    });
     const r3Widths = await withRecipe(cssBlocks[3], () =>
       b3Page.evaluate(() => ({
         asideW: Math.round(document.getElementById('aside_feed').getBoundingClientRect().width),
@@ -1088,7 +1102,7 @@ async function main() {
       hasUserCssExt && cssBlocks.length === 8
       && r1SerifTokens.bodyTokens.includes('georgia') && r1SerifTokens.bodyTokens.includes('serif') && !r1SerifTokens.bodyTokens.includes('sans-serif')
       && r1SerifTokens.h1Tokens.includes('georgia') && r1SerifTokens.h1Tokens.includes('serif')
-      && r2aRoot === 17 && r2bBody === 17
+      && r2aRoot === 17 && r2bBody.every(s => s.body === '17px' && s.title === '26px')
       && r3Widths.asideW === 260 && r3Widths.streamW === 420
       && r4Slate.light.solid.toUpperCase() === '#1E4E79'
       && r4Slate.dark.solid.toUpperCase() === '#2B6CB0'

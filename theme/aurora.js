@@ -70,7 +70,8 @@
     const stream = document.getElementById('stream');
     if (!splitter || !stream) return;
     const maxW = getMaxListWidth(getAsideWidth());
-    const curW = Math.round(stream.getBoundingClientRect().width);
+    // Fractional rail widths can round a clamped list one pixel above its integer limit.
+    const curW = Math.min(maxW, Math.round(stream.getBoundingClientRect().width));
     splitter.setAttribute('aria-valuemax', String(maxW));
     if (curW > 0) splitter.setAttribute('aria-valuenow', String(curW));
   }
@@ -927,6 +928,31 @@
       enhanceArticleContent(stream);
     }
   }
+
+  // FreshRSS sets target="_blank" even on fragment links. Only handle plain
+  // footnote clicks with a destination in this article (IDs can repeat in Reader).
+  document.addEventListener('click', function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    const link = ev.target && ev.target.closest && ev.target.closest('article.flux_content .text a[href^="#"]:not([download])');
+    if (!link || link.querySelector('img')) return;
+    let id;
+    try { id = decodeURIComponent(link.getAttribute('href').slice(1)); } catch (_) { return; }
+    if (!id) return;
+    const text = link.closest('.text');
+    const fragment = CSS.escape(id);
+    const target = text.querySelector('#' + fragment) || text.querySelector('a[name="' + fragment + '"]');
+    const note = 'sup, [role="doc-noteref"], [role="doc-backlink"], [role="doc-footnote"], [role="doc-endnote"], .footnotes';
+    if (!target || (!link.closest(note) && !target.closest(note))) return;
+
+    ev.preventDefault();
+    target.scrollIntoView({ block: 'start' });
+    // Keep keyboard navigation on the reciprocal link without changing the feed DOM or URL.
+    const source = link.closest('[id], a[name]');
+    if (!source || !text.contains(source)) return;
+    const back = 'a[href="#' + CSS.escape(source.id || source.getAttribute('name')) + '"]';
+    const next = target.matches(back) ? target : target.querySelector(back);
+    if (next) next.focus({ preventScroll: true });
+  });
 
   const copyResetTimers = new WeakMap();
   document.addEventListener('click', function (ev) {

@@ -22,12 +22,13 @@ Aurora activates dark tokens only when FreshRSS is set to automatic dark mode (`
 | --- | --- | --- | --- |
 | Typography | `--font-sans` | System UI + CJK sans stack | App chrome, list rows, and default prose |
 | Typography | `--font-mono` | `JetBrains Mono`, `SF Mono`, … | `<pre>`, `<code>`, `<kbd>` |
-| Typography | `--fs-h1` / `--fs-h2` / `--fs-h3` | `1.5rem` / `1.1875rem` / `1rem` | Article heading scale |
-| Typography | `--fs-body` | `0.96875rem` (`15.5px` @ `16px`) | Article body & base text size |
+| Typography | `--fs-h1` / `--fs-h2` / `--fs-h3` | Desktop `1.5rem` / `1.25rem` / `1.125rem`, mobile `1.25rem` / `1.125rem` / `1.0625rem` | Article title and section headings |
+| Typography | `--fs-body` | `1rem` (`16px` @ `16px`) | Article text on every screen |
+| Typography | `--fs-base` | `0.96875rem` (`15.5px` @ `16px`) | Base interface text |
 | Typography | `--fs-list` | `0.84375rem` (`13.5px` @ `16px`) | Middle list article title size |
 | Typography | `--fs-ui` / `--fs-meta` / `--fs-code` | `0.8125rem` / `0.75rem` / `0.8125rem` | Controls, timestamps/badges, and code |
-| Layout | `--aside-w` | `240px` (`200px` at `841–1140px`) | Left feed sidebar width |
-| Layout | `--list-w-pref` | `clamp(320px, 31vw, 460px)` | Default 3-pane middle list width (before drag preference) |
+| Layout | `--aside-w` | `200px` through `1140px`, increasing to `240px` at `1240px` | Desktop feed sidebar width |
+| Layout | `--list-w-pref` | `clamp(256px, 30vw, 340px)` through `1140px`, rising to `31vw` with a `460px` cap | Default middle pane width before dragging |
 | Layout | `--chrome-h` | `46px` | Top toolbar height |
 | Surfaces | `--bg-canvas` | `#FBF9F4` / `#1D1B18` | Reading pane & main page canvas |
 | Surfaces | `--bg-rail` | `#F2EEE5` / `#161411` | Left feed rail & subtle headers |
@@ -71,7 +72,7 @@ html {
 }
 ```
 
-Or enlarge only the reading pane body text without changing list density:
+To enlarge the article text and title on both desktop and mobile, use the following settings. The list keeps its usual density.
 
 ```css
 :root {

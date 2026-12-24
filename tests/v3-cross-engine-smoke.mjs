@@ -12,6 +12,7 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { BASE, createReporter, getOutDir, login } from './v3-test-helpers.mjs';
+import { checkFootnoteRoundTrip, checkReaderContinuity } from './v3-ui-invariants.mjs';
 
 const require = createRequire(import.meta.url);
 const { firefox, webkit } = require('@playwright/test');
@@ -158,6 +159,10 @@ async function runEngineSmoke(engineName, browserType) {
     check(`${engineName}: Continuous 1080->1081px 3-pane prose width without drop`,
       w1080 >= 310 && w1081 >= w1080 - 2,
       JSON.stringify({ w1080, w1081 }));
+
+    const continuous = await checkReaderContinuity(page);
+    check(`${engineName}: Default reader grows smoothly across 1140–1240px`,
+      continuous.ok, JSON.stringify(continuous.samples));
 
     // 3. Article enhancements: .table-wrapper 2-col 100% width, pinned .aurora-copy-btn + <br> newline copy,
     //    & keyboard Enter open / Escape close -> focus return on standalone zoomable image
@@ -369,17 +374,21 @@ async function runEngineSmoke(engineName, browserType) {
       return {
         overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         inlinePos: getComputedStyle(art).position,
+        font: getComputedStyle(art.querySelector('.text')).fontSize,
         revealed: !document.documentElement.classList.contains('aurora-mobile-nav-hidden'),
         pe: nav ? getComputedStyle(nav).pointerEvents : 'none',
       };
     });
     await mPage.screenshot({ path: join(OUT, `${slug}-375-reading-light.png`) });
+    const trip = await checkFootnoteRoundTrip(mPage);
+    check(`${engineName}: In-article footnotes preserve focus and return without a new tab`,
+      trip.ok, JSON.stringify(trip));
     await mCtx.close();
     activePage = null;
     check(`${engineName}: Mobile 375px drawer opens, inline article zero overflow & single-frame scroll-away toolbar reveals`,
       drawerOpen.visible && drawerOpen.w >= 260
       && hiddenDown && revealedUp.revealed && revealedUp.pe !== 'none'
-      && revealedUp.inlinePos === 'static' && revealedUp.overflowX <= 0,
+      && revealedUp.inlinePos === 'static' && revealedUp.font === '16px' && revealedUp.overflowX <= 0,
       JSON.stringify({ drawerOpen, hiddenDown, revealedUp }));
   } catch (err) {
     if (activePage) {

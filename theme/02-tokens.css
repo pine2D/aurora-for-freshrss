@@ -19,11 +19,12 @@
     --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", "Fira Code",
                  ui-monospace, Consolas, monospace;
 
-    /* 4 practical typographic scales — rem-based so root browser/CustomCSS font scaling works proportionally */
+    /* Keep interface density independent of the reading size. All scales follow the root font. */
     --fs-h1:      1.5rem;      /* 24px @ 16px */
-    --fs-h2:      1.1875rem;   /* 19px @ 16px */
-    --fs-h3:      1rem;        /* 16px @ 16px */
-    --fs-body:    0.96875rem;  /* 15.5px @ 16px */
+    --fs-h2:      1.25rem;     /* 20px @ 16px */
+    --fs-h3:      1.125rem;    /* 18px @ 16px */
+    --fs-body:    1rem;        /* 16px @ 16px */
+    --fs-base:    0.96875rem;  /* 15.5px @ 16px */
     --fs-list:    0.84375rem;  /* 13.5px @ 16px */
     --fs-ui:      0.8125rem;   /* 13px @ 16px */
     --fs-meta:    0.75rem;     /* 12px @ 16px */
@@ -183,6 +184,15 @@
       --scrollbar-thumb-hover: rgba(255, 255, 255, 0.30);
 
       color-scheme: dark;
+    }
+  }
+
+  /* Mobile defaults stay in the token layer so User CSS works at all widths. */
+  @media (max-width: 840px) {
+    :root {
+      --fs-h1: 1.25rem;
+      --fs-h2: 1.125rem;
+      --fs-h3: 1.0625rem;
     }
   }
 

@@ -5,6 +5,58 @@
  * descender struts) are caught automatically before human screenshot review.
  */
 
+/** Exercise the default pane widths, independently of saved splitter tests. */
+export async function checkReaderContinuity(page) {
+  const original = page.viewportSize();
+  const samples = [];
+  try {
+    for (const width of [1139, 1140, 1141, 1180, 1239, 1240, 1241]) {
+      await page.setViewportSize({ width, height: original.height });
+      samples.push(await page.evaluate(() => {
+        const reader = document.querySelector('.flux.current.active > article.flux_content');
+        const text = reader.querySelector('.text');
+        return {
+          width: innerWidth,
+          reader: reader.getBoundingClientRect().width,
+          prose: text.getBoundingClientRect().width,
+          font: getComputedStyle(text).fontSize,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      }));
+    }
+  } finally {
+    await page.setViewportSize(original);
+  }
+  const ok = samples.every((sample, i) => {
+    const prev = samples[i - 1] || sample;
+    const delta = sample.width - prev.width;
+    return sample.font === '16px' && sample.overflow <= 0 && sample.prose > 400
+      && ['reader', 'prose'].every((key) =>
+        sample[key] >= prev[key] - 1 && sample[key] <= prev[key] + delta + 1);
+  });
+  return { ok, samples };
+}
+
+/** Check actual link activation. A geometry-only scroll misses FreshRSS's _blank rewrite. */
+export async function checkFootnoteRoundTrip(page) {
+  const original = page.url();
+  const pages = page.context().pages().length;
+  const reference = page.locator('.flux.current.active .text #fnref1 a');
+  const note = page.locator('.flux.current.active .text #fn1 a');
+  const inspect = (link) => link.evaluate((a) => {
+    const r = a.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { top: r.top, visible: a.contains(hit), focused: document.activeElement === a };
+  });
+  await reference.click();
+  const forward = await inspect(note);
+  await page.keyboard.press('Enter');
+  const back = await inspect(reference);
+  const samePage = page.url() === original && page.context().pages().length === pages;
+  const ok = samePage && forward.visible && forward.focused && back.visible && back.focused;
+  return { ok, forward, back, samePage };
+}
+
 function parsePx(val) {
   const n = parseFloat(val);
   return Number.isFinite(n) ? n : 0;

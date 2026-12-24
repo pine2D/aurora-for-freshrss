@@ -13,6 +13,8 @@ import {
   login,
 } from './v3-test-helpers.mjs';
 import {
+  checkFootnoteRoundTrip,
+  checkReaderContinuity,
   checkPseudoOverlayMutualExclusion,
   checkRowVerticalAlignment,
   checkSingleFocusRing,
@@ -722,9 +724,10 @@ async function main() {
 
     // Architecture boundary: removing .hide_posts (FreshRSS "display articles expanded") falls back from 3-pane
     // AND keeps upward footer tag dropdown unclipped on short 13-tag article (13/13 links hit-testable).
-    const expandedFallback = await page.evaluate(() => {
+    const expandedFallback = await page.evaluate(async () => {
       const stream = document.getElementById('stream');
       stream.classList.remove('hide_posts');
+      await Promise.resolve(); // Let the stream class observer sync the root layout class.
       const arts = [...document.querySelectorAll('#stream .flux > article.flux_content')];
       const visStatic = arts.filter((a) => getComputedStyle(a).display !== 'none' && getComputedStyle(a).position === 'static').length;
       const splitter = document.getElementById('aurora-splitter');
@@ -760,8 +763,9 @@ async function main() {
     });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(100);
-    const restoredSplitter = await page.evaluate(() => {
+    const restoredSplitter = await page.evaluate(async () => {
       document.getElementById('stream').classList.add('hide_posts');
+      await Promise.resolve();
       window.scrollTo(0, 0);
       const splitter = document.getElementById('aurora-splitter');
       return splitter ? getComputedStyle(splitter).display : 'missing';
@@ -927,7 +931,24 @@ async function main() {
       Math.abs(m1081.textW - m1080.textW) <= 2 && m1081.readerW >= 360 && m1280.readerW >= 360
       && m1081.textW >= m1081.readerW - 60 && m1280.textW >= m1280.readerW - 60,
       JSON.stringify({ m1080, m1081, m1280 }));
-    await page.evaluate(() => localStorage.removeItem('aurora_v3_list_width'));
+    // A 640px saved preference hits a fractional limit while the rail is widening.
+    await measureReaderAt(1141);
+    const clamped = await page.evaluate(() => {
+      const splitter = document.getElementById('aurora-splitter');
+      return {
+        now: Number(splitter.getAttribute('aria-valuenow')),
+        max: Number(splitter.getAttribute('aria-valuemax')),
+        list: document.getElementById('stream').getBoundingClientRect().width,
+        saved: localStorage.getItem('aurora_v3_list_width'),
+      };
+    });
+    check('Saved list width stays intact and the splitter announces a value within its limits',
+      clamped.saved === '640' && clamped.now === clamped.max && Math.abs(clamped.list - clamped.now) < 1,
+      JSON.stringify(clamped));
+    await page.locator('#aurora-splitter').press('Home');
+    const continuous = await checkReaderContinuity(page);
+    check('Default reader and prose widths stay continuous across 1140–1240px',
+      continuous.ok, JSON.stringify(continuous.samples));
 
     // Empty folded stream (#aurora-reader-empty) hides watermark when last .flux is removed
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -1217,6 +1238,19 @@ async function main() {
     await mPage.waitForTimeout(100);
     await mPage.screenshot({ path: join(OUT, 'mobile-375-reading-dark.png') });
     await mPage.emulateMedia({ colorScheme: 'light' });
+
+    const footnote = await checkFootnoteRoundTrip(mPage);
+    const mobileType = await mPage.evaluate(() => {
+      const style = getComputedStyle(document.querySelector('.flux.current.active .text'));
+      return {
+        chrome: document.querySelector('header.header').offsetHeight + document.querySelector('nav.nav_menu').offsetHeight,
+        size: style.fontSize,
+        line: parseFloat(style.lineHeight),
+      };
+    });
+    check('Mobile prose is 16px and an in-place footnote return clears both sticky toolbars',
+      mobileType.size === '16px' && mobileType.line >= 28 && mobileType.line <= 28.8
+      && footnote.ok && footnote.back.top > mobileType.chrome, JSON.stringify({ footnote, mobileType }));
 
     // Live resize continuity: 375 -> 1440 -> 375 (article stays visible in BOTH modes!)
     await mPage.setViewportSize({ width: 1440, height: 900 });
@@ -1596,6 +1630,78 @@ async function main() {
       && typoAndTablesLight.narrowFillDelta <= 2
       && typoAndTablesLight.lightImgOutline === '1px solid',
       JSON.stringify(typoAndTablesLight));
+
+    // Exercise rich feed markup without changing the stored corpus.
+    const richText = await b2Page.evaluate(() => {
+      const text = document.querySelector('.flux.current.active .text');
+      const sample = document.createElement('section');
+      sample.innerHTML = `
+        <h1>Article section</h1><h2>Subsection</h2><h3>Topic</h3><h6>Note</h6>
+        <details><summary>Show details</summary><p>English与中文</p></details>
+        <figure class="enclosure"><p class="enclosure-content"><video style="aspect-ratio:9/16"></video></p>
+        <figcaption class="enclosure-description">Portrait clip</figcaption></figure>`;
+      text.append(sample);
+      try {
+        const details = sample.querySelector('details');
+        const video = sample.querySelector('video');
+        const paragraph = details.querySelector('p');
+        const closedHeight = details.offsetHeight;
+        const folded = !details.open && !paragraph.checkVisibility();
+        details.querySelector('summary').click();
+        const style = (el) => getComputedStyle(el);
+        return {
+          font: style(text).fontSize,
+          base: style(document.body).fontSize,
+          list: style(document.querySelector('#stream .flux a.item-element.title')).fontSize,
+          sizes: [...sample.querySelectorAll('h1,h2,h3,h6')].map(h => parseFloat(style(h).fontSize)),
+          toggled: folded && details.open && paragraph.checkVisibility() && details.offsetHeight > closedHeight,
+          captionGap: sample.querySelector('figcaption').getBoundingClientRect().top - video.getBoundingClientRect().bottom,
+          videoFit: style(video).objectFit === 'contain' && video.offsetHeight > 0 && video.offsetHeight <= innerHeight * 0.8 + 1,
+          mono: style(text.querySelector('pre')).fontFamily === style(text.querySelector('code')).fontFamily,
+          spacing: !CSS.supports('text-autospace', 'normal') || (style(text).textAutospace === 'normal'
+            && style(text.querySelector('pre')).textAutospace === 'no-autospace'),
+        };
+      } finally {
+        sample.remove();
+      }
+    });
+    check('Reading size, heading hierarchy and mixed-script spacing preserve list density and code',
+      richText.font === '16px' && richText.base === '15.5px' && richText.list === '13.5px'
+      && richText.sizes.every((size, i, sizes) => !i || size < sizes[i - 1]) && richText.sizes.at(-1) >= 15
+      && richText.mono && richText.spacing, JSON.stringify(richText));
+    check('Native disclosure expands and portrait enclosures fit with one caption gap',
+      richText.toggled && richText.videoFit && Math.abs(richText.captionGap - 8) <= 1, JSON.stringify(richText));
+
+    const roundTrip = await checkFootnoteRoundTrip(b2Page);
+    check('Desktop footnote click and Enter on its backlink stay in the reading pane',
+      roundTrip.ok, JSON.stringify(roundTrip));
+    const untouched = await b2Page.evaluate(() => {
+      const text = document.querySelector('.flux.current.active .text');
+      const sup = document.createElement('sup');
+      const link = document.createElement('a');
+      sup.append(link);
+      text.append(sup);
+      try {
+        const probe = (href, options = {}) => {
+          link.setAttribute('href', href);
+          let allowed = false;
+          // Observe the delegated handlers, then cancel the synthetic navigation.
+          window.addEventListener('click', (event) => {
+            allowed = !event.defaultPrevented;
+            event.preventDefault();
+          }, { once: true });
+          link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...options }));
+          return allowed;
+        };
+        const pass = probe('#fn1', { ctrlKey: true }) && probe('#missing') && probe('#stream')
+          && probe('https://sandbox.aurora.local/article#fn1') && probe('#%ZZ');
+        link.setAttribute('download', '');
+        return pass && probe('#fn1');
+      } finally {
+        sup.remove();
+      }
+    });
+    check('Footnote handling leaves modified clicks, foreign or missing targets and downloads alone', untouched);
 
     // Nested & layout-table guard (Advisory A2 + V2EX/newsletter single-row border="0" & role="presentation"):
     // only top-level data tables get .table-wrapper; inner tables and layout tables stay native unwrapped.

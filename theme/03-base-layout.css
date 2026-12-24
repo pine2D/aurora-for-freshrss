@@ -28,7 +28,7 @@
 
   body {
     font-family: var(--font-sans);
-    font-size: var(--fs-body);
+    font-size: var(--fs-base);
     color: var(--text-primary);
     background: var(--bg-canvas);
     min-height: 100dvh;
@@ -569,6 +569,16 @@
     header.header {
       gap: 4px;
       padding: 0 8px 0 4px;
+    }
+  }
+
+  /* Join the compact 200 + 340px panes to the regular 240px + 31vw pair.
+   * Together they consume at most 90% of each extra pixel, leaving the reader
+   * room to grow. Saved widths still override the list preference. */
+  @media (min-width: 1140px) and (max-width: 1240px) {
+    :root {
+      --aside-w: calc(200px + (100vw - 1140px) * 0.4);
+      --list-w-pref: min(31vw, 340px + (100vw - 1140px) * 0.5);
     }
   }
 
