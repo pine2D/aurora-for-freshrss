@@ -1035,11 +1035,16 @@
     let reciprocal = null;
     for (const next of links) {
       const anchor = fragmentTarget(text, next);
+      // An exact reference can wrap its own note. Only exclude shared
+      // containers when falling back to a broader ancestor.
+      if (anchor === source) {
+        reciprocal = next;
+        break;
+      }
       if (!anchor || !anchor.contains(source) || anchor.contains(target)) continue;
       if (origin && (origin === anchor || !origin.contains(anchor))) continue;
       origin = anchor;
       reciprocal = next;
-      if (anchor === source) break;
     }
     if (reciprocal) reciprocal.focus({ preventScroll: true });
   });

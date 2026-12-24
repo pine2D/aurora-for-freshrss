@@ -51,8 +51,9 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
     return { top: a.getBoundingClientRect().top, visible, focused: document.activeElement === a };
   });
   const variants = [];
-  const roundTrip = async (mode, ref, backlink) => {
-    await ref.click();
+  const roundTrip = async (mode, ref, backlink, keyboard = false) => {
+    if (keyboard) await ref.press('Enter');
+    else await ref.click();
     const there = await inspect(backlink);
     if (there.focused) await page.keyboard.press('Enter');
     const here = await inspect(ref);
@@ -64,15 +65,40 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
   const block = route => route.abort();
   const site = 'https://sandbox.aurora.local/**';
   const details = text.locator('details[data-sanitized-id="fn-%E6%B3%A8"]');
+  const inline = text.locator('[data-sanitized-id="inline-ref"]');
+  const inlineNote = inline.locator('details[data-sanitized-id="inline-note"]');
+  const separateNote = text.locator('[data-sanitized-id="separate-ref"] + details[data-sanitized-id="separate-note"]');
+  let ignoredGroup;
   await page.context().route(site, block);
   try {
     await roundTrip('RSS nested IDs', text.locator('sup[data-sanitized-id="rss-ref"] a[data-sanitized-id="rss-link"]'),
       text.locator('[data-sanitized-id="rss-note"] a[data-sanitized-id="rss-back"]'));
     await roundTrip('RSS disclosure', text.locator('a[data-sanitized-id="ref-%E6%B3%A8"]'),
       details.locator('a'));
+    await roundTrip('RSS inline note', inline.locator('sup a'), inlineNote.locator('a'), true);
+    await roundTrip('RSS separate note', text.locator('[data-sanitized-id="separate-ref"] sup a'),
+      separateNote.locator('a'));
+
+    // With its own reference ID, the same link now has only a group backlink.
+    // The note should still open, but that broader link must not take focus.
+    ignoredGroup = await inline.evaluate(group => {
+      const ref = group.querySelector('sup a');
+      const note = group.querySelector('details');
+      note.open = false;
+      ref.id = 'test-specific-ref';
+      try {
+        ref.focus();
+        ref.click();
+        return note.open && document.activeElement === ref;
+      } finally {
+        ref.removeAttribute('id');
+      }
+    });
   } finally {
     await page.context().unroute(site, block);
-    await details.evaluate(el => { el.open = false; });
+    for (const note of [details, inlineNote, separateNote]) {
+      await note.evaluate(el => { el.open = false; });
+    }
   }
 
   // Some feeds encode only href, others put the literal percent escapes
@@ -126,9 +152,9 @@ export async function checkFootnoteRoundTrip(page, text = page.locator('.flux.cu
   await page.keyboard.press('Enter');
   const back = await inspect(reference);
   const samePage = page.url() === original && page.context().pages().length === pages;
-  const ok = samePage && forward.visible && forward.focused && back.visible && back.focused &&
+  const ok = samePage && ignoredGroup && forward.visible && forward.focused && back.visible && back.focused &&
     variants.every(({ there, here }) => there.focused && there.visible && here.focused && here.visible);
-  return { ok, forward, back, samePage, variants };
+  return { ok, forward, back, samePage, ignoredGroup, variants };
 }
 
 /** Reader renders all rows together, including the same anchor IDs in different articles. */
