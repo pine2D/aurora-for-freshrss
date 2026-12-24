@@ -72,10 +72,11 @@ Use the first long article for wide tables, code, the sticky toolbar and keyboar
 To repeat the reading regression checks in a browser, start at 1024 × 900.
 
 - In the first article, open Share with Enter, then Tab to Contents and press Enter. All four headings should be clickable. Resize to 900px in focus mode and exit to check the splitter’s accessible range.
+- At 1024 × 690, stop about 90px above the end of the first article. Press `j`, increase the height to 900px and press `k`. The restored article should be at the end. Without scrolling, press `j` and `k` again. It should now reopen at the top.
 - In the sixth article, open the tags menu and narrow the window to 375px. All 13 links should remain reachable. Close and reopen the menu, then widen to 740px. Both sides should keep a 10px margin.
 - Search for **精读样文** and open the second story. Scroll partway down the map, enter focus mode, press `k` then `j` and check the position. Finish the story, leave focus mode and repeat the keys. The story should reopen at the top.
 
-The suites also test replacing the article body before appending new sections, a footer-only date, encoded links into closed footnotes, constrained thumbnails, selecting text beyond the caption and cached images in Global. These temporary variations exist only in the browser page.
+The suites also test replacing the article body at the same height or before appending new sections, collapsing and reopening content below the reading position, a footer-only date, encoded links into closed footnotes, constrained thumbnails, selecting text beyond the caption and cached images in Global. These temporary variations exist only in the browser page.
 
 Environment overrides for `sandbox:*` and `verify:*`:
 - `V3_TEST_PORT` (default `18082`), `V3_TEST_URL` (default `http://127.0.0.1:18082`)

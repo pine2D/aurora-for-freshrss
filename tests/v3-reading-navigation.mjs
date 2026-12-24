@@ -28,6 +28,42 @@ async function section(page) {
   });
 }
 
+async function checkRestoredEnd(page, check, engine) {
+  const art = page.locator(active);
+  const key = async name => { await page.keyboard.press(name); await settle(page); };
+  const resize = async height => {
+    await page.setViewportSize({ width: 1024, height });
+    await settle(page);
+  };
+  // Increase the height while the other article is open. Scrolling after
+  // restoration would mark the position dirty and hide a missed cleanup.
+  for (const mode of ['block', 'pixel fallback']) {
+    await resize(690);
+    await art.evaluate(a => { a.scrollTop = a.scrollHeight - a.clientHeight - 90; });
+    await settle(page);
+    const near = await section(page);
+    await key('j');
+    if (mode === 'pixel fallback') {
+      await page.evaluate(([prefix, id]) => {
+        const key = prefix + location.pathname;
+        const list = JSON.parse(sessionStorage.getItem(key));
+        delete list.find(item => item.entry === id).path;
+        sessionStorage.setItem(key, JSON.stringify(list));
+      }, [positions, near.id]);
+    }
+    await resize(900);
+    await key('k');
+    const clamped = await section(page);
+    await key('j');
+    await key('k');
+    const restart = await section(page);
+    check(`${engine}: restoring the ${mode} at the end in a taller window clears the position on exit`,
+      near.ratio > 0.8 && near.ratio < 1 && clamped.ratio > 0.999 &&
+      clamped.id === near.id && restart.id === near.id && restart.top === 0,
+      JSON.stringify({ near, clamped, restart }));
+  }
+}
+
 async function checkArticleChanges(page, check, engine) {
   const art = page.locator(active);
   const focus = art.locator('.aurora-focus-toggle');
@@ -80,6 +116,59 @@ async function checkArticleChanges(page, check, engine) {
     other !== filled.id && restored.id === filled.id && Math.abs(restored.top - 950) < 2,
     JSON.stringify({ empty, filled, restored }));
 
+  await art.evaluate(a => { a.scrollTop = 1050; });
+  await settle(page);
+  const before = await section(page);
+  await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    const replacement = text.cloneNode(true);
+    replacement.querySelector('p').textContent = 'Translated';
+    text.replaceWith(replacement);
+  });
+  await settle(page);
+  const replaced = await section(page);
+  const away = await switchBack();
+  const resumed = await section(page);
+  check(`${engine}: replacing the text at the same height after scrolling preserves the new position`,
+    before.top === 1050 && before.ratio === replaced.ratio && before.top === replaced.top &&
+    away !== before.id && resumed.id === before.id && Math.abs(resumed.top - before.top) < 2,
+    JSON.stringify({ before, replaced, resumed }));
+
+  // Collapse content below the restored paragraph so the end moves up to
+  // the exact same offset. If it grows again, the article is unfinished.
+  const limit = await art.evaluate(a => {
+    const text = a.querySelector('.text');
+    text.innerHTML = '<p>Start</p><details><summary>More</summary><p>Inside</p></details><p>End</p>';
+    text.firstElementChild.style.height = '2400px';
+    text.querySelector('details p').style.height = '600px';
+    text.lastElementChild.style.height = '200px';
+    const max = a.scrollHeight - a.clientHeight;
+    text.querySelector('details').open = true;
+    return max;
+  });
+  await settle(page);
+  await art.evaluate((a, y) => { a.scrollTop = y; }, limit);
+  await settle(page);
+  await switchBack();
+  const details = art.locator('.text details');
+  const flip = async () => { await details.locator('summary').click(); await settle(page); };
+  const open = await section(page);
+  await flip();
+  const closed = await section(page);
+  await flip();
+  await switchBack();
+  const unfinished = await section(page);
+  check(`${engine}: a temporary end during restoration does not discard the position after content grows`,
+    open.top === limit && open.ratio < 1 && closed.top === limit && closed.ratio === 1 &&
+    unfinished.top === limit && unfinished.ratio < 1, JSON.stringify({ limit, open, closed, unfinished }));
+  await flip();
+  const end = await section(page);
+  await switchBack();
+  const restart = await section(page);
+  check(`${engine}: collapsing to the restored offset clears the finished article without a scroll event`,
+    end.top === limit && end.ratio === 1 && restart.id === end.id && restart.top === 0,
+    JSON.stringify({ limit, end, restart }));
+
   // Emulate disabling the dates in the header and list without editing user settings.
   await art.evaluate(a => {
     a.scrollTop = 0;
@@ -109,6 +198,7 @@ async function checkReadingTransitions(page, check, engine) {
 
   await size(1024);
   await openFirst(page);
+  await checkRestoredEnd(page, check, engine);
   const share = footer.locator('.share .dropdown-toggle');
   const menu = footer.locator('.share .dropdown-menu');
   const toc = footer.locator('.aurora-toc-toggle');

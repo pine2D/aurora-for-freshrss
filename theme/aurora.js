@@ -1542,7 +1542,10 @@
       // until the reader moves away.
       const resized = lastMax !== null && lastMax !== max;
       lastMax = max;
-      if (top === article.scrollTop && (!resized || pending)) return;
+      if (top === article.scrollTop && (!resized || pending)) {
+        // An extension can replace the entire text at exactly the same height.
+        if (!point || article.contains(point.node)) return;
+      }
       pending = null;
       dirty = true;
       top = article.scrollTop;
@@ -1550,7 +1553,11 @@
     }
 
     function save() {
-      if (!entry || !dirty) return;
+      // A restored block or pixel offset can land at the end without another
+      // scroll. Decide on exit using the last visible range: late content may
+      // still extend it, and the host may already have hidden this article.
+      const atEnd = lastMax > 1 && top >= lastMax - 1;
+      if (!entry || (!dirty && !atEnd)) return;
       try {
         const list = records().filter(item => item.entry !== entry);
         if (point && article.contains(point.node)) {
