@@ -140,7 +140,11 @@ file_put_contents(
 
 FreshRSS_Context::initUser($user);
 $userConf = FreshRSS_Context::userConf();
-$userConf->language = 'zh-cn';
+// Only the temporary copy created for public screenshots has this fixture.
+$previewFile = '/sandbox/fixtures/preview.json';
+$preview = is_file($previewFile)
+	? json_decode((string)file_get_contents($previewFile), true, 512, JSON_THROW_ON_ERROR) : null;
+$userConf->language = $preview ? 'en' : 'zh-cn';
 $userConf->theme = 'Aurora';
 $userConf->darkMode = 'auto';
 $userConf->content_width = 'medium';
@@ -181,7 +185,7 @@ $userConf->queries = [
 	],
 ];
 $userConf->extensions_enabled = [
-	'Mark Previous as Read' => true,
+	'Mark Previous as Read' => !$preview,
 ];
 $userConf->_attribute('enable_warning_popup', true);
 $userConf->_attribute('apply_only_to_same_feed_entries', true);
@@ -266,6 +270,12 @@ $catIds = [
 	5 => (int)$catDao->addCategory(['id' => 5, 'name' => '空分类示例']),
 ];
 
+if ($preview) {
+	foreach ($catIds as $index => $id) {
+		$catDao->updateCategory($id, ['name' => $preview['categories'][$index - 1]]);
+	}
+}
+
 // 2. Feeds (IDs 1..8; Feed #1 = 少数派精选, Feed #3 = errored feed in same category as healthy siblings)
 $feedsSpec = [
 	[1, 1, '少数派精选', 'https://sandbox.aurora.local/feeds/sspai.xml', 'https://sandbox.aurora.local/sspai', 0, '#22684F', 'S'],
@@ -284,6 +294,10 @@ if (!is_dir($faviconsDir)) {
 }
 
 foreach ($feedsSpec as [$id, $catId, $name, $url, $website, $err, $bgColor, $glyph]) {
+	if ($preview) {
+		$name = [1 => 'Field Letters', 3 => 'City Atlas'][$id] ?? $name;
+		$err = 0;
+	}
 	$addedFeedId = $feedDao->addFeed([
 		'id' => $id,
 		'url' => $url,
@@ -316,8 +330,8 @@ foreach ($feedsSpec as [$id, $catId, $name, $url, $website, $err, $bgColor, $gly
 // 3. User Labels (4 labels)
 $labelNames = ['精读', '排版', '性能', '待整理'];
 $labelIds = [];
-foreach ($labelNames as $lname) {
-	$tid = $tagDao->addTag(['name' => $lname]);
+foreach ($labelNames as $i => $lname) {
+	$tid = $tagDao->addTag(['name' => $preview['labels'][$i] ?? $lname]);
 	if ($tid === false) {
 		fwrite(STDERR, "[seed] Failed inserting user label ({$lname}) — check for category name collision\n");
 		exit(1);
@@ -545,6 +559,12 @@ $articlesSpec = [
 
 $seq = 900000;
 foreach ($articlesSpec as $idx => [$feedId, $offsetSec, $title, $author, $isRead, $isFav, $tags, $userLabels, $content]) {
+	if ($preview) {
+		$title = $preview['titles'][$idx];
+		$author = $preview['author'];
+		$tags = '#Cities #Walking';
+		$content = $preview['body'];
+	}
 	$pubDate = $now - $offsetSec;
 	$entryId = sprintf('%016d', $pubDate * 1000000 + ($seq - $idx * 100));
 	$guid = sprintf('urn:aurora:sandbox:entry:%03d', $idx + 1);

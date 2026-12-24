@@ -60,6 +60,16 @@ V3_TEST_URL=http://127.0.0.1:18082 npm run verify:all
 npm run sandbox:down
 ```
 
+### Public screenshot sources
+
+After `npm run sandbox:up` has cached the test extension, run `npm run previews`.
+It starts a separate temporary sandbox on 127.0.0.1:18083 (override with
+`V3_PREVIEW_PORT`), loads the synthetic stories in `tests/preview.json` and
+writes four Chromium screenshots and a 480 × 300 thumbnail into a fresh
+`tests/_artifacts/previews-*` directory. Inspect the results before copying
+them to `docs/screenshots/` and `theme/thumbs/original.png`. Times are relative
+to the capture. The regular sandbox keeps its Chinese regression fixtures.
+
 ### Reusable reading samples
 
 After a reset, choose all articles (including read items) and search for **精读样文**. The two stories follow the original 24 entries. The first page still has 20 rows and loading the next page brings the total to 26.

@@ -14,7 +14,7 @@ Each milestone has a separate adversarial review. Verify observations in the san
 | 4. Visual consistency | Review light and dark hierarchy, spacing, focus, forms and feedback across the route inventory below. Keep motion purposeful and respect reduced motion. | Reviewed all 13 comparisons. After fixes B1–B4 96/97/68/33, Firefox and WebKit 171, all passing. |
 | 5. Compatibility | Reproduce menu clipping, title ownership, preview resize, reading and anchor edge cases. Fix consequential failures with targeted tests. Document intentional limits. | Verified in B1/B2/B3 (94/96/67) and Firefox/WebKit (167). Review pending |
 | 6. Performance | After visual review, compare matched alternating runs on the same machine, including long lists, article navigation, outline, images and scrolling. Retain only measured improvements that preserve behavior. | Pending |
-| 7. Local release | Fresh full suite, package safeguards, reproducible archive and checksum, extracted install, visual comparison and fast-forward preflight. Hold external release and push. | Pending |
+| 7. Local release | Fresh full suite, package safeguards, reproducible archive and checksum, extracted install, visual comparison and fast-forward preflight. Hold external release and push. | Recreated the four public screenshots and thumbnail from the synthetic fixture. Package and full run pending. |
 
 ## Surfaces and checks
 
@@ -37,3 +37,4 @@ Each milestone has a separate adversarial review. Verify observations in the san
 - Leave ordinary chapter links native, preserve article privacy and keep row observers shallow. Rewriting a block in place without a new element or any size change supplies no reliable signal. Do not persist article contents to guess what changed.
 - A row stacking context let later share buttons and the bottom bar receive taps through an open phone sheet. Check the element under real button centers. Returning to the list dispatches the heading click, preserves read state and keeps Space off the host shortcut. The host removes a previous entry when switching, not on the same-row toggle. Do not observe the stream for hypothetical delayed removals. Focus is testable, physical iOS keyboard display is not.
 - Keep a single high-contrast selection rule. Move the optional external link away from the bookmark. Align the actual Statistics, Repartition and Unread Dates tables. On FreshRSS 1.31.0, Repartition throws in main.js:1066 even with all 17 Aurora resources suppressed. Leave host code intact.
+- The English preview data lives outside the regular seed directory. `npm run previews` copies it to a temporary Compose project. Verify separate photos and the 480 × 300 thumbnail, then confirm the normal 26-article corpus and extension survive a clean reset.

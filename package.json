@@ -9,6 +9,7 @@
     "sandbox:up": "node tests/sandbox/sandbox.mjs up",
     "sandbox:reset": "node tests/sandbox/sandbox.mjs reset",
     "sandbox:down": "node tests/sandbox/sandbox.mjs down",
+    "previews": "node tests/v3-previews.mjs",
     "verify:b1": "node tests/v3-batch1-verify.mjs",
     "verify:b2": "node tests/v3-batch2-verify.mjs",
     "verify:b3": "node tests/v3-batch3-verify.mjs",
