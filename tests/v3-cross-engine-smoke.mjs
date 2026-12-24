@@ -12,7 +12,9 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { BASE, createReporter, getOutDir, login } from './v3-test-helpers.mjs';
-import { checkFootnoteRoundTrip, checkReaderContinuity, checkReaderFootnotes } from './v3-ui-invariants.mjs';
+import {
+  checkFootnoteRoundTrip, checkGlobalPanelTags, checkReaderContinuity, checkReaderFootnotes, checkRowShareBackdrop,
+} from './v3-ui-invariants.mjs';
 import { checkReadingNavigation, waitForStream } from './v3-reading-navigation.mjs';
 import { checkReadingActions } from './v3-reading-actions.mjs';
 import { checkGallery } from './v3-lightbox.mjs';
@@ -289,6 +291,19 @@ async function runEngineSmoke(engineName, browserType) {
     const cfgHash = await page.evaluate(() => location.hash);
     check(`${engineName}: Header Configure :target dropdown opens & closes on Escape`, cfgHash === '#close', `hash=${cfgHash}`);
 
+    // Keep account preferences unchanged. Use a real FreshRSS share menu
+    // from a folded article as the optional row action until navigation.
+    await page.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
+    await waitForStream(page);
+    await page.locator('#stream .flux_header').first().click();
+    await page.locator('#stream .flux.current.active > article').waitFor();
+    await page.locator('#stream .flux_header').nth(1).evaluate(header => {
+      if (!header.querySelector(':scope > li.share')) {
+        header.append(header.parentElement.querySelector(':scope > article > footer > ul > li.share'));
+      }
+    });
+    await checkRowShareBackdrop(page, check, engineName);
+
     await page.goto(`${BASE}/i/?a=reader&state=3`, { waitUntil: 'networkidle' });
     await checkReaderFootnotes(page, check, engineName);
 
@@ -337,6 +352,7 @@ async function runEngineSmoke(engineName, browserType) {
       && globalModalOpen.panelScrolled && globalModalOpen.tailVisibleInPanel
       && globalModalClosed.closed && globalModalClosed.bgRestored && globalModalClosed.focusRestoredToOpener,
       JSON.stringify({ globalModalOpen, globalModalClosed }));
+    await checkGlobalPanelTags(page, check, engineName);
 
     // 7. Native <select> fallback on ?c=configure&a=display (non-base-select engines)
     await page.goto(`${BASE}/i/?c=configure&a=display`, { waitUntil: 'networkidle' });

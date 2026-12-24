@@ -5,6 +5,60 @@
  * descender struts) are caught automatically before human screenshot review.
  */
 
+export async function checkGlobalPanelTags(page, check, engine) {
+  // The Global panel scrolls independently inside its own bounds.
+  await page.setViewportSize({ width: 1024, height: 420 });
+  const books = page.locator('main#stream.global .box.category', { hasText: 'Paper & Ink' }).first();
+  await books.locator('.box-title a.open-panel').click();
+  const tagRow = page.locator('#panel.visible .flux').filter({ hasText: '13 标签' }).first();
+  await tagRow.locator('.flux_header a.title').click();
+  const tagsFooter = tagRow.locator(':scope > article > footer .tags');
+  const tagButton = tagsFooter.locator('.dropdown-toggle');
+  await tagButton.evaluate(a => a.scrollIntoView({ block: 'center' }));
+  await tagButton.click();
+  const tagMenu = tagsFooter.locator('.dropdown-menu');
+  await tagMenu.waitFor();
+  await page.waitForTimeout(200);
+  const reach = await tagMenu.evaluate(el => {
+    const panel = el.closest('#panel');
+    const rect = el.getBoundingClientRect();
+    const tags = el.querySelectorAll('a');
+    const hit = link => {
+      const r = link.getBoundingClientRect();
+      return link.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    };
+    el.scrollTop = 0;
+    const first = hit(tags[0]);
+    el.scrollTop = el.scrollHeight;
+    return { count: tags.length, first, last: hit(tags[tags.length - 1]), scroll: el.scrollTop,
+      inside: rect.top >= panel.getBoundingClientRect().top &&
+        rect.bottom <= panel.getBoundingClientRect().bottom };
+  });
+  check(`${engine}: Global panel keeps all 13 footer tags reachable within its own bounds`,
+    reach.count === 13 && reach.first && reach.last && reach.scroll > 0 && reach.inside, JSON.stringify(reach));
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+export async function checkRowShareBackdrop(page, check, engine) {
+  const secondRow = page.locator('#stream .flux_header').nth(1);
+  await secondRow.hover();
+  const deskShare = secondRow.locator(':scope > li.share');
+  await deskShare.locator('.dropdown-toggle').click();
+  await deskShare.locator('.dropdown-menu').waitFor();
+  await secondRow.locator(':scope > li.share.aurora-dropdown-open').waitFor();
+  const coversReading = await deskShare.evaluate(li => {
+    const close = li.querySelector('.dropdown-close');
+    const split = document.querySelector('#aurora-splitter').getBoundingClientRect();
+    const reader = document.querySelector('#stream .flux.current.active > article').getBoundingClientRect();
+    return split.width > 0 && reader.width > 0 && [
+      [reader.right - 80, reader.top + 120], [split.left + split.width / 2, split.bottom - 80], [12, 12],
+    ].every(([x, y]) => close.contains(document.elementFromPoint(x, y)));
+  });
+  check(`${engine}: a desktop share backdrop intercepts clicks over the reading pane, splitter and toolbar`, coversReading);
+  await page.keyboard.press('Escape');
+  await deskShare.locator('.dropdown-menu').waitFor({ state: 'hidden' });
+}
+
 /** Exercise the default pane widths, independently of saved splitter tests. */
 export async function checkReaderContinuity(page) {
   const original = page.viewportSize();
