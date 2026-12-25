@@ -1,6 +1,7 @@
 import hashlib
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -35,6 +36,15 @@ class PackageTests(unittest.TestCase):
                 original = f.with_name(f.name.replace(".rtl.css", ".css"))
                 self.assertEqual((folder / f.relative_to(self.theme)).read_bytes(), original.read_bytes())
         self.assertEqual((folder / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
+
+    @unittest.skipUnless((ROOT / ".git").exists(), "needs a Git checkout")
+    def test_checkout_preserves_rtl_bytes(self):
+        # FreshRSS source imports depend on exact CSS bytes, including line endings.
+        for path in ("theme/00-layers.css", "theme/00-layers.rtl.css"):
+            blob = subprocess.check_output(["git", "cat-file", "blob", ":" + path], cwd=ROOT)
+            checkout = subprocess.check_output(
+                ["git", "-c", "core.autocrlf=true", "cat-file", "--filters", ":" + path], cwd=ROOT)
+            self.assertEqual(checkout, blob, path)
 
     def test_rtl_cache_and_archive(self):
         def styles():

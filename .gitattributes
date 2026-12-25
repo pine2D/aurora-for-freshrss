@@ -1,0 +1,4 @@
+# Source cache keys and reproducible ZIPs use the exact installed bytes.
+/LICENSE text eol=lf
+/theme/** text=auto eol=lf
+/theme/thumbs/*.png binary
