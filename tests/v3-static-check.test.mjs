@@ -55,6 +55,19 @@ test('Rule 1: rejects existing _frss.css, missing manifest files, and malformed 
   });
 });
 
+test('Rule 1: Aurora needs current RTL entries even when the manifest lists only LTR files', () => {
+  withTempTheme({
+    'metadata.json': JSON.stringify({ name: 'Aurora', files: ['a.css', 'b.css'] }),
+    'a.css': 'body { color: teal; }',
+    'a.rtl.css': '@import "a.css?v=000000000000";\n',
+    'b.css': 'body { margin: 0; }',
+  }, dir => {
+    const { errors } = runStaticCheck(dir, { requireTokensContrast: false });
+    assert.ok(errors.some(e => e.includes('a.rtl.css')));
+    assert.ok(errors.some(e => e.includes('b.rtl.css')));
+  });
+});
+
 test('Rule 2: catches broken CSS syntax via PostCSS parse error', () => {
   withTempTheme({
     'metadata.json': makeManifest(['broken.css']),

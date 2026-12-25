@@ -2,7 +2,7 @@
 /**
  * Aurora v3 — fast static invariant gate (used by .husky/pre-commit & CI).
  * Verifies 17 static rules:
- *  1. metadata.json valid JSON object, no _frss.css, every listed file exists
+ *  1. metadata.json valid JSON object, no _frss.css, listed files and Aurora RTL imports are current
  *  2. All CSS files parse cleanly via PostCSS
  *  3. Zero dead FreshRSS darkMode_on / darkMode_off selectors
  *  4. Zero ambiguous [src$="starred.svg"] suffix selectors (must include leading "/")
@@ -30,7 +30,8 @@
  * 17. #stream shallow MutationObserver guard (forbids subtree: true on #stream observers in JS
  *     so streaming extension writes inside article.flux_content never wake list-row observers)
  */
-import { readFileSync, existsSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, existsSync, lstatSync, realpathSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -835,7 +836,20 @@ export function runStaticCheck(themeDir, { requireTokensContrast = true, require
     if (!f.endsWith('.css')) continue;
     if (f === '01-mechanics.css') sawMechanicsFile = true;
     if (f === '03-base-layout.css') sawBaseLayoutFile = true;
-    const src = readFileSync(full, 'utf8');
+    const bytes = readFileSync(full);
+    const src = bytes.toString('utf8');
+
+    // FreshRSS substitutes .rtl.css before fetching any manifest stylesheet.
+    // Check source imports locally even when no release ZIP is being built.
+    if (meta.name === 'Aurora') {
+      const rtl = f.slice(0, -4) + '.rtl.css';
+      const entry = join(themeDir, rtl);
+      const key = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+      if (!lstatSync(entry, { throwIfNoEntry: false })?.isFile() ||
+          readFileSync(entry, 'utf8') !== `@import "${f}?v=${key}";\n`) {
+        errors.push(`Check theme/${rtl} and run python3 -B scripts/package_theme.py --sync-rtl`);
+      }
+    }
     let root;
     try {
       root = postcss.parse(src, { from: full });

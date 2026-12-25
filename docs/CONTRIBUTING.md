@@ -38,7 +38,7 @@ See [test prerequisites](../tests/README.md) before starting.
 
 | # | Rule |
 |---|------|
-| 1 | `theme/metadata.json` valid JSON object, zero `_frss.css`, all manifest files exist |
+| 1 | `theme/metadata.json` valid JSON object, zero `_frss.css`, all manifest files present and RTL imports up to date |
 | 2 | Clean PostCSS parse across all CSS files |
 | 3 | Zero dead non-`darkMode_auto` `darkMode_*` selectors (FreshRSS 1.31.0 only emits `html.darkMode_auto` or nothing) |
 | 4 | Zero ambiguous `[src$="starred.svg"]` suffix selectors (must include leading `/`) |

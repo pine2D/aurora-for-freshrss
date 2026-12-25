@@ -40,7 +40,7 @@ npm run test:gates     # Positive/negative unit tests for Rules 1–17, UI invar
 ```
 
 Checks 17 static invariants (`tests/v3-static-check.mjs`), backed by positive/negative unit tests (`tests/v3-static-check.test.mjs`, `tests/v3-ui-invariants.test.mjs`, `tests/v3-test-helpers.test.mjs`):
-1. `theme/metadata.json` valid JSON object, zero `_frss.css`, all manifest files exist
+1. `theme/metadata.json` valid JSON object, zero `_frss.css`, all manifest files present and RTL imports up to date
 2. Clean PostCSS syntax across all stylesheets
 3. Zero dead non-`darkMode_auto` `darkMode_*` selectors (FreshRSS 1.31.0 only emits `html.darkMode_auto` or nothing)
 4. Zero ambiguous `[src$="starred.svg"]` suffix selectors (must include leading `/`)

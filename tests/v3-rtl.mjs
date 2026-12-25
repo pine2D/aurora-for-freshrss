@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, getOutDir } from './v3-test-helpers.mjs';
+import { waitForStream } from './v3-reading-navigation.mjs';
 import { checkForms } from './v3-settings.mjs';
 
 const { files } = JSON.parse(readFileSync(new URL('../theme/metadata.json', import.meta.url)));
@@ -10,6 +11,7 @@ const expected = files.filter(file => file.endsWith('.css')).map(file => file.re
 // Test the same contract on source imports and self-contained ZIP styles.
 export async function checkRtl(page, check) {
   const out = getOutDir('tests/.shots/settings');
+  // The driver's same-origin route disables HTTP caching for these request checks.
   const responses = new Map();
   page.on('response', response => {
     const path = new URL(response.url()).pathname;
@@ -37,7 +39,7 @@ export async function checkRtl(page, check) {
     check('Arabic ' + name + ' loads all RTL styles in manifest order', state.rtl && state.active &&
       !missing.length && state.order.join() === expected.join(), JSON.stringify({ ...state, missing }));
     if (name === 'normal') {
-      await page.locator('#stream .flux_header').first().waitFor();
+      await waitForStream(page);
       await page.screenshot({ path: join(out, 'ar-list.png') });
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.locator('#stream .flux_header').first().click();
