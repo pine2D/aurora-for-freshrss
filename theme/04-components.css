@@ -876,7 +876,12 @@
       display: contents;
     }
 
-    nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) .btn:not(.dropdown-menu .btn) {
+    /* The statistics toolbar pairs its text action with a shrinking select. */
+    .repartition #feed_select {
+      min-width: 0;
+    }
+
+    nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) .btn:not(.dropdown-menu .btn, .repartition a) {
       width: clamp(32px, (100vw - 32px) / 8, 44px);
       min-width: 0;
       height: 40px;
@@ -2055,6 +2060,48 @@
 
     .group-controls label > input[type="number"] + select {
       justify-self: end;
+    }
+
+    .group-controls button.btn[formaction*="viewFilter"] {
+      max-inline-size: 100%;
+      height: auto;
+      min-height: var(--control-h);
+      padding-block: 7px;
+      line-height: 1.35;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .post .help code {
+      overflow-wrap: anywhere;
+    }
+
+    /* Chromium can wrap a selected value. Keep native and list pickers intact. */
+    @supports (appearance: base-select) {
+      .post select:not([multiple]):not([size]) {
+        height: auto;
+        min-height: var(--input-h);
+        padding-block: 4px;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    /* The host toggles the inner row between none and table-row. As a grid
+       item the visible row can fit the space left by the close button. */
+    #popup {
+      padding: var(--sp-3);
+    }
+
+    #popup-content {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      margin: auto;
+      width: 100%;
+      height: 100%;
+    }
+
+    #popup-iframe {
+      min-height: 0;
     }
 
     .group-controls .stick:has(input, select) {
