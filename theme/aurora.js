@@ -2840,9 +2840,10 @@
     document.documentElement.addEventListener('pointerleave', clearAllHover);
     window.addEventListener('blur', clearAllHover);
     window.addEventListener('scroll', function () {
-      isScrolling = true;
+      // Keep clearing stale hover state when crossing into touch layouts.
+      isScrolling = desktopFineMq.matches;
       if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
-      scrollIdleTimer = window.setTimeout(markScrollIdle, SCROLL_IDLE_MS);
+      scrollIdleTimer = isScrolling ? window.setTimeout(markScrollIdle, SCROLL_IDLE_MS) : 0;
       if (activeHeader || pendingHeader) clearRowActions();
       if (activeAsideItem || pendingAsideItem) clearAsideActions();
     }, { passive: true, capture: true });

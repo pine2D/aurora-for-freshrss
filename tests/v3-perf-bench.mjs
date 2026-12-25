@@ -8,7 +8,8 @@
  *     premature XHRs at scrollY=0; real 300-row DOM preserves flat row computed styles
  *     (no contain/content-visibility/will-change/transform/filter/container-type on
  *     .flux or ul.flux_header); rapid hover sweep triggers 0 LayoutCount delta with
- *     real style recalculations (>0) and full-window peak hover-activation tracking
+ *     real style recalculations (>0) and full-window peak hover-activation tracking.
+ *     Compare hover recovery scheduling at 1440px and 840px before the sweep.
  *  2. 180-table V2EX layout-table article open: 0 V2EX tables wrapped, 2/2 data tables
  *     wrapped, native full-width preserved (no 108px fit-content collapse)
  *  3. 15-image dark-mode reader scroll: all 15 images decode cleanly (no swallowed
@@ -184,6 +185,28 @@ async function main() {
     // (`main.js` transiently appends an <svg><text id="unreadCount"> to <body> at t~1050ms
     // and forces a document layout) so it never lands inside Perf 1 or Perf 3 CDP windows.
     await page.waitForFunction(() => performance.now() >= 1350, undefined, { timeout: 3000 });
+
+    // A non-bubbling scroll on a nested element reaches the window capture
+    // handler without running the document's own scrolling behavior.
+    const hoverTimers = () => page.locator('#stream .flux_header').first().evaluate(row => {
+      const schedule = window.setTimeout;
+      let calls = 0;
+      try {
+        window.setTimeout = function (...args) {
+          calls++;
+          return schedule.apply(this, args);
+        };
+        row.dispatchEvent(new Event('scroll'));
+        return calls;
+      } finally {
+        window.setTimeout = schedule;
+      }
+    });
+    const desktopTimers = await hoverTimers();
+    await page.setViewportSize({ width: 840, height: 430 });
+    const mobileTimers = await hoverTimers();
+    check('Only desktop scrolling schedules hover recovery',
+      desktopTimers > 0 && mobileTimers === 0, JSON.stringify({ desktopTimers, mobileTimers }));
 
     // === Scenario 1B: 300-row stream live computed-style check & rapid hover sweep at 1440x900 ===
     await page.setViewportSize({ width: 1440, height: 900 });

@@ -7,6 +7,7 @@
 - Narrower lists give long headlines a second line. The current title uses the theme accent. On phones, dated entries without a thumbnail or reader button show the available source filter beside the date.
 - The phone navigation bar has larger tap targets and a List button for returning to the current row. Search receives focus when opened. Long tag menus scroll within the screen in landscape.
 - Desktop tag and share menus now keep clicks from reaching the article or the divider underneath. Pressing Space on Previous, Up or Next no longer opens the article website.
+- Updating a long article with Contents closed now checks only enough headings to show the button. Scrolling on phones skips desktop hover checks.
 - A focused image that briefly shrinks during keyboard use becomes reachable with Tab again when it grows back.
 - Settings have clearer headings and larger phone inputs. Subscription groups are easier to pick out, and numbers line up with their headings in Statistics. The copy button follows custom code colors.
 - Short desktop windows can scroll through the full tag menu. If Focus fits the whole article, leaving Focus restores the previous line. A changing outline returns keyboard focus to Contents or the article. Image previews update their size and count as photos resize.
