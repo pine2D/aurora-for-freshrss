@@ -1,0 +1,43 @@
+/* Frozen sandbox mockup for comparison with 3.2.0 and the working tree.
+ * Deliberately uses a sample 640px threshold. Never shipped in the theme. */
+@media screen and (max-width:840px) {
+ article.flux_content > footer.mready {padding:5px 6px; background:var(--bg-surface, var(--bg-canvas));}
+ footer.mready > ul.bottom {display:flex;flex-wrap:wrap;gap:0;justify-content:space-evenly;align-items:center}
+ footer.mready > ul.bottom > li.item.m-action {flex:1 0 40px; min-width:0; padding:0; justify-content:center; max-width:68px}
+ footer.mready > ul.bottom > li.m-action > div.dropdown {width:100%}
+ footer.mready > ul.bottom > li.m-action > a,footer.mready > ul.bottom > li.m-action > .dropdown > a.dropdown-toggle {display:flex;width:100%;max-width:100%;height:44px;min-height:44px;align-items:center; justify-content:center;padding:0;gap:0;font-size:0}
+ footer.mready > ul.bottom > li.m-action > a > :is(svg,img.icon),footer.mready > ul.bottom > li.m-action > .dropdown > a.dropdown-toggle > img.icon {margin:0;width:19px;height:19px;flex:none}
+ footer.mready > ul.bottom > li.m-action > .dropdown > a.dropdown-toggle > span {position:absolute;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden}
+ footer.mready > ul.bottom > li.item.mark-previous-as-read.m-action {flex-shrink:0 !important}
+ footer.mready > ul.bottom > li.item.date {order:20; flex:1 0 100%;padding:3px 8px;justify-content:flex-start;white-space:normal}
+ footer.mready.dup > ul.bottom > li.item.date {display:none}
+ footer.mready > ul.bottom > li.item.m-action > a:active, footer.mready > ul.bottom > li.m-action > .dropdown > a:active {background:var(--bg-active)}
+ footer.mready.wide > ul.bottom > li.item.m-action:where(.share,.labels,.tags,.mark-previous-as-read) {max-width:none;flex:0 1 auto}
+ footer.mready.wide > ul.bottom > li.item.m-action:where(.share,.labels,.tags,.mark-previous-as-read) > a, footer.mready.wide > ul.bottom > li.item.m-action > .dropdown > a.dropdown-toggle {font-size:13px;gap:6px;padding-inline:6px}
+ footer.mready.wide > ul.bottom > li.m-action > .dropdown > a.dropdown-toggle > span {position:static;clip-path:none;inline-size:auto;block-size:auto;overflow:visible}
+ footer.mready.detail:not(.wide) > ul.bottom > li.item.mark-previous-as-read.m-action {flex:1 0 78%;max-width:none}
+ footer.mready.detail:not(.wide) > ul.bottom > li.item.mark-previous-as-read.m-action > a {height:auto; text-align:start; justify-content:flex-start; gap:8px; font-size:13px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;padding:5px 12px}
+ footer.mready.detail:not(.wide) > ul.bottom > li.item.mark-previous-as-read ~ li.link,
+ footer.mready.detail:not(.wide) > ul.bottom > li.item.mark-previous-as-read {border-top:1px solid var(--border-subtle)}
+
+ /* Secondary navigation and scanning. */
+ html.mobile-study nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) .btn:not(.dropdown-menu .btn) {height:40px;width:clamp(34px,calc((100vw - 32px)/8),44px);min-width:0}
+ html.mobile-study .nav_menu :is(a,button).btn > img.icon,html.mobile-study nav#nav_entries img.icon {width:18px;height:18px}
+ html.mobile-study #dropdown-search-wrapper .stick.search {height:42px}
+ html.mobile-study #dropdown-search-wrapper .stick.search button.btn {width:42px;flex-basis:42px}
+ html.mobile-study #aside_feed li.item.feed > a.item-title,html.mobile-study #aside_feed a.tree-folder-title{height:42px}
+ html.mobile-study main#stream.global .box .item-title.open-panel {min-height:40px;display:flex;align-items:center}
+ html.mobile-study main#stream.global .box .item-title.open-panel img {flex:none}
+ html.mobile-study body.normal #stream .flux > ul.flux_header:not(:has(> li.thumbnail img,> li.link button,> li.labels,> li.share)):has(> li.item.titleAuthorSummaryDate > span.item-element.date) > li.website {max-width:min(53%,215px)}
+ html.mobile-study body.normal #stream .flux > ul.flux_header:not(:has(> li.thumbnail img,> li.link button,> li.labels,> li.share)):has(> li.item.titleAuthorSummaryDate > span.item-element.date) > li.website > a {min-height:36px;margin-block:-5px}
+ html.mobile-study body.normal #stream .flux > ul.flux_header:not(:has(> li.thumbnail img,> li.link button,> li.labels,> li.share)) > li.item.manage:has(> a.bookmark) {bottom:3px;inset-inline-end:4px; height:40px}
+ html.mobile-study body.normal #stream .flux > ul.flux_header:not(:has(> li.thumbnail img,> li.link button,> li.labels,> li.share)) a.bookmark {width:40px;height:40px}
+ html.mobile-study main#stream .flux_header > li.item.manage a.bookmark img {width:17px;height:17px}
+
+ /* Label sheet. */
+ html.mobile-study article.flux_content > footer .dropdown-target:target ~ .dropdown-close{background:var(--backdrop,rgba(23,22,20,.32))}
+ html.mobile-study article.flux_content > footer .dropdown-menu .addItem .stick {height:40px}
+ html.mobile-study article.flux_content > footer .dropdown-menu .addItem .stick button.btn {flex:0 0 40px;width:40px}
+ html.mobile-study article.flux_content > footer .dropdown-menu .dropdown-header a {width:36px;height:36px}
+ html.mobile-study article.flux_content > footer .dropdown-menu li.item:not(.addItem) > label {min-height:42px}
+ }

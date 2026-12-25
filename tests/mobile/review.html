@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aurora · 手机布局验收</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:20px clamp(12px,3vw,52px);max-width:1500px;background:#faf8f2;color:#25241e;font:16px/1.6 system-ui,sans-serif}
+header,figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding-bottom:14px;border-bottom:1px solid #dedbd1;color:#746e63;font-size:13px}
+strong{font-size:21px;color:#165c4b}h1{font-size:clamp(25px,3vw,36px);letter-spacing:-.03em;margin:20px 0 5px}
+p{color:#625d53;margin:6px 0 16px;max-width:66em}
+nav{display:flex;gap:7px;flex-wrap:wrap}button{font:inherit;font-size:14px;min-height:40px;border-radius:8px;border:1px solid #d8d5cb;background:white;color:inherit;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:#116550;color:white;border-color:#116550}
+main{display:grid;grid-template-columns:repeat(3, minmax(0,1fr));gap:14px;align-items:start}
+figure{margin:0;min-width:0;border-radius:12px;overflow:hidden;border:1px solid #dedbd1;background:white}
+figcaption{padding:12px 14px;border-bottom:1px solid #dedbd1;font-weight:620}
+small{color:#12604d;font-weight:500}
+img{display:block;max-width:100%;height:auto;margin:auto;cursor:zoom-in}
+#note{margin:18px 0 12px}footer{font-size:13px;margin:16px 0;color:#625d53}
+dialog{border:0;border-radius:10px;max-width:98vw;padding:6px}
+dialog::backdrop{background:#1b1915ce}dialog img{max-height:85dvh;cursor:zoom-out}dialog button{display:block;margin:5px auto 0}
+@media(max-width:800px){main{grid-template-columns:1fr}header{font-size:11px}header span{text-align:right}nav button{font-size:13px;padding:5px 10px}}
+</style>
+<header><strong>Aurora</strong><span>FreshRSS 1.31.0　/　手机布局验收</span></header>
+<h1 id="title"></h1><p>同一组沙箱样文，依次展示 3.2.0、设计试样和本次实现。点击截图放大。</p>
+<nav aria-label="切换场景"></nav>
+<p id="note" aria-live="polite"></p>
+<main></main>
+<footer>Chromium 移动视口 · 合成内容 · 尺寸均为 CSS 像素。试样使用固定阈值，实际版本依可用空间调整。页面仅展示截图。</footer>
+<dialog><img alt=""><button>关闭</button></dialog>
+<script>
+const {title, scenes} = __REVIEW__;
+document.querySelector('#title').textContent = title;
+const nav = document.querySelector('nav'), main = document.querySelector('main'), modal = document.querySelector('dialog');
+modal.onclick = () => modal.close();
+for (const scene of scenes) {
+  const tab = document.createElement('button');
+  tab.textContent = scene.label;
+  nav.append(tab);
+  tab.onclick = () => {
+    for (const b of nav.children) b.setAttribute('aria-pressed', b === tab);
+    main.replaceChildren();
+    document.querySelector('#note').textContent = scene.note;
+    scene.views.forEach(({src, size}, i) => {
+      const el = document.createElement('figure');
+      const label = ['3.2.0', '设计试样', '本次实现'][i];
+      el.innerHTML = '<figcaption>'+label+'<small>'+size+'</small></figcaption>';
+      const img = new Image();
+      img.src = src;
+      img.alt = scene.label + ' · ' + label;
+      img.tabIndex = 0;
+      img.setAttribute('role','button');
+      img.onclick = () => {
+        const full = modal.querySelector('img');
+        full.src = img.src;
+        full.alt = img.alt;
+        modal.showModal();
+      };
+      img.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); img.click(); } };
+      el.append(img);
+      main.append(el);
+    });
+  };
+}
+nav.firstChild.click();
+</script>
+</html>

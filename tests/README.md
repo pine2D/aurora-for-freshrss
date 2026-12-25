@@ -17,6 +17,13 @@ npx playwright install chromium firefox webkit
 
 > Batch 2 PDF pagination verification (`tests/v3-batch2-verify.mjs`) also requires `pdftotext` (`poppler-utils`) in `PATH`.
 
+For a local visual review with the Chinese sandbox running, use
+`node tests/mobile/capture.mjs` from the repository root. This needs the
+`v3.2.0` tag. It compares that tag, the frozen phone study and the working
+tree in one offline HTML file under `tests/_artifacts/`. Only the comparison
+source belongs in Git. The extension fallback and translated labels in the
+review are simulated on the page. Reset the sandbox before the full suite.
+
 ## 1. Static CSS, JS & Token Gate + Gate Self-Tests (no container)
 
 `.husky/pre-commit` automatically runs `npm run audit:static` on every commit (fast static gate, ~50ms). Run `npm run test:gates` whenever changing static rules, invariants, or sandbox target parsing:
