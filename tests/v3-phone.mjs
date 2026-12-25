@@ -138,4 +138,107 @@ export async function checkPhoneList(page, check, engine) {
       delete window.__hostHeadingClick;
     });
   }
+  await checkPhoneFooters(page, check, engine, size, settle);
+}
+
+// The footer belongs to the article, not the separate bottom navigation.
+// Exercise its native targets, including the delayed MarkPreviousAsRead link.
+async function checkPhoneFooters(page, check, engine, size, settle) {
+  await size(320, 640);
+  await page.goto(BASE + '/i/?state=3', { waitUntil: 'networkidle' });
+  await waitForStream(page);
+  const row = page.locator('#stream > .flux').first();
+  await row.locator('.flux_header').click();
+  const bar = row.locator('article > footer > ul.bottom');
+  const mark = bar.locator('.mark-previous-as-read > a');
+  await mark.waitFor();
+  const report = async ul => {
+    await ul.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await settle();
+    return ul.evaluate(el => {
+      const links = [...el.querySelectorAll(':scope > li > a, :scope > li > .dropdown > a.dropdown-toggle')]
+        .filter(a => a.offsetWidth);
+      const hit = links.every(a => {
+        const r = a.getBoundingClientRect();
+        return r.width >= 39.9 && r.height >= 44 && a.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+      });
+      return { height: el.parentElement.offsetHeight, mode: el.dataset.auroraPhone, count: links.length, hit,
+        fit: el.scrollWidth <= el.clientWidth, date: !!el.querySelector(':scope > .date')?.offsetWidth,
+        mark: parseFloat(getComputedStyle(el.querySelector('.mark-previous-as-read > a')).fontSize) };
+    });
+  };
+  const widths = [];
+  for (const w of [320, 375, 390, 430, 667, 768, 840]) {
+    await size(w, w === 667 ? 375 : 812);
+    widths.push(await report(bar));
+  }
+  check(engine + ': seven touch targets fit a single row and labels return when wide',
+    widths.every((r, i) => r.height === 55 && r.count === 7 && r.hit && r.fit && !r.date &&
+      (i < 4 ? r.mode === 'compact' && r.mark === 0 : r.mode === 'full' && r.mark > 0)), JSON.stringify(widths));
+  await size(320, 640);
+  await settle();
+  const label = await mark.textContent();
+  const named = await bar.getByRole('link', { name: label.trim() }).count();
+  const header = row.locator('article > .content > header .subtitle .date');
+  await header.evaluate(el => { el.hidden = true; });
+  const unique = await report(bar);
+  await header.evaluate(el => { el.hidden = false; });
+  await mark.evaluate(el => { el.lastChild.textContent = '12 marked as read'; });
+  const feedback = await report(bar);
+  await mark.evaluate((el, text) => {
+    context.extensions.MarkPreviousAsRead.enable_warning_popup = false;
+    el.lastChild.textContent = text;
+  }, label);
+  const unsafe = await report(bar);
+  await mark.evaluate(el => {
+    delete context.extensions.MarkPreviousAsRead.enable_warning_popup;
+    el.replaceChildren(...el.childNodes);
+  });
+  const unknown = await report(bar);
+  check(engine + ': retain the only timestamp, accessible action, result and unconfirmed bulk text',
+    named === 1 && unique.date && unique.height > 55 &&
+    [feedback, unsafe, unknown].every(r => !r.date && r.mark > 0 && r.hit && r.fit && r.height === 100),
+    JSON.stringify({ named, unique, feedback, unsafe, unknown }));
+
+  await bar.evaluate(el => {
+    el.querySelector('.mark-previous-as-read').remove();
+    el.dir = 'rtl';
+  });
+  await settle();
+  const six = await bar.evaluate(el => el.offsetHeight === 44 && el.scrollWidth <= el.clientWidth);
+  await bar.evaluate(el => {
+    const li = document.createElement('li');
+    li.className = 'item addon';
+    const a = document.createElement('a');
+    a.href = '#local-action';
+    a.textContent = 'TextOnly'.repeat(18);
+    a.onclick = ev => { ev.preventDefault(); a.dataset.activated = 'yes'; };
+    li.append(a);
+    el.append(li);
+  });
+  const extra = bar.locator('.addon > a');
+  await extra.click();
+  const wrapped = await extra.evaluate(a => a.dataset.activated === 'yes' && parseFloat(getComputedStyle(a).fontSize) > 0 &&
+    a.offsetHeight > 44 && a.closest('ul').scrollWidth <= a.closest('ul').clientWidth);
+  check(engine + ': RTL without bulk action and late text-only links stay usable', six && wrapped);
+
+  await page.locator('#stream').evaluate(s => s.classList.remove('hide_posts'));
+  await settle();
+  const expanded = await page.locator('#stream .flux > article > footer [data-aurora-phone]').count();
+  await size(375, 812);
+  await page.goto(BASE + '/i/?a=reader&state=3', { waitUntil: 'networkidle' });
+  const reader = page.locator('#stream article > footer > ul.bottom').first();
+  await reader.locator('.mark-previous-as-read').waitFor();
+  const reading = await report(reader);
+  await page.goto(BASE + '/i/?a=global&state=3', { waitUntil: 'networkidle' });
+  // Use the already-read first article, leaving the batch-read fixture intact.
+  await page.locator('main.global .box.category').filter({ hasText: '少数派精选' }).first().locator('.box-title a.open-panel').click();
+  await page.locator('#panel .flux').filter({ hasText: '深入打磨 CSS 单引擎主题' }).first().locator('.flux_header').click();
+  const panel = page.locator('#panel .flux.current.active > article > footer > ul.bottom');
+  await panel.locator('.mark-previous-as-read').waitFor();
+  const global = await report(panel);
+  check(engine + ': expanded entries, Reader and Global fit their own footers without desktop tools',
+    expanded > 1 && reading.count >= 3 && global.count === 7 &&
+    [reading, global].every(r => r.height === 55 && r.fit && r.hit) && !await page.locator('.aurora-focus-toggle').count(),
+    JSON.stringify({ expanded, reading, global }));
 }

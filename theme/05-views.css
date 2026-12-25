@@ -2777,13 +2777,97 @@
 
     article.flux_content > footer {
       position: static;
-      padding: 8px var(--sp-3);
+      padding: 5px 6px;
+      background: var(--bg-surface);
     }
 
-    article.flux_content > footer > ul.horizontal-list.bottom > li.item.date {
-      margin-left: 0;
-      width: 100%;
-      padding-top: 4px;
+    /* Measure the real label widths before sharing spare space. No containing
+     * block here: :target sheets and their close links must stay viewport-fixed. */
+    article.flux_content > footer > ul.horizontal-list.bottom {
+      gap: 0;
+      justify-content: space-evenly;
+
+      & > li.item {
+        min-width: 44px;
+        max-width: 100%;
+        justify-content: center;
+        flex: 0 0 auto;
+      }
+
+      & > li.item > .dropdown {
+        width: 100%;
+      }
+
+      & > li.item > a,
+      & > li.item > .dropdown > .dropdown-toggle {
+        justify-content: center;
+        min-width: min(44px, 100%);
+        max-width: 100%;
+        width: 100%;
+        min-height: 44px;
+        height: auto;
+        gap: 6px;
+        font-size: max(13px, .8125rem);
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      & > li.item > a > :is(img.icon, svg),
+      & > li.item > .dropdown > .dropdown-toggle > img.icon {
+        flex: none;
+        width: 19px;
+        height: 19px;
+      }
+
+      & > li.item.date {
+        order: 1;
+        flex: 1 0 100%;
+        margin: 0;
+        padding: 3px 8px;
+        justify-content: flex-start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      &.aurora-repeat-date > li.item.date {
+        display: none;
+      }
+
+      &:is([data-aurora-phone="compact"], [data-aurora-phone="detail"]) {
+        & > li.item:is(.manage, .link):has(> a > img.icon),
+        & > li.item:is(.labels, .tags, .share):has(> .dropdown > .dropdown-toggle > img.icon),
+        &[data-aurora-phone="compact"] > li.item.mark-previous-as-read {
+          flex: 1 0 40px;
+          min-width: 40px;
+          max-width: 68px;
+        }
+
+        & > li.item:is(.labels, .tags, .share) > .dropdown > .dropdown-toggle:has(> img.icon) > .dropdown-label {
+          position: absolute;
+          clip-path: inset(50%);
+          inline-size: 1px;
+          block-size: 1px;
+          overflow: hidden;
+        }
+
+        &[data-aurora-phone="compact"] > li.item.mark-previous-as-read > a {
+          font-size: 0;
+        }
+      }
+
+      &[data-aurora-phone="detail"] > li.item.mark-previous-as-read {
+        flex: 1 0 calc(100% - 48px);
+      }
+
+      &[data-aurora-phone="detail"] > li.item.mark-previous-as-read,
+      &[data-aurora-phone="detail"] > li.item.mark-previous-as-read ~ li.item.link {
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      &[data-aurora-phone="detail"] > li.item.mark-previous-as-read > a {
+        justify-content: flex-start;
+        padding-inline: 12px;
+      }
     }
 
     article.flux_content > footer .dropdown-menu,

@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Phone footers now fit the article width. Buttons have larger touch targets, repeated dates take no extra row, and bulk read results stay visible.
 - Scrolling the article in the desktop three-pane view keeps controls under the pointer in the list or sidebar visible.
 
 ## 3.2.0

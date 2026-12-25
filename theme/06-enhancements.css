@@ -69,6 +69,16 @@
   gap: 0;
 }
 
+@media screen and (max-width: 840px) {
+  article.flux_content > footer > ul.bottom > .mark-previous-as-read {
+    padding-inline: 0;
+  }
+
+  [data-aurora-phone="compact"] > .mark-previous-as-read > a {
+    gap: 0;
+  }
+}
+
 /* Responsive embedded media players inside article body */
 html.theme_Aurora article.flux_content .text iframe[src*="player.bilibili.com"],
 html.theme_Aurora article.flux_content .text iframe[src*="youtube.com/embed"],

@@ -1466,6 +1466,7 @@
     }
 
     function syncOverlayModalState() {
+      syncPhoneActions();
       const nowVisible = overlay.classList.contains('visible');
       if (nowVisible === wasVisible) return;
       wasVisible = nowVisible;
@@ -1938,6 +1939,161 @@
     };
   }
 
+  function footerNames(bar, row, labels) {
+    const saved = new Map();
+    function name(control, text) {
+      if (!control) return;
+      const previous = saved.get(control);
+      const liveTitle = control.getAttribute('title');
+      const liveLabel = control.getAttribute('aria-label');
+      const sameTitle = previous && liveTitle === previous.shownTitle;
+      const sameLabel = previous && liveLabel === previous.shownLabel;
+      const title = sameTitle ? previous.title : liveTitle;
+      const label = sameLabel ? previous.label : liveLabel;
+      // A host rename takes precedence over generated translations. Never
+      // feed our old aria-label back into a newly changed title.
+      // On a breakpoint transition the previous owner has already restored
+      // the host values. Respect an explicit accessible name on first mount.
+      const custom = previous ? previous.custom || !sameTitle || !sameLabel : !!liveLabel;
+      const generated = !custom && text;
+      const shownTitle = generated || title || label || control.textContent.trim();
+      const shownLabel = generated || label || shownTitle;
+      if (!shownTitle) return;
+      saved.set(control, { title, label, shownTitle, shownLabel, custom });
+      if (liveTitle !== shownTitle) control.title = shownTitle;
+      if (liveLabel !== shownLabel) control.setAttribute('aria-label', shownLabel);
+    }
+
+    function syncManage() {
+      // Other locales already have translated titles from FreshRSS.
+      const translate = /^(zh|en)\b/.test(getDocLang());
+      name(bar.querySelector(':scope > .manage > .read'), translate && labels[row.classList.contains('not_read') ? 5 : 6]);
+      name(bar.querySelector(':scope > .manage > .bookmark'), translate && labels[row.classList.contains('favorite') ? 8 : 7]);
+    }
+
+    function release() {
+      for (const [control, values] of saved) {
+        control.classList.remove('aurora-compact');
+        // Never roll back a host or extension update made after our write.
+        ['title', 'aria-label'].forEach(function (attr) {
+          const shown = attr === 'title' ? values.shownTitle : values.shownLabel;
+          if (control.getAttribute(attr) !== shown) return;
+          const old = attr === 'title' ? values.title : values.label;
+          if (old === null) control.removeAttribute(attr);
+          else control.setAttribute(attr, old);
+        });
+      }
+    }
+    return { name, syncManage, release };
+  }
+
+  // A phone footer stays in the flow. It shares action names with the
+  // desktop reader, but never owns a scroll position, outline or focus mode.
+  const phoneBars = new Map();
+  const phoneWidths = new WeakMap();
+
+  function fitPhoneBars(bars) {
+    // Batch writes, measurements and final decisions across expanded entries.
+    for (const bar of bars) delete bar.dataset.auroraPhone;
+    const results = [];
+    for (const bar of bars) {
+      const width = bar.clientWidth;
+      if (!width) continue;
+      const header = bar.closest('article').querySelector(':scope > .content > header .subtitle .date');
+      const time = bar.querySelector(':scope > .date > time');
+      const stamp = el => el.textContent.trim().replace(/\s+/g, ' ');
+      const duplicate = !!(time && header?.offsetWidth && stamp(time) && stamp(time) === stamp(header) &&
+        getComputedStyle(header).visibility === 'visible');
+      let needed = 0;
+      for (const li of bar.children) {
+        if (!li.classList.contains('date')) needed += li.getBoundingClientRect().width;
+      }
+      // The extension swaps the action for a result count. Keep that result
+      // and any unconfirmed bulk action readable, even if it costs a row.
+      const mark = bar.querySelector(':scope > .mark-previous-as-read > a');
+      const config = typeof context !== 'undefined' && context?.extensions?.MarkPreviousAsRead;
+      const detail = mark && !(config?.enable_warning_popup === true &&
+        config.i18n?.markAllPreviousAsRead && config.i18n.markAllPreviousAsRead === mark.textContent.trim() &&
+        mark.querySelector(':scope > svg'));
+      results.push({ bar, duplicate, mode: needed <= width ? 'full' : detail ? 'detail' : 'compact' });
+    }
+    for (const { bar, duplicate, mode } of results) {
+      bar.classList.toggle('aurora-repeat-date', duplicate);
+      bar.dataset.auroraPhone = mode;
+    }
+  }
+
+  // A change in density changes height. Write outside the resize callback
+  // and measure late extension inserts for the entire stream in one frame.
+  const pendingBars = new Set();
+  function schedulePhoneBar(bar) {
+    const scheduled = pendingBars.size;
+    pendingBars.add(bar);
+    if (scheduled) return;
+    requestAnimationFrame(() => {
+      fitPhoneBars(pendingBars);
+      pendingBars.clear();
+    });
+  }
+
+  const phoneResize = typeof ResizeObserver === 'function' && new ResizeObserver(entries => {
+    for (const { target, contentRect } of entries) {
+      if (!phoneBars.has(target) || phoneWidths.get(target) === contentRect.width) continue;
+      phoneWidths.set(target, contentRect.width);
+      if (contentRect.width) schedulePhoneBar(target);
+    }
+  });
+
+  function syncPhoneActions() {
+    if (!phoneResize || typeof MutationObserver !== 'function') return;
+    const mobile = !readingDesktop.matches;
+    if (!mobile && !phoneBars.size) return;
+    const visible = new Set(mobile ? document.querySelectorAll(
+      ':is(#stream, #panel):not(.hide_posts) .flux > article.flux_content > footer > ul.bottom,' +
+      ':is(#stream, #panel).hide_posts .flux.current.active > article.flux_content > footer > ul.bottom'
+    ) : []);
+    for (const [bar, remove] of phoneBars) {
+      if (visible.has(bar)) continue;
+      remove();
+      phoneBars.delete(bar);
+    }
+    for (const bar of visible) {
+      if (phoneBars.has(bar)) continue;
+      const row = bar.closest('.flux');
+      const names = footerNames(bar, row, readingLabels());
+      function watchActions() {
+        names.syncManage();
+        names.name(bar.querySelector(':scope > .link > a'));
+        // Only observe the labels themselves, never the menus or article body.
+        for (const label of bar.querySelectorAll(':scope > .mark-previous-as-read > a, :scope > .date > time, :scope > li > .dropdown > .dropdown-toggle > .dropdown-label')) {
+          changes.observe(label, { childList: true, characterData: true, subtree: true });
+        }
+      }
+      const changes = new MutationObserver(records => {
+        if (row.closest('.hide_posts') && !row.matches('.current.active')) return syncPhoneActions();
+        if (records.every(record => record.target === row)) return names.syncManage();
+        if (records.some(record => record.target === bar)) watchActions();
+        schedulePhoneBar(bar);
+      });
+      changes.observe(row, { attributes: true, attributeFilter: ['class'] });
+      changes.observe(bar, { childList: true });
+      const header = bar.closest('article').querySelector(':scope > .content > header .subtitle .date');
+      if (header) changes.observe(header, { childList: true, characterData: true, subtree: true,
+        attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+      watchActions();
+      phoneResize.observe(bar);
+      phoneBars.set(bar, () => {
+        changes.disconnect();
+        phoneResize.unobserve(bar);
+        pendingBars.delete(bar);
+        phoneWidths.delete(bar);
+        names.release();
+        delete bar.dataset.auroraPhone;
+        bar.classList.remove('aurora-repeat-date');
+      });
+    }
+  }
+
   function mountReadingActions(article, bar) {
     const row = article.parentElement;
     const content = article.querySelector(':scope > .content');
@@ -1957,34 +2113,7 @@
       setReadingFocus(!document.body.classList.contains('aurora-focus'));
     });
 
-    const saved = new Map();
-    function name(control, text) {
-      if (!control) return;
-      const previous = saved.get(control);
-      const liveTitle = control.getAttribute('title');
-      const liveLabel = control.getAttribute('aria-label');
-      const sameTitle = previous && liveTitle === previous.shownTitle;
-      const sameLabel = previous && liveLabel === previous.shownLabel;
-      const title = sameTitle ? previous.title : liveTitle;
-      const label = sameLabel ? previous.label : liveLabel;
-      // A host rename takes precedence over generated translations. Never
-      // feed our old aria-label back into a newly changed title.
-      const custom = previous && (previous.custom || !sameTitle || !sameLabel);
-      const generated = !custom && text;
-      const shownTitle = generated || title || label || control.textContent.trim();
-      const shownLabel = generated || label || shownTitle;
-      if (!shownTitle) return;
-      saved.set(control, { title, label, shownTitle, shownLabel, custom });
-      if (liveTitle !== shownTitle) control.title = shownTitle;
-      if (liveLabel !== shownLabel) control.setAttribute('aria-label', shownLabel);
-    }
-
-    function syncManage() {
-      // Other locales already have translated titles from FreshRSS.
-      const translate = /^(zh|en)\b/.test(getDocLang());
-      name(bar.querySelector(':scope > .manage > .read'), translate && labels[row.classList.contains('not_read') ? 5 : 6]);
-      name(bar.querySelector(':scope > .manage > .bookmark'), translate && labels[row.classList.contains('favorite') ? 8 : 7]);
-    }
+    const { name, syncManage, release } = footerNames(bar, row, labels);
 
     // Cache natural widths per article. Dragging the splitter only compares the
     // observed width with these thresholds, never alternating writes and reads.
@@ -2087,17 +2216,7 @@
       progress.remove();
       resize.disconnect();
       cancelAnimationFrame(frame);
-      for (const [control, values] of saved) {
-        control.classList.remove('aurora-compact');
-        // Never roll back a host or extension update made after our write.
-        ['title', 'aria-label'].forEach(function (attr) {
-          const shown = attr === 'title' ? values.shownTitle : values.shownLabel;
-          if (control.getAttribute(attr) !== shown) return;
-          const old = attr === 'title' ? values.title : values.label;
-          if (old === null) control.removeAttribute(attr);
-          else control.setAttribute(attr, old);
-        });
-      }
+      release();
       item.remove();
       original.remove();
       if (bar.contains(adjustedDropdownMenu)) resetAdjustedDropdownPosition();
@@ -2117,6 +2236,7 @@
       return;
     }
     if (reading) reading.remove();
+    syncPhoneActions();
     const bar = article && article.querySelector(':scope > footer > ul.horizontal-list.bottom');
     reading = bar ? mountReadingActions(article, bar) : null;
     if (!reading && document.body.classList.contains('aurora-focus')) {
@@ -2142,6 +2262,7 @@
   });
 
   document.addEventListener('freshrss:load-more', enhanceVisibleStreamContent);
+  document.addEventListener('freshrss:load-more', syncPhoneActions);
 
   // FreshRSS owns the current row, expansion, read state and previous/next
   // navigation. Remember only the screen position of a tap in this document.
