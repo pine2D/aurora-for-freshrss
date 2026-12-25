@@ -8,8 +8,8 @@ reading position, gestures, second fixed bar or new settings.
 | Batch | Scope and acceptance | Progress |
 | --- | --- | --- |
 | 1 | Isolate the image benchmark. Reader scroll must preserve list hover. List scrolling must still transfer it. | 1538302, 0a5e5e8 and 2faed4f. Both initial read states passed 7/7. Review a58529aa closed. Nested and outside scroll checks brought the total to 8/8. Four fault injections detected. |
-| 2 | Article footers in folded and expanded streams, Reader and Global. Use one row when possible. Keep the bulk action label when confirmation is off or unknown. Keep unique dates, menu access and desktop features. | b59b0e7, 8844d61, 4ff7ce2 and ce45fa6. Both blockers and all three advisories from review 1de298d8 verified and closed. Awaiting visual sign-off before batch 3. |
-| 3 | Source and star targets, mobile tools, search, feed drawer and Global. Preserve title density and avoid collisions. | Pending |
+| 2 | Article footers in folded and expanded streams, Reader and Global. Use one row when possible. Keep the bulk action label when confirmation is off or unknown. Keep unique dates, menu access and desktop features. | b59b0e7, 8844d61, 4ff7ce2 and ce45fa6. Both blockers and all three advisories from review 1de298d8 verified and closed. Visual sign-off received. Review the remaining two batches together. |
+| 3 | Source and star targets, mobile tools, search, feed drawer and Global. Preserve title density and avoid collisions. | Six comparison scenes (45a20de). Standard source and star targets now measure 36px and 40px high. Check title width against the available row after scrollbar reservation. Independent review pending. |
 | 4 | Fixed menu backdrops, label controls, tags, copy button and Global safe area. Preserve inline popovers and short-screen scrolling. | Pending |
 
 At `ce45fa6`, a fresh sandbox passed 527 live checks including 8 performance

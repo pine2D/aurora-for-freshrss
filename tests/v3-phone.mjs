@@ -1,6 +1,72 @@
 import { BASE } from './v3-test-helpers.mjs';
 import { waitForStream } from './v3-reading-navigation.mjs';
 
+// Check the edges as well as the centres. A target can be large enough
+// and still steal the last few pixels of a neighbouring title or feed.
+async function checkPhoneTargets(page, check, engine, size) {
+  const samples = [];
+  for (const width of [320, 375, 430]) {
+    await size(width, 812);
+    samples.push(await page.evaluate(() => {
+      const nav = document.querySelector('#global > nav.nav_menu');
+      const buttons = [...nav.querySelectorAll('.btn:not(.dropdown-menu .btn)')].filter(b => b.offsetWidth);
+      const hit = (el, x, y) => el.contains(document.elementFromPoint(x, y));
+      const toolbar = buttons.every((b, i) => {
+        const r = b.getBoundingClientRect();
+        return r.width >= Math.min(42, (innerWidth - 32) / 8) - .5 && r.height >= 40 &&
+          r.right <= innerWidth && (!i || r.left >= buttons[i - 1].getBoundingClientRect().right) &&
+          hit(b, r.x + r.width / 2, r.y + r.height / 2);
+      });
+      const row = document.querySelectorAll('#stream .flux_header')[2];
+      const title = row.querySelector('a.title').getBoundingClientRect();
+      const source = row.querySelector('.website a');
+      const star = row.querySelector('a.bookmark');
+      const name = source.querySelector('.websiteName');
+      const feed = source.getBoundingClientRect();
+      const mark = star.getBoundingClientRect();
+      const clear = (el, r) => r.top >= title.bottom - .5 && r.bottom <= row.getBoundingClientRect().bottom &&
+        [r.top + 2, r.bottom - 2].every(y => hit(el, r.x + r.width / 2, y));
+      const time = row.querySelector('time');
+      const old = time.textContent;
+      const long = [];
+      try {
+        time.textContent = 'Wednesday, December 23, 2026 18:30:45';
+        for (const dir of ['ltr', 'rtl']) {
+          row.dir = dir;
+          const a = source.getBoundingClientRect(), b = time.getBoundingClientRect(), c = star.getBoundingClientRect();
+          long.push(b.width >= 48 && time.scrollWidth > time.clientWidth && (dir === 'ltr' ?
+            a.right <= b.left && b.right <= c.left : a.left >= b.right && b.left >= c.right));
+        }
+      } finally {
+        time.textContent = old;
+        row.removeAttribute('dir');
+      }
+      return { width: innerWidth, toolbar, actions: buttons.length, bar: nav.offsetHeight,
+        source: feed.height, name: name.clientWidth, full: name.scrollWidth, star: [mark.width, mark.height],
+        clear: clear(source, feed) && clear(star, mark), long,
+        // WebKit can reserve 6px for the scrollbar after scrolling a long story.
+        row: row.offsetWidth, title: title.width, height: row.offsetHeight };
+    }));
+  }
+  check(engine + ': eight mobile tools share a 42px bar without clipping',
+    samples.every(s => s.actions === 8 && s.toolbar && s.bar === 42), JSON.stringify(samples));
+  check(engine + ': source and star targets clear the full title and long dates in both directions',
+    samples.every(s => s.clear && s.long.every(Boolean) && s.title >= s.row - 29 && s.height <= 94 && s.source >= 36 &&
+      s.star.every(n => n >= 40) && s.name >= 110 && (s.width === 320 || s.name === s.full)), JSON.stringify(samples));
+
+  await size(375, 812);
+  await page.locator('#nav_menu_toggle_aside button').click();
+  await page.waitForFunction(() => Math.abs(document.querySelector('#aside_feed.visible')?.getBoundingClientRect().x) < 1);
+  const drawer = await page.locator('#aside_feed').evaluate(el => {
+    const folder = el.querySelector('a.tree-folder-title > button');
+    const link = el.querySelector('li.feed > a.item-title');
+    return folder.offsetWidth >= 36 && folder.offsetHeight >= 40 && folder.closest('a').offsetHeight >= 42 &&
+      link.offsetHeight >= 42 && el.querySelector('#btn-add').offsetWidth >= 40;
+  });
+  await page.locator('#aside_feed + a.close-aside').click({ position: { x: 350, y: 400 } });
+  check(engine + ': the drawer separates folder toggles from feed links', drawer);
+}
+
 // Exercise real FreshRSS toggles and their read-state side effects. No DOM
 // changes to the active row, article, dropdown or navigation.
 export async function checkPhoneList(page, check, engine) {
@@ -17,11 +83,17 @@ export async function checkPhoneList(page, check, engine) {
   await size(375, 812);
   await page.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
   await waitForStream(page);
+  await checkPhoneTargets(page, check, engine, size);
   const hidden = await back.isHidden();
   await page.locator('#toggle-search').click();
   await settle();
-  check(`${engine}: opening phone search focuses the search field`,
-    await page.evaluate(() => document.activeElement.matches('#dropdown-search-wrapper input[type="search"]')));
+  check(`${engine}: opening phone search focuses the field and exposes the full submit target`,
+    await page.evaluate(() => {
+      const form = document.querySelector('#dropdown-search-wrapper .stick.search');
+      const button = form.querySelector('button.btn');
+      return document.activeElement === form.querySelector('input[type="search"]') &&
+        form.offsetHeight >= 42 && button.offsetWidth >= 42 && button.offsetHeight >= 40;
+    }));
   await page.keyboard.press('Escape');
   await settle();
   await rows.first().locator('a.title').click();
@@ -292,6 +364,12 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
   await reader.locator('.mark-previous-as-read').waitFor();
   const reading = await report(reader);
   await page.goto(BASE + '/i/?a=global&state=3', { waitUntil: 'networkidle' });
+  const feeds = page.locator('main.global .box .item-title.open-panel');
+  const targets = await feeds.evaluateAll(links => links.filter(a => a.offsetWidth).map(a => {
+    const link = a.getBoundingClientRect(), row = a.parentElement.getBoundingClientRect();
+    return link.height >= 40 && link.top >= row.top && link.bottom <= row.bottom;
+  }));
+  check(engine + ': Global feed targets fit inside their own rows', targets.length >= 2 && targets.every(Boolean));
   // Use the already-read first article, leaving the batch-read fixture intact.
   await page.locator('main.global .box.category').filter({ hasText: '少数派精选' }).first().locator('.box-title a.open-panel').click();
   await page.locator('#panel .flux').filter({ hasText: '深入打磨 CSS 单引擎主题' }).first().locator('.flux_header').click();

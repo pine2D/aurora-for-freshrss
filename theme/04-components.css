@@ -775,7 +775,7 @@
   }
 
   #dropdown-search-wrapper .stick.search {
-    height: 36px;
+    height: 42px;
   }
 
   #dropdown-search-wrapper .stick.search input[type="search"] {
@@ -799,8 +799,8 @@
   }
 
   #dropdown-search-wrapper .stick.search button.btn {
-    flex: 0 0 36px;
-    width: 36px;
+    flex: 0 0 42px;
+    width: 42px;
     height: 100%;
     padding: 0;
     border: 0;
@@ -862,6 +862,11 @@
       padding: 0 7px;
     }
 
+    .header .item.configure > .dropdown > .dropdown-toggle {
+      min-width: 40px;
+      height: 40px;
+    }
+
     /* Flatten primary stream toolbar groups so 8 icon buttons space evenly across 1 row */
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) > #nav_menu_toggle_aside,
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) > #nav_menu_actions,
@@ -872,11 +877,16 @@
     }
 
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) .btn:not(.dropdown-menu .btn) {
-      width: 36px;
-      min-width: 36px;
-      height: 36px;
+      width: clamp(32px, (100vw - 32px) / 8, 44px);
+      min-width: 0;
+      height: 40px;
       padding: 0;
-      flex: 0 0 auto;
+      flex: 0 1 auto;
+
+      & > img.icon {
+        width: 18px;
+        height: 18px;
+      }
     }
 
     /* Hide low-frequency links from primary mobile bar (mirrored in [⋯] overflow menu) */
@@ -979,14 +989,6 @@
     .dropdown-menu li.item:not(.addItem) > label {
       min-height: 38px;
       padding: 6px 12px;
-    }
-  }
-
-  @media (max-width: 340px) {
-    nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) .btn:not(.dropdown-menu .btn) {
-      width: 34px;
-      min-width: 34px;
-      height: 34px;
     }
   }
 
@@ -2049,6 +2051,11 @@
       min-width: 48px;
       max-width: 9rem;
       height: 100%;
+    }
+
+    #nav_entries button > img.icon {
+      width: 18px;
+      height: 18px;
     }
 
     #nav_entries button:focus-visible {

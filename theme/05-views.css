@@ -2620,14 +2620,17 @@
    * ======================================================================== */
   @media (max-width: 840px) {
     /* Larger comfortable touch targets inside mobile drawer */
-    #aside_feed a.tree-folder-title {
-      height: 38px;
+    #aside_feed a.tree-folder-title,
+    #aside_feed li.item.feed > a.item-title {
+      height: 42px;
       font-size: 0.875rem;
     }
 
-    #aside_feed li.item.feed > a.item-title {
-      height: 36px;
-      font-size: 0.875rem;
+    #aside_feed a.tree-folder-title > button.dropdown-toggle {
+      flex-basis: 36px;
+      width: 36px;
+      height: 40px;
+      margin-inline-start: -8px;
     }
 
     #aside_feed > .stick.configure-feeds {
@@ -2637,12 +2640,20 @@
 
     #aside_feed #btn-subscription,
     #aside_feed #btn-add {
-      height: 36px;
+      height: 40px;
     }
 
     #aside_feed #btn-add {
-      flex: 0 0 36px;
-      width: 36px;
+      flex: 0 0 40px;
+      width: 40px;
+    }
+
+    main#stream.global li.item.feed {
+      height: 40px;
+    }
+
+    main#stream.global li.item.feed > a.item-title {
+      align-self: stretch;
     }
 
     /* Mobile article list: full-width 2-line title with zero wasted left/right gutters;
