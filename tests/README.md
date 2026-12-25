@@ -139,6 +139,7 @@ From the seeded sandbox, run `npm run verify:settings` or include it in
 `npm run verify:all`. The checks use the sandbox CLI to change the synthetic
 user's language and restore Chinese. Run them serially. They edit form fields
 in the browser without submitting them. The source preview uses a local frame.
+After a hard interruption, reset the disposable sandbox before the next run.
 
 For an offline comparison, fetch the `v3.2.1` tag if missing, then run
 `node tests/mobile/settings.mjs`. The report in `tests/_artifacts/` compares

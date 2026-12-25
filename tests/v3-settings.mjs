@@ -41,19 +41,23 @@ function compoundLayout(number) {
     return [...range.getClientRects()].filter(r => r.width);
   });
   const count = number.getBoundingClientRect();
-  const unit = label.querySelector('select')?.getBoundingClientRect();
+  const select = label.querySelector('select');
+  const unit = select?.getBoundingClientRect();
   const box = label.querySelector('input[type="checkbox"]')?.getBoundingClientRect();
   const inside = r => r.width > 0 && r.left >= Math.max(0, group.left) - 1 &&
     r.right <= Math.min(document.documentElement.clientWidth, group.right) + 1;
+  const usable = el => el.clientWidth >= 64 && parseFloat(getComputedStyle(el).fontSize) >= 16 &&
+    el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
   const separate = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
   // Split text columns restart at the top of a previous fragment. A normal
   // inline sentence keeps moving down even when it changes direction.
   return text.length > 0 && text.every((r, i) => inside(r) && r.bottom <= count.top + 1 &&
     (!i || r.top >= text[i - 1].top - 1) && (!box || separate(r, box))) &&
     (!box || (inside(box) && separate(box, count))) && inside(count) &&
-    parseFloat(getComputedStyle(number).fontSize) >= 16 &&
+    usable(number) &&
     (number.id === 'keep_period_count' || number.id.endsWith('date_number')
-      ? !!unit && inside(unit) && Math.abs(count.top - unit.top) <= 1 && separate(count, unit)
+      ? !!unit && usable(select) && inside(unit) && separate(count, unit) &&
+        Math.abs(count.top + count.bottom - unit.top - unit.bottom) <= 2
       : !unit);
 }
 
