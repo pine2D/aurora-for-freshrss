@@ -23,8 +23,11 @@ For a local visual review with the Chinese sandbox running, use
 tree in one offline HTML file under `tests/_artifacts/`. Only the comparison
 source belongs in Git. The extension fallback and translated labels in the
 review are simulated on the page. Use `node tests/mobile/capture.mjs 3`
-for the list, toolbar, drawer, search and Global comparison. Reset the
-sandbox before the full suite.
+for the list, toolbar, drawer, search and Global comparison. Use `4` for the
+menu and content scenes, or `both` to review batches 3 and 4 together.
+The middle column combines the original `reference.css` with the additional
+`controls.css` study. Chromium emulates a 34px bottom safe area in the last
+scene. Reset the sandbox before the full suite.
 
 ## 1. Static CSS, JS & Token Gate + Gate Self-Tests (no container)
 

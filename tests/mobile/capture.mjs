@@ -7,12 +7,17 @@ import { BASE, chromium, login } from '../v3-test-helpers.mjs';
 import { waitForStream } from '../v3-reading-navigation.mjs';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
-const reference = read('reference.css');
+const reference = read('reference.css') + '\n' + read('controls.css');
 const assets = new Map(JSON.parse(read('../../theme/metadata.json')).files.map(file =>
   [file, execFileSync('git', ['show', 'v3.2.0:theme/' + file])]));
 const versions = ['before', 'design', 'after'];
 const batch = process.argv[2] ?? '2';
-const titles = { 2: '第二批 · 文章底栏', 3: '第三批 · 列表与导航' };
+const titles = {
+  2: '第二批 · 文章底栏',
+  3: '第三批 · 列表与导航',
+  4: '第四批 · 菜单与正文',
+  both: '第三、四批 · 手机列表、菜单与正文',
+};
 if (!Object.hasOwn(titles, batch)) throw Error('Unknown comparison batch');
 const review = { title: titles[batch], scenes: [] };
 
@@ -60,6 +65,55 @@ async function scanScenes(page, go, snap) {
   await snap('全局视图', '订阅名称可以整行点按。相邻两条链接的点击范围互不重叠。', 390, 844);
 }
 
+async function controlScenes(page, go, snap) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go();
+  await waitForStream(page);
+  await page.locator('#toggle-aurora-more').click();
+  await page.locator('#aurora-mobile-more-wrap .dropdown-menu').waitFor();
+  await snap('更多菜单', '查看顶栏和翻篇栏所在区域。点菜单外的遮罩即可关闭。', 390, 844);
+  await page.keyboard.press('Escape');
+  const row = page.locator('#stream > .flux').first();
+  await row.locator('.flux_header').click();
+  const footer = row.locator('article > footer');
+  const center = el => el.scrollIntoView({ block: 'center' });
+  await footer.locator('.mark-previous-as-read').waitFor();
+  const copy = row.locator('.aurora-copy-btn').first();
+  await copy.evaluate(center);
+  await snap('复制代码', '检查长代码第一行及其右上方的复制按钮。', 390, 844);
+  await footer.evaluate(center);
+  await footer.locator('.labels .dropdown-toggle').click();
+  await footer.locator('.labels input.newTag').focus();
+  await snap('我的标签', '检查背景遮罩、输入框、加号按钮和可勾选的标签。', 390, 844);
+  await snap('标签 · 深色', '暗色遮罩随主题配色切换，焦点保留在输入框。', 390, 844, null, true);
+  await page.keyboard.press('Escape');
+  await go();
+  await waitForStream(page);
+  const short = page.locator('#stream .flux').filter({ hasText: '13 标签' }).first();
+  await short.locator('.flux_header').click();
+  const tags = short.locator('article .content .list-tags');
+  await tags.evaluate(center);
+  await snap('文章标签', '比较标签文字、点按范围与换行间距。', 390, 844);
+  await tags.locator('.dropdown-toggle').click();
+  await snap('文内弹出菜单', '文内弹出菜单继续贴近标签，背景保持透明。', 390, 844);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 667, height: 375 });
+  await short.locator('article > footer .tags .dropdown-toggle').click();
+  await short.locator('article > footer .tags .dropdown-menu').waitFor();
+  await snap('横屏 · 长菜单', '横屏下可在菜单内滚动，首尾两项都能点到。', 667, 375);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go('&a=global');
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } });
+    await page.locator('main.global .box.category .box-title a.open-panel').first().click();
+    await page.locator('#panel.visible .flux').first().waitFor();
+    await snap('全局面板', '在 Chromium 中模拟底部 34 像素安全区，比较面板下缘。', 390, 844);
+  } finally {
+    await session.detach();
+  }
+}
+
 async function capture(browser, version) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   try {
@@ -96,8 +150,21 @@ async function capture(browser, version) {
       scene.views.push({ size, src });
     }
 
-    if (batch === '3') {
-      await scanScenes(page, go, snap);
+    if (batch !== '2') {
+      // Opening an entry changes its read state on the server. Prime the
+      // two samples first so all three columns show the same unread counts.
+      if (version === 'before' && batch !== '3') {
+        for (const sample of [page.locator('#stream > .flux').first(),
+          page.locator('#stream > .flux').filter({ hasText: '13 标签' }).first()]) {
+          if (!await sample.evaluate(row => row.classList.contains('not_read'))) continue;
+          await sample.locator('.flux_header').click();
+          await page.waitForSelector('#stream .current.active:not(.not_read)');
+        }
+        await go();
+        await waitForStream(page);
+      }
+      if (batch !== '4') await scanScenes(page, go, snap);
+      if (batch !== '3') await controlScenes(page, go, snap);
       return;
     }
 

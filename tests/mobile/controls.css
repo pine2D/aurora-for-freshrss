@@ -1,0 +1,34 @@
+/* Complement the frozen study for the additional phone surfaces. This
+ * stylesheet is injected into the release page in the middle column only. */
+@media screen and (max-width: 840px) {
+  .mobile-study #global > nav.nav_menu:has(.dropdown-target:target) {
+    z-index: calc(var(--z-chrome) + 3);
+  }
+
+  .mobile-study :is(.header .configure, nav.nav_menu, .flux_header) .dropdown-target:target ~ .dropdown-close {
+    background: var(--backdrop);
+  }
+
+  .mobile-study .text .aurora-code-block > pre {
+    padding: 48px 16px 16px;
+  }
+
+  .mobile-study .text .aurora-copy-btn {
+    height: 36px;
+    top: 6px;
+  }
+
+  .mobile-study .content .list-tags > li > a.link-tag,
+  .mobile-study .content .list-tags > li > .dropdown > a.dropdown-toggle {
+    height: 30px;
+    padding-inline: 10px;
+  }
+
+  .mobile-study .content .tags > img.icon {
+    margin-top: 8.5px;
+  }
+
+  .mobile-study #panel {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}
