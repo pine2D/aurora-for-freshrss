@@ -7,7 +7,7 @@ reading position, gestures, second fixed bar or new settings.
 
 | Batch | Scope and acceptance | Progress |
 | --- | --- | --- |
-| 1 | Isolate the image benchmark. Reader scroll must preserve list hover. List scrolling must still transfer it. | In progress |
+| 1 | Isolate the image benchmark. Reader scroll must preserve list hover. List scrolling must still transfer it. | Fixture 1538302 verified in both read states. Hover regression reproduced on old code. |
 | 2 | Article footers in folded and expanded streams, Reader and Global. A single row when possible, B with visible batch text if confirmation is off or unknown. Keep unique dates, menu access and desktop features. | Pending |
 | 3 | Source and star targets, mobile tools, search, feed drawer and Global. Preserve title density and avoid collisions. | Pending |
 | 4 | Fixed menu backdrops, label controls, tags, copy button and Global safe area. Preserve inline popovers and short-screen scrolling. | Pending |

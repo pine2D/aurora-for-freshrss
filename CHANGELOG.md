@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- Scrolling the article in the desktop three-pane view keeps controls under the pointer in the list or sidebar visible.
+
 ## 3.2.0
 
 - Narrower lists give long headlines a second line. The current title uses the theme accent. On phones, dated entries without a thumbnail or reader button show the available source filter beside the date.

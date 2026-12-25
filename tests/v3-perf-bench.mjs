@@ -617,6 +617,30 @@ async function main() {
       `cleanBody=${imgStyles.cleanBody}, imgs=${imgStyles.decodedCount}/${imgStyles.count} (natural=${imgStyles.allNaturalLoaded}), scrollTop=${scrollRes.finalScrollTop}/${imgStyles.maxScroll}px, visibleImgs=${scrollRes.visibleDecodedImgs}, frames=${scrollRes.deltas.length}, filter=${imgStyles.sampleFilter}, opacity=${imgStyles.sampleOpacity}, scrollLayoutDelta=${scrollLayoutDelta}, p95=${scrollP95.toFixed(1)}ms`
     );
 
+    // Keep the pointer in the list while the independently scrolling pane
+    // moves. Check at delivery, before hover recovery can mask a flicker.
+    const resting = page.locator('#stream > .flux:not(.current) > ul.flux_header').nth(2);
+    await resting.hover();
+    await page.waitForFunction(() => document.querySelector('#stream .flux_header.aurora-row-actions:hover'),
+      undefined, { timeout: 3000 });
+    const hoverWhileReading = await resting.evaluate(async row => {
+      const pane = document.querySelector('#stream > .flux.current.active > article.flux_content');
+      const active = () => row.matches('.aurora-row-actions:hover');
+      const start = pane.scrollTop;
+      let delivered = false;
+      let held = false;
+      pane.addEventListener('scroll', () => {
+        delivered = true;
+        held = active();
+      }, { once: true });
+      pane.scrollTop = start - 240;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return { moved: pane.scrollTop < start, delivered, held, end: active() };
+    });
+    check('Scrolling the fixed article keeps the stationary list action visible',
+      Object.values(hoverWhileReading).every(Boolean), JSON.stringify(hoverWhileReading));
+    await page.mouse.move(10, 10);
+
     // === Scenario 4: Streaming extension DOM writes ===
     const streamMoRes = v2exResult.ok
       ? await page.evaluate(async (fluxId) => {

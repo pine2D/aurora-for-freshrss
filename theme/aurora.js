@@ -2839,7 +2839,11 @@
 
     document.documentElement.addEventListener('pointerleave', clearAllHover);
     window.addEventListener('blur', clearAllHover);
-    window.addEventListener('scroll', function () {
+    window.addEventListener('scroll', function (ev) {
+      // Scrolling the fixed reader (or a nested code block) cannot move
+      // the list or sidebar under a stationary pointer.
+      if (desktopFineMq.matches && reading && ev.target instanceof Element &&
+          reading.article.contains(ev.target)) return;
       // Keep clearing stale hover state when crossing into touch layouts.
       isScrolling = desktopFineMq.matches;
       if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
