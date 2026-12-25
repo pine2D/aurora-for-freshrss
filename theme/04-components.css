@@ -901,13 +901,12 @@
       display: none;
     }
 
-    /* Take low-frequency :target dropdown wrappers completely out of flex flow so the
-     * 8 visible primary buttons space with mathematically equal gaps, while keeping their
-     * fixed native .dropdown-menu & .dropdown-close sheets live when opened from [⋯] */
+    /* Keep secondary controls out of the toolbar layout. A fixed wrapper
+     * would trap the sheet and its backdrop behind the More button. */
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) #nav_menu_queries,
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) #nav_menu_read,
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) > #nav_menu_sort {
-      position: fixed;
+      position: absolute;
       top: 0;
       left: 0;
       width: 0;

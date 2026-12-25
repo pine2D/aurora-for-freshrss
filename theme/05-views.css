@@ -1363,7 +1363,10 @@
 
   article.flux_content .text .aurora-code-block > pre {
     margin: 0;
-    padding-inline-end: 64px;
+
+    @media screen {
+      padding-inline-end: 64px;
+    }
   }
 
   article.flux_content .text pre code {
@@ -1404,6 +1407,21 @@
 
     article.flux_content .text .aurora-code-block:is(:hover, :focus-within) > button.aurora-copy-btn,
     article.flux_content .text button.aurora-copy-btn[data-state] {
+      opacity: 1;
+    }
+  }
+
+  @media screen and (max-width: 840px) {
+    /* The copy button stays put while long code scrolls underneath it.
+     * Keep the whole first line below the target at either scroll edge. */
+    article.flux_content .text .aurora-code-block > pre {
+      padding-block-start: 48px;
+      padding-inline-end: var(--sp-4);
+    }
+
+    article.flux_content .text button.aurora-copy-btn {
+      top: 6px;
+      height: 36px;
       opacity: 1;
     }
   }
@@ -2911,19 +2929,6 @@
       overflow-wrap: anywhere;
     }
 
-    /* The copy button stays put while long code scrolls underneath it.
-     * Keep the whole first line below the target at either scroll edge. */
-    article.flux_content .text .aurora-code-block > pre {
-      padding-block-start: 48px;
-      padding-inline-end: var(--sp-4);
-    }
-
-    article.flux_content .text button.aurora-copy-btn {
-      top: 6px;
-      height: 36px;
-      opacity: 1;
-    }
-
     article.flux_content > footer .dropdown-menu,
     :where(body.normal, #panel) .flux > ul.flux_header .dropdown-menu {
       position: fixed;
@@ -2935,6 +2940,12 @@
       max-height: calc(100dvh - var(--chrome-h) - 100px - env(safe-area-inset-bottom, 0px));
       overflow-y: auto;
       overscroll-behavior: contain;
+
+      /* The sheet already scrolls. Short screens need only one scroll area. */
+      & .dropdown-menu-scrollable {
+        max-height: none;
+        overflow-y: visible;
+      }
     }
 
     main#stream.global {

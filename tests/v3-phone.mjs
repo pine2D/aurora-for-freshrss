@@ -16,12 +16,16 @@ async function checkPhoneSheet(menu, check, label) {
     const shade = el.parentElement.querySelector(':scope > .dropdown-close');
     const rect = el.getBoundingClientRect();
     const owner = (x, y) => shade.contains(document.elementFromPoint(x, y));
-    return { fixed: getComputedStyle(el).position === 'fixed',
+    // The More button lies behind one end of the first row. Its own
+    // stacking context must not intercept the sheet or the gap above it.
+    const edges = [rect.left + 16, rect.right - 16].every(x =>
+      el.contains(document.elementFromPoint(x, rect.top + 16)) && owner(x, rect.top - 4));
+    return { fixed: getComputedStyle(el).position === 'fixed', edges,
       color: getComputedStyle(shade).backgroundColor,
       top: owner(16, 20) && owner(innerWidth - 24, 20), bottom: owner(30, innerHeight - 20), side: owner(4, innerHeight / 2),
       visible: rect.top >= 0 && rect.bottom <= innerHeight };
   });
-  check(label, state.fixed && state.visible && state.top && state.bottom && state.side &&
+  check(label, state.fixed && state.visible && state.top && state.bottom && state.side && state.edges &&
     state.color !== 'rgba(0, 0, 0, 0)', JSON.stringify(state));
 }
 
@@ -167,6 +171,14 @@ export async function checkPhoneList(page, check, engine) {
   await moreMenu.waitFor({ state: 'hidden' });
   check(engine + ': tapping the backdrop above the previous button keeps the list in view',
     !await active.count() && await rows.first().isVisible());
+  for (const target of ['sort', 'read', 'query']) {
+    await page.locator('#toggle-aurora-more').click();
+    await moreMenu.locator(`a[href="#dropdown-${target}"]`).click();
+    const sub = page.locator(`#dropdown-${target} ~ .dropdown-menu`);
+    await checkPhoneSheet(sub, check, engine + ': the ' + target + ' submenu covers More and owns its first row');
+    await page.keyboard.press('Escape');
+    await sub.waitFor({ state: 'hidden' });
+  }
   await rows.first().locator('a.title').click();
   await back.waitFor();
   const gap = await active.evaluate(el => el.querySelector('article').getBoundingClientRect().top
@@ -249,6 +261,26 @@ export async function checkPhoneList(page, check, engine) {
   check(`${engine}: all 13 tags are reachable on a short landscape screen`,
     bounds.count === 13 && bounds.first && bounds.last && bounds.top >= 88 && bounds.bottom <= 331, JSON.stringify(bounds));
   await page.keyboard.press('Escape');
+  await size(568, 320);
+  await foot.locator('.labels .dropdown-toggle').click();
+  const labels = foot.locator('.labels .dropdown-menu');
+  await labels.locator('input.newTag').waitFor();
+  await waitForOpen(labels);
+  const landscape = await labels.evaluate(el => {
+    const list = el.querySelector('.dropdown-menu-scrollable');
+    const options = list.querySelectorAll('li.item:not(.addItem) > label');
+    const hit = a => {
+      const r = a.getBoundingClientRect();
+      return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    };
+    el.scrollTop = 0;
+    const first = hit(list.querySelector('input.newTag'));
+    el.scrollTop = el.scrollHeight;
+    return { first, last: hit(options[options.length - 1]), outer: el.scrollTop, inner: list.scrollHeight - list.clientHeight };
+  });
+  check(engine + ': one scroll area reaches the new label field and the last option in landscape',
+    landscape.first && landscape.last && landscape.outer > 0 && landscape.inner <= 1, JSON.stringify(landscape));
+  await page.keyboard.press('Escape');
   await size(320, 640);
   const fits = await nav.evaluate(el => el.scrollWidth <= innerWidth && document.documentElement.scrollWidth <= innerWidth);
   check(`${engine}: four phone controls fit at 320px`, fits && await back.isVisible());
@@ -314,6 +346,18 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
   });
   check(engine + ': a visible copy button clears the first line even after horizontal scrolling',
     copy.height >= 36 && copy.moved && copy.gap >= 0 && copy.fixed && copy.visible, JSON.stringify(copy));
+  try {
+    await page.emulateMedia({ media: 'print' });
+    const print = await code.evaluate(el => {
+      const pre = getComputedStyle(el.querySelector('pre'));
+      return { top: pre.paddingTop, bottom: pre.paddingBottom, start: pre.paddingInlineStart,
+        end: pre.paddingInlineEnd, button: getComputedStyle(el.querySelector('button')).display };
+    });
+    check(engine + ': narrow print pages omit the copy button and its extra space',
+      print.button === 'none' && print.top === print.bottom && print.start === print.end, JSON.stringify(print));
+  } finally {
+    await page.emulateMedia({ media: 'screen' });
+  }
   const report = async ul => {
     await ul.evaluate(el => el.scrollIntoView({ block: 'center' }));
     await settle();
