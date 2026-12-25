@@ -182,79 +182,49 @@ async function main() {
     // Second click: ACCEPT native confirm -> ONLY preceding feed-1 articles marked read, other feeds stay unread!
     const targetFlux = page.locator('#stream .flux[data-feed="1"]').nth(2);
     await targetFlux.locator('.flux_header').click();
-    await page.waitForTimeout(250);
-    const beforeMpr = await page.evaluate(() => {
-      const target = document.querySelector('#stream .flux.current.active');
-      const feedId = target.dataset.feed;
-      let prevSameUnread = 0;
-      let prevOtherUnread = 0;
-      let p = target.previousElementSibling;
-      while (p) {
-        if (p.classList.contains('flux') && p.classList.contains('not_read')) {
-          if (p.dataset.feed === feedId) prevSameUnread++;
-          else prevOtherUnread++;
-        }
-        p = p.previousElementSibling;
+    const markButton = targetFlux.locator('footer .mark-previous-as-read a');
+    await markButton.waitFor({ timeout: 5000 });
+    const beforeMpr = await targetFlux.evaluate(target => {
+      const same = [], other = [];
+      for (let p = target.previousElementSibling; p; p = p.previousElementSibling) {
+        if (!p.matches('.flux.not_read')) continue;
+        (p.dataset.feed === target.dataset.feed ? same : other).push(p.id);
       }
-      return { feedId, prevSameUnread, prevOtherUnread };
+      return { same, other };
     });
-
+    const allUnread = ids => ids.every(id => document.getElementById(id)?.matches('.flux.not_read'));
     check('MarkPreviousAsRead precondition: both same-feed and other-feed preceding unreads exist',
-      beforeMpr.prevSameUnread >= 1 && beforeMpr.prevOtherUnread >= 1,
-      JSON.stringify(beforeMpr));
+      beforeMpr.same.length > 0 && beforeMpr.other.length > 0, JSON.stringify(beforeMpr));
 
     let dismissedMsg = '';
     page.once('dialog', async (d) => {
       dismissedMsg = d.message();
       await d.dismiss();
     });
-    await page.locator('.flux.current.active footer .mark-previous-as-read a').click();
-    await page.waitForTimeout(250);
-
-    const afterDismiss = await page.evaluate(() => {
-      const target = document.querySelector('#stream .flux.current.active');
-      const feedId = target.dataset.feed;
-      let prevSameUnread = 0;
-      let p = target.previousElementSibling;
-      while (p) {
-        if (p.classList.contains('flux') && p.classList.contains('not_read') && p.dataset.feed === feedId) prevSameUnread++;
-        p = p.previousElementSibling;
-      }
-      return prevSameUnread;
-    });
+    await markButton.click();
+    const afterDismiss = await page.evaluate(allUnread, [...beforeMpr.same, ...beforeMpr.other]);
     check('MarkPreviousAsRead: dismiss confirm leaves preceding articles unread',
-      dismissedMsg.length > 0 && afterDismiss === beforeMpr.prevSameUnread,
-      `msg="${dismissedMsg.slice(0, 40)}" before=${beforeMpr.prevSameUnread} afterDismiss=${afterDismiss}`);
+      dismissedMsg.length > 0 && afterDismiss && !/\d/.test(await markButton.innerText()),
+      JSON.stringify({ beforeMpr, afterDismiss }));
 
     let acceptedMsg = '';
     page.once('dialog', async (d) => {
       acceptedMsg = d.message();
       await d.accept();
     });
-    await page.locator('.flux.current.active footer .mark-previous-as-read a').click();
-    await page.waitForTimeout(450);
+    await markButton.click();
 
-    const markFeedback = await page.locator('.flux.current.active footer .mark-previous-as-read a').evaluate(el =>
+    // The extension shows a count immediately and resets it after two seconds.
+    // FreshRSS batches writes for up to a second and changes rows only after the response.
+    await markButton.filter({ hasText: /\d/ }).waitFor({ timeout: 3000 });
+    const markFeedback = await markButton.evaluate(el =>
       /\d/.test(el.title) && el.title === el.textContent.trim() && el.title === el.getAttribute('aria-label'));
     check('MarkPreviousAsRead exposes the updated count to keyboard and screen reader users', markFeedback);
-    const afterAccept = await page.evaluate(() => {
-      const target = document.querySelector('#stream .flux.current.active');
-      const feedId = target.dataset.feed;
-      let prevSameUnread = 0;
-      let prevOtherUnread = 0;
-      let p = target.previousElementSibling;
-      while (p) {
-        if (p.classList.contains('flux') && p.classList.contains('not_read')) {
-          if (p.dataset.feed === feedId) prevSameUnread++;
-          else prevOtherUnread++;
-        }
-        p = p.previousElementSibling;
-      }
-      return { prevSameUnread, prevOtherUnread };
-    });
+    await page.waitForFunction(ids => ids.every(id =>
+      document.getElementById(id)?.matches('.flux:not(.not_read)')), beforeMpr.same, { timeout: 5000 });
+    const othersUnread = await page.evaluate(allUnread, beforeMpr.other);
     check('MarkPreviousAsRead: accept marks ONLY same-feed preceding unread & preserves other feeds',
-      acceptedMsg.length > 0 && beforeMpr.prevSameUnread > 0 && beforeMpr.prevOtherUnread > 0 && afterAccept.prevSameUnread === 0 && afterAccept.prevOtherUnread === beforeMpr.prevOtherUnread,
-      JSON.stringify({ beforeMpr, afterAccept }));
+      acceptedMsg.length > 0 && othersUnread, JSON.stringify({ beforeMpr, othersUnread }));
 
     // 1F. Share menu clipboard button .ok / .error visual feedback (FreshRSS main.js:1534)
     await page.locator('.flux.current.active footer .item.share > .dropdown > a.dropdown-toggle').click();
