@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from package_theme import ROOT, build
+from package_theme import ROOT, build, sync_rtl
 
 
 class PackageTests(unittest.TestCase):
@@ -32,8 +32,31 @@ class PackageTests(unittest.TestCase):
         folder = self.root / "installed/Aurora"
         for f in self.theme.rglob("*"):
             if f.is_file():
-                self.assertEqual((folder / f.relative_to(self.theme)).read_bytes(), f.read_bytes())
+                original = f.with_name(f.name.replace(".rtl.css", ".css"))
+                self.assertEqual((folder / f.relative_to(self.theme)).read_bytes(), original.read_bytes())
         self.assertEqual((folder / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
+
+    def test_rtl_cache_and_archive(self):
+        def styles():
+            with zipfile.ZipFile(build(self.root)) as z:
+                return {name: z.getinfo(name).date_time for name in z.namelist() if name.endswith(".css")}
+
+        before = styles()
+        self.assertEqual(sum(name.endswith(".rtl.css") for name in before), 7)
+        base = self.theme / "04-components.css"
+        rtl = self.theme / "04-components.rtl.css"
+        old = rtl.read_bytes()
+        base.write_bytes(base.read_bytes() + b"\n/* updated */\n")
+        self.assertRaisesRegex(ValueError, "Stale", build, self.root)
+        sync_rtl(self.theme)
+        self.assertNotEqual(old, rtl.read_bytes())
+        after = styles()
+        changed = {name for name in before if before[name] != after[name]}
+        self.assertEqual(changed, {"Aurora/04-components.css", "Aurora/04-components.rtl.css"})
+        rtl.unlink()
+        self.assertRaisesRegex(ValueError, "Missing", build, self.root)
+        rtl.symlink_to(base)
+        self.assertRaisesRegex(ValueError, "symlink", sync_rtl, self.theme)
 
     def test_reject_extra_files(self):
         (self.theme / ".hidden").touch()
