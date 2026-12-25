@@ -476,6 +476,7 @@ async function main() {
     await page.emulateMedia({ colorScheme: 'dark' });
 
     let imgStyles = {
+      cleanBody: false,
       count: 0,
       decodedCount: 0,
       allNaturalLoaded: false,
@@ -617,29 +618,47 @@ async function main() {
       `cleanBody=${imgStyles.cleanBody}, imgs=${imgStyles.decodedCount}/${imgStyles.count} (natural=${imgStyles.allNaturalLoaded}), scrollTop=${scrollRes.finalScrollTop}/${imgStyles.maxScroll}px, visibleImgs=${scrollRes.visibleDecodedImgs}, frames=${scrollRes.deltas.length}, filter=${imgStyles.sampleFilter}, opacity=${imgStyles.sampleOpacity}, scrollLayoutDelta=${scrollLayoutDelta}, p95=${scrollP95.toFixed(1)}ms`
     );
 
-    // Keep the pointer in the list while the independently scrolling pane
-    // moves. Check at delivery, before hover recovery can mask a flicker.
-    const resting = page.locator('#stream > .flux:not(.current) > ul.flux_header').nth(2);
-    await resting.hover();
-    await page.waitForFunction(() => document.querySelector('#stream .flux_header.aurora-row-actions:hover'),
-      undefined, { timeout: 3000 });
-    const hoverWhileReading = await resting.evaluate(async row => {
-      const pane = document.querySelector('#stream > .flux.current.active > article.flux_content');
-      const active = () => row.matches('.aurora-row-actions:hover');
-      const start = pane.scrollTop;
-      let delivered = false;
-      let held = false;
-      pane.addEventListener('scroll', () => {
-        delivered = true;
-        held = active();
-      }, { once: true });
-      pane.scrollTop = start - 240;
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      return { moved: pane.scrollTop < start, delivered, held, end: active() };
-    });
-    check('Scrolling the fixed article keeps the stationary list action visible',
-      Object.values(hoverWhileReading).every(Boolean), JSON.stringify(hoverWhileReading));
-    await page.mouse.move(10, 10);
+    if (v2exResult.ok) {
+      // Keep the pointer in the list while the independently scrolling pane
+      // moves. Check at delivery, before hover recovery can mask a flicker.
+      const resting = page.locator('#stream > .flux:not(.current) > ul.flux_header').nth(2);
+      await resting.hover();
+      await page.waitForFunction(() => document.querySelector('#stream .flux_header.aurora-row-actions:hover'),
+        undefined, { timeout: 3000 });
+      const hoverWhileReading = await resting.evaluate(async row => {
+        const pane = document.querySelector('#stream > .flux.current.active > article.flux_content');
+        if (!pane) return { article: false };
+        const active = () => row.matches('.aurora-row-actions:hover');
+        const start = pane.scrollTop;
+        let delivered = false;
+        let held = false;
+        pane.addEventListener('scroll', () => {
+          delivered = true;
+          held = active();
+        }, { once: true });
+        pane.scrollTop = start - 240;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const end = active();
+        row.dispatchEvent(new Event('scroll'));
+        return { moved: pane.scrollTop < start, delivered, held, end, cleared: !active() };
+      });
+      check('Scrolling the fixed article keeps the stationary list action visible',
+        Object.values(hoverWhileReading).every(Boolean), JSON.stringify(hoverWhileReading));
+      const feed = page.locator('#aside_feed li.item.feed:visible').first();
+      await feed.hover();
+      await page.waitForFunction(() => document.querySelector('#aside_feed .aurora-feed-actions:hover'),
+        undefined, { timeout: 3000 });
+      const nested = await feed.evaluate(el => {
+        const text = document.querySelector('#stream > .flux.current.active > article.flux_content .text');
+        if (!text) return false;
+        text.dispatchEvent(new Event('scroll'));
+        const held = el.matches('.aurora-feed-actions:hover');
+        el.closest('#sidebar').dispatchEvent(new Event('scroll'));
+        return held && !el.classList.contains('aurora-feed-actions');
+      });
+      check('A nested article scroll preserves the feed action, a sidebar scroll clears it', nested);
+      await page.mouse.move(10, 10);
+    }
 
     // === Scenario 4: Streaming extension DOM writes ===
     const streamMoRes = v2exResult.ok
@@ -743,7 +762,7 @@ async function main() {
     // Exercise live refresh with a deliberately stale label as a positive control.
     const refresh = await page.evaluate(() => {
       const live = document.querySelector('#flux_perf_live_append time[data-aurora-live="1"]');
-      if (!live) throw new Error('Missing live timestamp');
+      if (!live) return { updated: false, reason: 'Missing live timestamp from Perf 4' };
       live.textContent = 'stale';
       const mo = new MutationObserver(() => {});
       mo.observe(live, { attributes: true, attributeFilter: ['data-aurora-live'] });
