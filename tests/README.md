@@ -133,6 +133,17 @@ npm run verify:engines  # Sequential Firefox & WebKit cross-engine core smoke su
 
 The hover probe observes the class on `ul.flux_header` through a rapid sweep, a real dwell and a wheel scroll with the pointer stationary. It must see both positive activations. CDP style, layout, script and task durations are diagnostic and can overlap. CI gates on behavior and counts. The streaming fixture runs without the AI extension and tests the theme's own observers. Reader checks include a second enhancement pass and late additions to an existing article.
 
+### Mobile settings
+
+From the seeded sandbox, run `npm run verify:settings` or include it in
+`npm run verify:all`. The checks use the sandbox CLI to change the synthetic
+user's language and restore Chinese. Run them serially. They edit form fields
+in the browser without submitting them. The source preview uses a local frame.
+
+For an offline comparison, fetch the `v3.2.1` tag if missing, then run
+`node tests/mobile/settings.mjs`. The report in `tests/_artifacts/` compares
+that release, the CSS study in `tests/mobile/settings.css` and the checkout.
+
 ### Optional reading comparison
 
 With the sandbox running, use `node tests/v3-reading-bench.mjs <commit>` at the

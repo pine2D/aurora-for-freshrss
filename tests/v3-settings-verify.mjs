@@ -1,27 +1,35 @@
-import { chromium, createReporter, login, BASE } from './v3-test-helpers.mjs';
+import { chromium, firefox, webkit } from '@playwright/test';
+import { createReporter, login, BASE } from './v3-test-helpers.mjs';
 import { setSandboxLanguage } from './sandbox/sandbox.mjs';
 import { checkForms, checkTools } from './v3-settings.mjs';
 
 const { check, finish } = createReporter('MOBILE SETTINGS');
-const browser = await chromium.launch();
-try {
-  for (const locale of ['en', 'zh-cn']) {
-    setSandboxLanguage(locale);
+async function verify(engine, locale) {
+  const browser = await engine.launch();
+  try {
     const page = await browser.newPage({ viewport: { width: 375, height: 812 },
-      isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-    try {
-      await page.route('**/*', route => new URL(route.request().url()).origin === BASE
-        ? route.continue() : route.abort());
-      await login(page);
-      const language = await page.locator('html').getAttribute('lang');
-      check('FreshRSS loaded ' + locale, language?.toLowerCase() === locale, language);
-      await checkForms(page, check, locale, [375, 320]);
-      if (locale === 'en') await checkTools(page, check, locale);
-    } finally {
-      await page.close();
-    }
+      isMobile: engine !== firefox, hasTouch: true, reducedMotion: 'reduce' });
+    await page.route('**/*', route => new URL(route.request().url()).origin === BASE
+      ? route.continue() : route.abort());
+    await login(page);
+    const label = engine.name() + ' ' + locale;
+    const language = await page.locator('html').getAttribute('lang');
+    check(label + ' loaded the requested translation', language?.toLowerCase() === locale, language);
+    const widths = engine === chromium ? [320, 360, 375, 390, 414, 568, 840] : [320, 375];
+    await checkForms(page, check, label, widths);
+    if (engine === chromium) await checkTools(page, check, label);
+  } finally {
+    await browser.close();
   }
-  finish();
-} finally {
-  try { setSandboxLanguage('zh-cn'); } finally { await browser.close(); }
 }
+
+// FreshRSS chooses the language before rendering the form. Restore the seed
+// even if a navigation, a browser launch or an assertion fails.
+try {
+  setSandboxLanguage('en');
+  for (const engine of [chromium, firefox, webkit]) await verify(engine, 'en');
+} finally {
+  setSandboxLanguage('zh-cn');
+}
+await verify(chromium, 'zh-cn');
+finish();

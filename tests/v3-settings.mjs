@@ -38,15 +38,44 @@ function compoundLayout(number) {
   const text = parts.flatMap(n => {
     const range = document.createRange();
     range.selectNodeContents(n);
-    return [...range.getClientRects()];
+    return [...range.getClientRects()].filter(r => r.width);
   });
   const count = number.getBoundingClientRect();
   const unit = label.querySelector('select')?.getBoundingClientRect();
+  const box = label.querySelector('input[type="checkbox"]')?.getBoundingClientRect();
   const inside = r => r.width > 0 && r.left >= Math.max(0, group.left) - 1 &&
     r.right <= Math.min(document.documentElement.clientWidth, group.right) + 1;
-  return text.length > 0 && text.every(r => inside(r) && r.bottom <= count.top + 1) &&
-    inside(count) && (!unit || (inside(unit) && Math.abs(count.top - unit.top) <= 1 &&
-      (count.right < unit.left || unit.right < count.left)));
+  const separate = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+  // Split text columns restart at the top of a previous fragment. A normal
+  // inline sentence keeps moving down even when it changes direction.
+  return text.length > 0 && text.every((r, i) => inside(r) && r.bottom <= count.top + 1 &&
+    (!i || r.top >= text[i - 1].top - 1) && (!box || separate(r, box))) &&
+    (!box || (inside(box) && separate(box, count))) && inside(count) &&
+    parseFloat(getComputedStyle(number).fontSize) >= 16 &&
+    (number.id === 'keep_period_count' || number.id.endsWith('date_number')
+      ? !!unit && inside(unit) && Math.abs(count.top - unit.top) <= 1 && separate(count, unit)
+      : !unit);
+}
+
+async function exercise(page, check, label, name) {
+  const reading = name === 'reading';
+  const field = page.locator(reading ? '#read_when_same_title_in_feed' : '#keep_period_count');
+  const toggle = page.locator(reading ? '#enable_read_when_same_title_in_feed' : '#enable_keep_period');
+  if (!await toggle.isChecked()) await toggle.tap();
+  await field.tap();
+  await field.fill('37');
+  const unit = page.locator('#keep_period_unit');
+  if (!reading) {
+    await unit.tap();
+    await page.keyboard.press('Escape');
+    await unit.selectOption('P1W');
+  }
+  check(label + ' ' + name + ' editable controls', await toggle.isChecked() &&
+    await field.inputValue() === '37' && (reading || await unit.inputValue() === 'P1W'));
+  if (name === 'category' || name === 'feed') {
+    await page.locator('#use_default_purge_options').tap();
+    check(label + ' ' + name + ' restores defaults', !await unit.isVisible());
+  }
 }
 
 export async function checkForms(page, check, locale, widths) {
@@ -60,7 +89,7 @@ export async function checkForms(page, check, locale, widths) {
   for (const [name, ids] of Object.entries(fields)) {
     await openSettings(page, name);
     for (const width of widths) {
-      await page.setViewportSize({ width, height: 812 });
+      await page.setViewportSize({ width, height: width === 568 ? 320 : 812 });
       const broken = [];
       for (const id of ids) {
         if (!await page.locator('#' + id).evaluate(compoundLayout)) broken.push(id);
@@ -68,6 +97,8 @@ export async function checkForms(page, check, locale, widths) {
       check(`${locale} ${width}px ${name} sentences above fields and units alongside`,
         !broken.length, broken.join(', '));
     }
+    await page.setViewportSize({ width: 320, height: 812 });
+    await exercise(page, check, locale, name);
   }
 }
 
@@ -91,6 +122,12 @@ export async function checkTools(page, check, locale) {
     (await Promise.all((await dates.all()).map(el => el.evaluate(compoundLayout)))).every(Boolean));
 
   for (const [name, selector] of Object.entries({
+    display: '#language',
+    integration: '.group-share',
+    shortcut: 'input[list="keys"]',
+    queries: '#new_name',
+    privacy: '#retrieve_extension_list',
+    system: 'select[data-name="max-registrations"]',
     reading: '#default_view',
     transfer: 'select[name=sqlite]',
     add: '#xPathToJsonGroup',
@@ -100,12 +137,14 @@ export async function checkTools(page, check, locale) {
     feed: '#slider button[formaction*="viewFilter"]',
   })) {
     await openSettings(page, name);
-    await page.locator(selector).first().waitFor();
+    await page.locator(selector).first().waitFor({ timeout: 5000 });
+    if (name === 'system') await page.locator(selector).selectOption('2');
     const broken = await page.evaluate(selector => {
       const root = document.documentElement;
       const elements = document.querySelectorAll(selector + ', .post button[formaction*="viewFilter"], ' +
         '.post select:not([multiple]):not([size]), #feed_select, #slider.active');
       const failures = [];
+      if (!document.querySelector(selector)?.offsetWidth) failures.push('missing field');
       if (root.scrollWidth > root.clientWidth + 1) failures.push('page');
       for (const el of elements) {
         if (!el.offsetWidth) continue;

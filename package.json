@@ -14,6 +14,7 @@
     "verify:b2": "node tests/v3-batch2-verify.mjs",
     "verify:b3": "node tests/v3-batch3-verify.mjs",
     "verify:b4": "node tests/v3-batch4-verify.mjs",
+    "verify:settings": "node tests/v3-settings-verify.mjs",
     "verify:perf": "node tests/v3-perf-bench.mjs",
     "verify:engines": "node tests/v3-cross-engine-smoke.mjs",
     "verify:all": "node tests/v3-verify-all.mjs",

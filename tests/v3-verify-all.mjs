@@ -20,6 +20,7 @@ const suites = [
   { name: 'Batch 2 — Global / Dropdowns / MarkPreviousAsRead / Search / Tags', script: 'tests/v3-batch2-verify.mjs', live: true },
   { name: 'Batch 3 — Configure (x8) / Profile / Subscriptions', script: 'tests/v3-batch3-verify.mjs', live: true },
   { name: 'Batch 4 — Extensions / Stats (x4) / ImportExport / Logs / About / Admin / 404', script: 'tests/v3-batch4-verify.mjs', live: true },
+  { name: 'Phone settings and editors', script: 'tests/v3-settings-verify.mjs', live: true },
   { name: 'Perf Gate — 300-Row Hover / 180-Table V2EX / Dark Img / Streaming MO', script: 'tests/v3-perf-bench.mjs', args: ['--ci'], live: true },
   { name: 'Cross-Engine Smoke — Firefox & WebKit', script: 'tests/v3-cross-engine-smoke.mjs', live: true },
 ];
