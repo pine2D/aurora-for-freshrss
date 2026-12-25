@@ -815,7 +815,7 @@ export async function checkReadingNavigation(page, check, engine) {
 
 // A centred button box can still have visibly high label ink. Measure the
 // actual foreground bounds of each icon and text run in the browser PNG.
-async function footerInk(page, art) {
+export async function footerInk(page, art) {
   const footer = art.locator(':scope > footer');
   const boxes = await footer.evaluate(f => {
     const base = f.getBoundingClientRect();
@@ -828,7 +828,18 @@ async function footerInk(page, art) {
       const range = document.createRange();
       range.selectNodeContents(label);
       function x(rect) { return [rect.left - base.left, rect.right - base.left]; }
-      spans.push([li.classList[1], icon && x(icon.getBoundingClientRect()), x(range.getBoundingClientRect())]);
+      // A single descender in "previous" extends five device pixels below
+      // the other words on Linux. Measure long labels word by word so the
+      // median reflects the line even when a font has deep descenders.
+      const text = label.nodeType === Node.TEXT_NODE ? label : label.firstChild;
+      const words = text?.nodeType === Node.TEXT_NODE && !text.nextSibling
+        ? [...text.data.matchAll(/\S+/gu)] : [];
+      const runs = words.length < 3 ? [x(range.getBoundingClientRect())] : words.map(match => {
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        return x(range.getBoundingClientRect());
+      });
+      spans.push([li.classList[1], icon && x(icon.getBoundingClientRect()), runs]);
     }
     return { width: base.width, height: base.height, spans };
   });
@@ -857,7 +868,12 @@ async function footerInk(page, art) {
       }
       return bottom ? (top + bottom + 1) / (2 * scale) : null;
     }
-    return boxes.spans.map(([id, icon, label]) => [id, center(icon), center(label)]);
+    return boxes.spans.map(([id, icon, runs]) => {
+      const ys = runs.map(center).sort((a, b) => a - b);
+      const mid = Math.floor(ys.length / 2);
+      const label = ys.includes(null) ? null : (ys[mid] + ys[ys.length - 1 - mid]) / 2;
+      return [id, center(icon), label];
+    });
   }, { boxes, image: png.toString('base64') });
 }
 

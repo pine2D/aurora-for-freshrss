@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from './v3-test-helpers.mjs';
+import { footerInk } from './v3-reading-navigation.mjs';
 import {
   checkNoControlOverlap,
   checkSingleFocusRing,
@@ -190,6 +191,38 @@ test('Desktop #aurora-splitter hides on runtime folded->expanded switch and moun
     });
     assert.equal(dynamicFolded.is3Pane, true);
     assert.equal(dynamicFolded.display, 'block');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Footer ink distinguishes a single descender from a shifted or missing label', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ deviceScaleFactor: 2 });
+    // Give all three words identical ink without depending on installed fonts.
+    // Only the middle word has a tail, extending 6 CSS px below the baseline.
+    await page.setContent(`
+      <style>
+        ul { padding: 0; margin: 0; list-style: none; }
+        a { display: flex; align-items: center; gap: 8px; height: 40px; padding-left: 12px; }
+        svg, span { height: 10px; background: black; }
+        svg { width: 10px; }
+        span { position: relative; font: 14px monospace; color: transparent; }
+        span::after { content: ""; position: absolute; background: black; left: 50%; top: 100%; width: 1px; height: 6px; }
+        .missing::after { background: white; left: 33%; top: 0; width: 34%; height: 100%; }
+      </style>
+      <article><footer><ul class="bottom"><li class="item sample">
+        <a><svg></svg><span>abc def ghi</span></a>
+      </li></ul></footer></article>`);
+    const read = () => footerInk(page, page.locator('article'));
+    assert.deepEqual(await read(), [['sample', 20, 20]]);
+    for (const dy of [-2, 2]) {
+      await page.locator('span').evaluate((el, y) => { el.style.top = y + 'px'; }, dy);
+      assert.deepEqual(await read(), [['sample', 20, 20 + dy]]);
+    }
+    await page.locator('span').evaluate(el => { el.className = 'missing'; });
+    assert.deepEqual(await read(), [['sample', 20, null]]);
   } finally {
     await browser.close();
   }
