@@ -22,7 +22,9 @@ For a local visual review with the Chinese sandbox running, use
 `v3.2.0` tag. It compares that tag, the frozen phone study and the working
 tree in one offline HTML file under `tests/_artifacts/`. Only the comparison
 source belongs in Git. The extension fallback and translated labels in the
-review are simulated on the page. Reset the sandbox before the full suite.
+review are simulated on the page. Use `node tests/mobile/capture.mjs 3`
+for the list, toolbar, drawer, search and Global comparison. Reset the
+sandbox before the full suite.
 
 ## 1. Static CSS, JS & Token Gate + Gate Self-Tests (no container)
 

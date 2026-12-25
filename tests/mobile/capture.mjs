@@ -11,7 +11,10 @@ const reference = read('reference.css');
 const assets = new Map(JSON.parse(read('../../theme/metadata.json')).files.map(file =>
   [file, execFileSync('git', ['show', 'v3.2.0:theme/' + file])]));
 const versions = ['before', 'design', 'after'];
-const review = { title: '第二批 · 文章底栏', scenes: [] };
+const batch = process.argv[2] ?? '2';
+const titles = { 2: '第二批 · 文章底栏', 3: '第三批 · 列表与导航' };
+if (!Object.hasOwn(titles, batch)) throw Error('Unknown comparison batch');
+const review = { title: titles[batch], scenes: [] };
 
 // Recreate the transient A/B study using the unmodified 3.2.0 markup.
 async function sketch(page, detail) {
@@ -39,6 +42,22 @@ async function sketch(page, detail) {
       }
     }
   }, { css: reference, detail });
+}
+
+async function scanScenes(page, go, snap) {
+  await snap('390 · 列表', '对比来源名称、收藏按钮和顶部工具栏。两行标题保留原有宽度。', 390, 844);
+  await snap('320 · 窄屏', '窄屏保留八个工具，检查长来源和时间是否挤在一起。', 320, 640);
+  await snap('375 · 深色', '查看深色背景上的来源、日期和未收藏星标。', 375, 812, null, true);
+  await page.locator('#nav_menu_toggle_aside button').click();
+  await page.locator('#aside_feed.visible').waitFor();
+  await snap('订阅抽屉', '文件夹展开按钮和订阅行扩大了点击范围。', 375, 812);
+  await page.locator('#aside_feed + a.close-aside').click({ position: { x: 350, y: 400 } });
+  await page.locator('#toggle-search').click();
+  await page.locator('#dropdown-search-wrapper input[type="search"]').waitFor();
+  await snap('搜索', '检查输入框、提交按钮和焦点。', 375, 812);
+  await go('&a=global');
+  await page.locator('main.global .item-title.open-panel').first().waitFor();
+  await snap('全局视图', '订阅名称可以整行点按。相邻两条链接的点击范围互不重叠。', 390, 844);
 }
 
 async function capture(browser, version) {
@@ -75,6 +94,11 @@ async function capture(browser, version) {
       const size = footer ? '底栏 ' + await footer.evaluate(el => el.offsetHeight) + ' px' : width + ' × ' + height;
       const src = 'data:image/png;base64,' + (await page.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
       scene.views.push({ size, src });
+    }
+
+    if (batch === '3') {
+      await scanScenes(page, go, snap);
+      return;
     }
 
     const row = page.locator('#stream > .flux').first();
