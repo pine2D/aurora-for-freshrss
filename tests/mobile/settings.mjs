@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { BASE, chromium, login } from '../v3-test-helpers.mjs';
-import { openSettings, openPreview, useLongCaption } from '../v3-settings.mjs';
+import { handleSettingsSignals, openSettings, openPreview, useLongCaption } from '../v3-settings.mjs';
 import { setSandboxLanguage } from '../sandbox/sandbox.mjs';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -73,7 +73,7 @@ async function capture(browser, version) {
   }
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(handleSettingsSignals());
 try {
   setSandboxLanguage('en');
   for (const version of ['before', 'study', 'current']) await capture(browser, version);

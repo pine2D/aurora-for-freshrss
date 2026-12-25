@@ -2,11 +2,12 @@ import { chromium, firefox, webkit } from '@playwright/test';
 import { createReporter, login, BASE } from './v3-test-helpers.mjs';
 import { setSandboxLanguage } from './sandbox/sandbox.mjs';
 import { checkRtl } from './v3-rtl.mjs';
-import { checkForms, checkTools } from './v3-settings.mjs';
+import { checkForms, checkTools, handleSettingsSignals } from './v3-settings.mjs';
 
+const launchOptions = handleSettingsSignals();
 const { check, finish } = createReporter('MOBILE SETTINGS');
 async function verify(engine, locale) {
-  const browser = await engine.launch();
+  const browser = await engine.launch(launchOptions);
   try {
     const page = await browser.newPage({ viewport: { width: 375, height: 812 },
       isMobile: engine !== firefox, hasTouch: true, reducedMotion: 'reduce' });
@@ -22,7 +23,7 @@ async function verify(engine, locale) {
     }
     const widths = engine === chromium ? [320, 360, 375, 390, 414, 568, 840] : [320, 375];
     await checkForms(page, check, label, widths);
-    if (engine === chromium) await checkTools(page, check, label);
+    await checkTools(page, check, label);
   } finally {
     await browser.close();
   }

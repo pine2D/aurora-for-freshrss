@@ -10,7 +10,16 @@ const routes = {
   add: 'subscription&a=add',
 };
 
+// Let both entry points restore the seed language on ordinary interruptions.
+// Playwright otherwise exits the process before the caller's finally block.
+export function handleSettingsSignals() {
+  process.on('SIGINT', () => { process.exitCode = 130; });
+  process.on('SIGTERM', () => { process.exitCode = 143; });
+  return { handleSIGINT: false, handleSIGTERM: false };
+}
+
 export async function openSettings(page, name) {
+  if (process.exitCode) throw new Error('Settings run interrupted');
   await page.goto(BASE + '/i/?c=' + (routes[name] ?? 'configure&a=' + name));
   if (name === 'tag') {
     await page.locator('a.open-slider[href*="c=tag"]').first().click();
@@ -50,9 +59,10 @@ function compoundLayout(number) {
     el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
   const separate = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
   // Split text columns restart at the top of a previous fragment. A normal
-  // inline sentence keeps moving down even when it changes direction.
+  // inline sentence stays on the same line or moves down. Compare against
+  // the prior midpoint to allow mixed fonts to have different ascents.
   return text.length > 0 && text.every((r, i) => inside(r) && r.bottom <= count.top + 1 &&
-    (!i || r.top >= text[i - 1].top - 1) && (!box || separate(r, box))) &&
+    (!i || r.bottom > text[i - 1].top + text[i - 1].height / 2) && (!box || separate(r, box))) &&
     (!box || (inside(box) && separate(box, count))) && inside(count) &&
     usable(number) &&
     (number.id === 'keep_period_count' || number.id.endsWith('date_number')
@@ -100,6 +110,15 @@ export async function checkForms(page, check, locale, widths) {
       }
       check(`${locale} ${width}px ${name} sentences above fields and units alongside`,
         !broken.length, broken.join(', '));
+    }
+    if (name === 'archiving' && widths.includes(840)) {
+      await page.setViewportSize({ width: 841, height: 812 });
+      check(locale + ' 841px restores the desktop form columns', await page.locator('#keep_max').evaluate(el => {
+        const group = el.closest('.form-group');
+        const title = group.querySelector('.group-name').getBoundingClientRect();
+        const fields = group.querySelector('.group-controls').getBoundingClientRect();
+        return title.right <= fields.left && title.top < fields.bottom;
+      }));
     }
     await page.setViewportSize({ width: 320, height: 812 });
     await exercise(page, check, locale, name);
@@ -170,32 +189,55 @@ export async function checkTools(page, check, locale) {
     }
     const broken = await page.evaluate(selector => {
       const root = document.documentElement;
-      const elements = document.querySelectorAll(selector + ', .post button[formaction*="viewFilter"], ' +
-        '.post select:not([multiple]):not([size]), #feed_select, #slider.active');
+      const elements = document.querySelectorAll(selector + ', #feed_select, #slider.active, ' +
+        '.post :is(input, textarea, select, button, a.btn, .help code)');
       const failures = [];
       if (!document.querySelector(selector)?.offsetWidth) failures.push('missing field');
       if (root.scrollWidth > root.clientWidth + 1) failures.push('page');
       for (const el of elements) {
         if (!el.offsetWidth) continue;
+        // The article icon matrix scrolls within one field. Bring each
+        // checkbox into view and check it against that field as well.
+        const scroll = el.closest('table.config-articleicons')?.parentElement;
+        if (scroll && getComputedStyle(scroll).overflowX === 'auto') {
+          el.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'instant' });
+        }
+        const bounds = scroll?.getBoundingClientRect();
         const r = el.getBoundingClientRect();
-        if (r.left < -1 || r.right > root.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1 ||
-            (el.matches('select,button') && el.scrollHeight > el.clientHeight + 1)) {
+        const editable = el.matches('textarea, select, input:not([type=checkbox],[type=radio],[type=file],[type=submit],[type=button])');
+        const action = el.matches('button, a.btn, select:not([multiple]):not([size])');
+        // Long values can scroll inside a text field. The field itself must fit.
+        if (r.left < Math.max(0, bounds?.left ?? 0) - 1 ||
+            r.right > Math.min(root.clientWidth, bounds?.right ?? root.clientWidth) + 1 ||
+            (editable && parseFloat(getComputedStyle(el).fontSize) < 16) ||
+            (action && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) ||
+            (el.matches('#slider, fieldset') && el.scrollWidth > el.clientWidth + 1)) {
           failures.push(el.id || el.name || el.localName);
         }
       }
       return failures;
     }, selector);
     check(locale + ' narrow ' + name + ' fields and labels fit', !broken.length, broken.join(', '));
+    if (name === 'add') {
+      const picker = page.locator('#feed_kind');
+      await picker.selectOption(await picker.locator('option[data-show="html_xpath"]').first().getAttribute('value'));
+      const xpath = page.locator('#html_xpath');
+      await xpath.waitFor();
+      check(locale + ' HTML/XML XPath examples fit', await xpath.evaluate(el =>
+        el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1));
+    }
   }
 
   await openPreview(page);
   for (const [width, height] of [[320, 812], [375, 812], [568, 320]]) {
     await page.setViewportSize({ width, height });
     const fits = await page.locator('#popup').evaluate(box => {
+      const content = box.querySelector('#popup-content').getBoundingClientRect();
       const frame = box.querySelector('iframe').getBoundingClientRect();
       const close = box.querySelector('#popup-close').getBoundingClientRect();
       return box.scrollWidth <= box.clientWidth + 1 && box.scrollHeight <= box.clientHeight + 1 &&
-        close.top >= 0 && close.bottom <= frame.top + 1 && frame.bottom <= box.clientHeight + 1 &&
+        close.top >= 0 && close.bottom <= frame.top + 1 && frame.bottom <= content.bottom + 1 &&
+        frame.left >= content.left - 1 && frame.right <= content.right + 1 &&
         frame.width > box.clientWidth * 0.7 && frame.height > box.clientHeight * 0.5;
     });
     check(`${locale} ${width}×${height} selector preview fits the overlay`, fits);
