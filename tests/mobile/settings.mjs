@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { BASE, chromium, login } from '../v3-test-helpers.mjs';
-import { openSettings, openPreview } from '../v3-settings.mjs';
+import { openSettings, openPreview, useLongCaption } from '../v3-settings.mjs';
 import { setSandboxLanguage } from '../sandbox/sandbox.mjs';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -42,12 +42,14 @@ async function capture(browser, version) {
       ['reading', '阅读选项', '已选内容需要两行时，文字仍完整可见。', '#default_view', 320, 'light'],
       ['transfer', '导入导出', '备份选项应能显示文件名、大小和日期。', '[name=sqlite]', 320, 'dark'],
       ['add', '高级订阅', '长 XPath 示例可以换行。', '#xPathToJsonGroup', 320, 'light'],
-      ['stats', '统计工具栏', '查看单个订阅源时，管理按钮应能显示完整文字。', '#feed_select', 375, 'dark'],
+      ['stats', '统计工具栏', '长订阅源名应留出管理按钮所需的宽度。', '#feed_select', 320, 'dark'],
+      ['integration', '分享方式', '选项换行后，外框和添加按钮要一起增高。', '.stick > select', 320, 'light'],
       ['feed', '横屏预览', '标题栏和预览框同时可见。内页为本地示例。', '#popup', 568, 'light', 320],
     ]) {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme });
       await openSettings(page, name);
+      if (name === 'stats' || name === 'integration') await useLongCaption(page, name);
       if (await page.locator('html').getAttribute('lang') !== 'en') throw Error('Expected English');
       if (version === 'study') await page.evaluate(css => {
         const sheet = new CSSStyleSheet();

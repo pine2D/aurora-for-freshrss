@@ -877,8 +877,16 @@
     }
 
     /* The statistics toolbar pairs its text action with a shrinking select. */
+    .repartition #global > nav.nav_menu:not(.nav_mobile) {
+      height: auto;
+      min-height: 42px;
+      padding-block: 4px;
+    }
+
     .repartition #feed_select {
+      flex: 1 1 0;
       min-width: 0;
+      font-size: max(16px, 1rem);
     }
 
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) .btn:not(.dropdown-menu .btn, .repartition a) {
@@ -2078,6 +2086,18 @@
 
     /* Chromium can wrap a selected value. Keep native and list pickers intact. */
     @supports (appearance: base-select) {
+      /* A share picker and its Add button share one clipped focus ring. */
+      .group-controls .stick:has(> select) {
+        height: auto;
+        min-height: var(--input-h);
+        align-items: stretch;
+      }
+
+      .group-controls .stick:has(> select) > .btn {
+        height: auto;
+      }
+
+      .repartition #feed_select,
       .post select:not([multiple]):not([size]) {
         height: auto;
         min-height: var(--input-h);
@@ -2094,7 +2114,7 @@
 
     #popup-content {
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr);
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
       margin: auto;
       width: 100%;
       height: 100%;

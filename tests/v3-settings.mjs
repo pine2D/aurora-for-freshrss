@@ -118,6 +118,15 @@ export async function openPreview(page) {
   if (!intercepted) throw Error('Expected the local preview fixture');
 }
 
+export async function useLongCaption(page, name) {
+  // Only change the displayed caption. A selection change would navigate.
+  const select = page.locator(name === 'stats' ? '#feed_select' : '.stick > select').first();
+  await select.evaluate(el => {
+    el.selectedOptions[0].textContent = 'Browser Engineering Weekly Reports and Technology';
+  });
+  return select;
+}
+
 export async function checkTools(page, check, locale) {
   await page.setViewportSize({ width: 320, height: 812 });
   await openSettings(page, 'search');
@@ -127,7 +136,7 @@ export async function checkTools(page, check, locale) {
 
   for (const [name, selector] of Object.entries({
     display: '#language',
-    integration: '.group-share',
+    integration: '.stick > select',
     shortcut: 'input[list="keys"]',
     queries: '#new_name',
     privacy: '#retrieve_extension_list',
@@ -143,6 +152,22 @@ export async function checkTools(page, check, locale) {
     await openSettings(page, name);
     await page.locator(selector).first().waitFor({ timeout: 5000 });
     if (name === 'system') await page.locator(selector).selectOption('2');
+    if (name === 'stats' || name === 'integration') {
+      const select = await useLongCaption(page, name);
+      const fits = await select.evaluate(el => {
+        const box = el.parentElement.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const buttons = [...el.parentElement.querySelectorAll('.btn')];
+        return parseFloat(getComputedStyle(el).fontSize) >= 16 &&
+          r.top >= box.top - 1 && r.bottom <= box.bottom + 1 &&
+          buttons.length > 0 && buttons.every(button => {
+            const rect = button.getBoundingClientRect();
+            return rect.width >= 32 && (rect.right <= r.left || rect.left >= r.right) &&
+              button.scrollWidth <= button.clientWidth + 1 && button.scrollHeight <= button.clientHeight + 1;
+          });
+      });
+      check(locale + ' ' + name + ' long selection and adjacent actions fit', fits);
+    }
     const broken = await page.evaluate(selector => {
       const root = document.documentElement;
       const elements = document.querySelectorAll(selector + ', .post button[formaction*="viewFilter"], ' +
@@ -164,7 +189,7 @@ export async function checkTools(page, check, locale) {
   }
 
   await openPreview(page);
-  for (const [width, height] of [[375, 812], [568, 320]]) {
+  for (const [width, height] of [[320, 812], [375, 812], [568, 320]]) {
     await page.setViewportSize({ width, height });
     const fits = await page.locator('#popup').evaluate(box => {
       const frame = box.querySelector('iframe').getBoundingClientRect();
