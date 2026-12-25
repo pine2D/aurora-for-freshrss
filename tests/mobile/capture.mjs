@@ -42,7 +42,7 @@ async function sketch(page, detail) {
 }
 
 async function capture(browser, version) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   try {
     const served = new Set();
     await page.route('**/*', route => {
@@ -73,7 +73,7 @@ async function capture(browser, version) {
         review.scenes.push(scene);
       }
       const size = footer ? '底栏 ' + await footer.evaluate(el => el.offsetHeight) + ' px' : width + ' × ' + height;
-      const src = 'data:image/png;base64,' + (await page.screenshot({ animations: 'disabled' })).toString('base64');
+      const src = 'data:image/png;base64,' + (await page.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
       scene.views.push({ size, src });
     }
 
@@ -100,6 +100,17 @@ async function capture(browser, version) {
     await snap('确认关闭', '在本页模拟扩展关闭确认。批量已读留字，避免和回顶箭头混淆。', 390, 844, footer, false, true);
     await footer.evaluate(f => { f.closest('article').querySelector('.subtitle .date').hidden = true; });
     await snap('唯一日期', '模拟文首时间不可见，文末保留完整时间。', 390, 844, footer, false, true);
+    await footer.evaluate(f => {
+      f.closest('article').querySelector('.subtitle .date').hidden = false;
+      document.documentElement.style.fontSize = '26px';
+      f.querySelector('.mark-previous-as-read a').lastChild.textContent = 'Marcar todas las entradas anteriores como leídas';
+    });
+    await snap('320 · 大字', '模拟西语长文案和放大字号，检查分行后的行距与分隔线。', 320, 640, footer, false, true);
+    await footer.evaluate(f => {
+      const actions = f.querySelectorAll('ul.bottom > :is(.manage,.labels,.tags,.share)');
+      for (const li of [...actions].slice(1)) li.hidden = true;
+    });
+    await snap('320 · 精简操作', '模拟只剩一个前置按钮。批量已读和原文链接仍应并排。', 320, 640, footer, false, true);
     await go('&a=reader');
     const first = page.locator('#stream article > footer').first();
     await first.locator('.mark-previous-as-read').waitFor();
