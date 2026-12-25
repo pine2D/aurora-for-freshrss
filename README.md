@@ -16,7 +16,7 @@ A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, a three-
 - In the desktop three-pane view and Focus mode, a thin line above the article toolbar shows your progress through long reads. Choose **Contents** to jump between sections when the article has at least three visible headings.
 - In either layout, reopen an unfinished article in the same tab to pick up where you left off. Once you reach the end, it opens at the top again.
 - Switch between warm paper and charcoal with FreshRSS’s automatic dark mode.
-- Read mixed Chinese and English text at the same default size on desktop and mobile. Copy code in one click.
+- Read mixed Chinese and English text at the same default size on desktop and mobile. Copy code in one click. On phones, the button stays above the first line as you scroll sideways.
 - Follow a footnote within the article, even inside a collapsed section. When the note links back to your reference, press Enter to return.
 - Open an image to scroll through a tall illustration. Use the arrows or swipe sideways to browse other images in the same article.
 - On phones, tap **List** in the bottom bar to collapse the article and return to its row. The upper toolbar slips away as you scroll. At the end of an article, controls switch to icons when space is tight. The bulk read action keeps its text if confirmation is disabled or unavailable.

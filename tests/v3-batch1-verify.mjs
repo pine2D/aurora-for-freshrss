@@ -2173,6 +2173,9 @@ async function main() {
       const menu = document.querySelector('.flux.current.active > article.flux_content > .content .list-tags .dropdown > .dropdown-menu');
       const mr = menu.getBoundingClientRect();
       return {
+        transparent: getComputedStyle(menu.parentElement.querySelector(':scope > .dropdown-close')).backgroundColor === 'rgba(0, 0, 0, 0)',
+        pills: [...menu.closest('.list-tags').querySelectorAll(':scope > .item.tag > a.link-tag, :scope > .item.tag > .dropdown > a.dropdown-toggle')]
+          .filter(a => a.offsetWidth).map(a => a.offsetHeight),
         insideViewportX: mr.left >= 4 && mr.right <= window.innerWidth - 4,
         left: Math.round(mr.left),
         right: Math.round(mr.right),
@@ -2185,7 +2188,8 @@ async function main() {
       && desktopTagDrop.insidePaneX && desktopTagDrop.insidePaneY
       && desktopTagDrop.count === 6 && desktopTagDrop.hits === 6 && desktopTagDrop.nonPillRows === 6
       && desktopTagDrop.backdropFixedTransparent && closedByOutsideClick
-      && mobileTagDrop.insideViewportX,
+      && mobileTagDrop.insideViewportX && mobileTagDrop.transparent
+      && mobileTagDrop.pills.length === 8 && mobileTagDrop.pills.every(h => h >= 30),
       JSON.stringify({ closedCloseBackdrop, desktopTagDrop, closedByOutsideClick, mobileTagDrop }));
 
     // 10. Real auto_load_more pagination (A2) + post-wheel hover recovery (B2) + row-end reader button & preference fallbacks (B1) + coarse wide-screen gear exclusion (A1)

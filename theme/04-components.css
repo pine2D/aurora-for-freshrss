@@ -972,6 +972,19 @@
       line-height: 1;
     }
 
+    /* The sticky toolbar owns a stacking context below both fixed bars.
+     * Raise it only while a native dropdown target is active. */
+    #global > nav.nav_menu:not(.nav_mobile):has(.dropdown-target:target) {
+      z-index: calc(var(--z-chrome) + 3);
+    }
+
+    /* Dim only full-width sheets. In-article tag menus stay anchored. */
+    :is(header.header .item.configure, nav.nav_menu:not(.nav_mobile),
+        article.flux_content > footer, :where(body.normal, #panel) .flux > ul.flux_header)
+        .dropdown-target:target ~ .dropdown-close {
+      background: var(--backdrop);
+    }
+
     .nav_menu .dropdown-menu,
     header.header .item.configure .dropdown-menu {
       position: fixed;
@@ -989,6 +1002,24 @@
     .dropdown-menu li.item:not(.addItem) > label {
       min-height: 38px;
       padding: 6px 12px;
+    }
+
+    .dropdown-menu .dropdown-header a {
+      width: 36px;
+      height: 36px;
+    }
+
+    .dropdown-menu-scrollable li.item.addItem .stick {
+      height: 42px;
+    }
+
+    .dropdown-menu-scrollable li.item.addItem button.btn {
+      flex-basis: 40px;
+      width: 40px;
+    }
+
+    .dropdown-menu li.item:not(.addItem) > label {
+      min-height: 42px;
     }
   }
 
@@ -1156,7 +1187,7 @@
 
   @media (max-width: 840px) {
     #panel {
-      inset: 46px 8px 10px;
+      inset: 46px 8px calc(10px + env(safe-area-inset-bottom, 0px));
     }
 
     #overlay > a.close::before {

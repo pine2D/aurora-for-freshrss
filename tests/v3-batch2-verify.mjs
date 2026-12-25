@@ -593,6 +593,15 @@ async function main() {
     });
     check('Mobile 375px Global #panel zero overflow & visible close icon', mPanelOv.panelOv <= 1 && mPanelOv.closeVis, JSON.stringify(mPanelOv));
     await mPage.screenshot({ path: join(OUT, 'global-panel-375-light.png') });
+    const safeArea = await mPage.context().newCDPSession(mPage);
+    try {
+      await safeArea.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } });
+      const gap = await mPage.locator('#panel').evaluate(el => innerHeight - el.getBoundingClientRect().bottom);
+      check('Global panel keeps its 10px margin above the 34px safe area', Math.abs(gap - 44) < 1, 'gap=' + gap);
+    } finally {
+      await safeArea.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+      await safeArea.detach();
+    }
     await mPage.locator('#overlay > a.close').click({ position: { x: 358, y: 20 } });
     await mPage.waitForTimeout(200);
 
@@ -829,12 +838,13 @@ async function main() {
         const owner = menu.parentElement.querySelector('.dropdown-close');
         return {
           samples: actions.length,
+          dimmed: getComputedStyle(owner).backgroundColor !== 'rgba(0, 0, 0, 0)',
           coversRows: actions.every(b => menu.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))),
           coversBars: [[12, 12], [80, innerHeight - 18]].every(([x, y]) => owner.contains(document.elementFromPoint(x, y))),
         };
       });
       check('A phone sharing sheet and its backdrop block later row actions and both bars',
-        hitSheet.samples > 0 && hitSheet.coversRows && hitSheet.coversBars, JSON.stringify(hitSheet));
+        hitSheet.samples > 0 && hitSheet.dimmed && hitSheet.coversRows && hitSheet.coversBars, JSON.stringify(hitSheet));
       await mPage.keyboard.press('Escape');
       await sheet.waitFor({ state: 'hidden' });
 

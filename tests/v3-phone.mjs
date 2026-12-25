@@ -1,6 +1,27 @@
 import { BASE } from './v3-test-helpers.mjs';
 import { waitForStream } from './v3-reading-navigation.mjs';
 
+// A fixed sheet should intercept touches outside itself, including both
+// fixed bars. An inline tag menu keeps its transparent dismissal link.
+async function checkPhoneSheet(menu, check, label) {
+  await menu.waitFor();
+  await menu.evaluate(async el => {
+    const running = el.getAnimations();
+    await Promise.all(running.map(a => a.finished.catch(() => {})));
+  });
+  const state = await menu.evaluate(el => {
+    const shade = el.parentElement.querySelector(':scope > .dropdown-close');
+    const rect = el.getBoundingClientRect();
+    const owner = (x, y) => shade.contains(document.elementFromPoint(x, y));
+    return { fixed: getComputedStyle(el).position === 'fixed',
+      color: getComputedStyle(shade).backgroundColor,
+      top: owner(16, 20) && owner(innerWidth - 24, 20), bottom: owner(30, innerHeight - 20), side: owner(4, innerHeight / 2),
+      visible: rect.top >= 0 && rect.bottom <= innerHeight };
+  });
+  check(label, state.fixed && state.visible && state.top && state.bottom && state.side &&
+    state.color !== 'rgba(0, 0, 0, 0)', JSON.stringify(state));
+}
+
 // Check the edges as well as the centres. A target can be large enough
 // and still steal the last few pixels of a neighbouring title or feed.
 async function checkPhoneTargets(page, check, engine, size) {
@@ -94,8 +115,17 @@ export async function checkPhoneList(page, check, engine) {
       return document.activeElement === form.querySelector('input[type="search"]') &&
         form.offsetHeight >= 42 && button.offsetWidth >= 42 && button.offsetHeight >= 40;
     }));
+  await checkPhoneSheet(page.locator('#dropdown-search-wrapper .dropdown-menu'), check,
+    engine + ': search dims the whole page and blocks both navigation bars');
   await page.keyboard.press('Escape');
   await settle();
+  await page.locator('#toggle-aurora-more').click();
+  const moreMenu = page.locator('#aurora-mobile-more-wrap .dropdown-menu');
+  await checkPhoneSheet(moreMenu, check, engine + ': More covers both navigation bars');
+  await page.mouse.click(24, page.viewportSize().height - 20);
+  await moreMenu.waitFor({ state: 'hidden' });
+  check(engine + ': tapping the backdrop above the previous button keeps the list in view',
+    !await active.count() && await rows.first().isVisible());
   await rows.first().locator('a.title').click();
   await back.waitFor();
   const gap = await active.evaluate(el => el.querySelector('article').getBoundingClientRect().top
@@ -224,6 +254,25 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
   const bar = row.locator('article > footer > ul.bottom');
   const mark = bar.locator('.mark-previous-as-read > a');
   await mark.waitFor();
+  const code = row.locator('.aurora-code-block').first();
+  await code.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await settle();
+  const copy = await code.evaluate(el => {
+    const btn = el.querySelector('button.aurora-copy-btn');
+    const pre = el.querySelector('pre');
+    const rect = btn.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(pre);
+    pre.scrollLeft = pre.scrollWidth;
+    const result = { height: rect.height, moved: pre.scrollLeft > 0,
+      gap: range.getBoundingClientRect().top - rect.bottom, fixed: rect.x === btn.getBoundingClientRect().x,
+      visible: getComputedStyle(btn).opacity === '1' &&
+        btn.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)) };
+    pre.scrollLeft = 0;
+    return result;
+  });
+  check(engine + ': a visible copy button clears the first line even after horizontal scrolling',
+    copy.height >= 36 && copy.moved && copy.gap >= 0 && copy.fixed && copy.visible, JSON.stringify(copy));
   const report = async ul => {
     await ul.evaluate(el => el.scrollIntoView({ block: 'center' }));
     await settle();
@@ -268,7 +317,7 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
   const allNamed = await bar.getByRole('link', { name: /\S/ }).count();
   await bar.locator('.share .dropdown-toggle').click();
   const menu = bar.locator('.share .dropdown-menu');
-  await menu.waitFor();
+  await checkPhoneSheet(menu, check, engine + ': sharing at 320px covers the sticky bars');
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'hidden' });
   check(engine + ': compact controls retain seven accessible names and a working Share menu',
@@ -376,6 +425,23 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
   const panel = page.locator('#panel .flux.current.active > article > footer > ul.bottom');
   await panel.locator('.mark-previous-as-read').waitFor();
   const global = await report(panel);
+  await panel.locator('.labels .dropdown-toggle').click();
+  const labels = panel.locator('.labels .dropdown-menu');
+  await labels.locator('input.newTag').waitFor();
+  await labels.locator('li.item:not(.addItem) > label').first().waitFor();
+  await checkPhoneSheet(labels, check, engine + ': the Global label sheet also covers the panel close control');
+  const controls = await labels.evaluate(el => {
+    const gear = el.querySelector('.dropdown-header a');
+    const add = el.querySelector('.addItem button.btn');
+    const input = el.querySelector('input.newTag');
+    const option = el.querySelector('li.item:not(.addItem) > label');
+    return gear.offsetWidth >= 36 && gear.offsetHeight >= 36 && option.offsetHeight >= 42 &&
+      input.offsetHeight >= 40 && add.offsetHeight >= 40 && add.offsetWidth >= 40;
+  });
+  await page.keyboard.press('Escape');
+  await labels.waitFor({ state: 'hidden' });
+  check(engine + ': mobile label controls grow and Escape leaves the Global article open',
+    controls && await panel.isVisible());
   check(engine + ': expanded entries, Reader and Global fit their own footers without desktop tools',
     expanded.mode === 'compact' && expanded.count === 7 && reading.count >= 3 && global.count === 7 &&
     [expanded, reading, global].every(r => !r.date && r.height === 55 && r.fit && r.hit) && !await page.locator('.aurora-focus-toggle').count(),

@@ -2898,6 +2898,31 @@
       }
     }
 
+    article.flux_content > .content .tags > img.icon {
+      margin-top: 8.5px;
+    }
+
+    article.flux_content > .content .list-tags > .item.tag > a.link-tag,
+    article.flux_content > .content .list-tags > .item.tag > .dropdown > a.dropdown-toggle {
+      height: auto;
+      min-height: 30px;
+      padding-inline: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    /* The copy button stays put while long code scrolls underneath it.
+     * Keep the whole first line below the target at either scroll edge. */
+    article.flux_content .text .aurora-code-block > pre {
+      padding-block-start: 48px;
+      padding-inline-end: var(--sp-4);
+    }
+
+    article.flux_content .text button.aurora-copy-btn {
+      top: 6px;
+      height: 36px;
+      opacity: 1;
+    }
+
     article.flux_content > footer .dropdown-menu,
     :where(body.normal, #panel) .flux > ul.flux_header .dropdown-menu {
       position: fixed;

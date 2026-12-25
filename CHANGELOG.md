@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- On phones, tapping the dimmed area around a menu closes it without activating the navigation bars. Labels and tags are easier to tap. The copy button sits above the first line of code, and the Global panel leaves room for the home indicator.
+
 - Phone lists show more of each feed name. The star, toolbar buttons, search field and feed links in the drawer and Global view are easier to tap. The toolbar still fits on one row.
 - Phone footers now fit the article width. Buttons have larger touch targets, repeated dates take no extra row, and bulk read results stay visible.
 - Scrolling the article in the desktop three-pane view keeps controls under the pointer in the list or sidebar visible.
