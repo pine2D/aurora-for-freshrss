@@ -78,6 +78,9 @@ async function controlScenes(page, go, snap) {
   await page.locator('#toggle-aurora-more').click();
   await page.locator('#aurora-mobile-more-wrap .dropdown-menu').waitFor();
   await snap('更多菜单', '查看顶栏和翻篇栏所在区域。点菜单外的遮罩即可关闭。', 390, 844);
+  await page.locator('#aurora-mobile-more-wrap a[href="#dropdown-sort"]').click();
+  await page.locator('#nav_menu_sort .dropdown-menu').waitFor();
+  await snap('二级菜单 · 排序', '查看排序面板右上角。「更多」按钮应完全被遮住，首行可正常点按。', 390, 844);
   await page.keyboard.press('Escape');
   const row = page.locator('#stream > .flux').first();
   await row.locator('.flux_header').click();
@@ -92,7 +95,9 @@ async function controlScenes(page, go, snap) {
   await footer.locator('.labels input.newTag').focus();
   await snap('我的标签', '检查背景遮罩、输入框、加号按钮和可勾选的标签。', 390, 844);
   await snap('标签 · 深色', '暗色遮罩随主题配色切换，焦点保留在输入框。', 390, 844, null, true);
+  await snap('横屏 · 我的标签', '在 320 像素高的横屏上，输入框和所有标签共用面板内的一条滚动区域。', 568, 320);
   await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
   await go();
   await waitForStream(page);
   const short = page.locator('#stream .flux').filter({ hasText: '13 标签' }).first();
