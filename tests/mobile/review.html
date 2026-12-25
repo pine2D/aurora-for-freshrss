@@ -30,7 +30,9 @@ dialog::backdrop{background:#1b1915ce}dialog img{max-height:85dvh;cursor:zoom-ou
 <footer>Chromium 移动视口 · 2 倍像素密度 · 合成内容 · 尺寸均为 CSS 像素。设计试样用于对照布局。安全区场景由浏览器模拟。页面仅展示截图。</footer>
 <dialog><img alt=""><button>关闭</button></dialog>
 <script>
-const {title, scenes} = __REVIEW__;
+const {title, scenes, version = '3.2.0', info, footer} = __REVIEW__;
+if (info) document.querySelector('h1 + p').textContent = info;
+if (footer) document.querySelector('footer').textContent = footer;
 document.querySelector('#title').textContent = title;
 const nav = document.querySelector('nav'), main = document.querySelector('main'), modal = document.querySelector('dialog');
 modal.onclick = () => modal.close();
@@ -44,7 +46,7 @@ for (const scene of scenes) {
     document.querySelector('#note').textContent = scene.note;
     scene.views.forEach(({src, size}, i) => {
       const el = document.createElement('figure');
-      const label = ['3.2.0', '设计试样', '本次实现'][i];
+      const label = [version, '设计试样', '本次实现'][i];
       el.innerHTML = '<figcaption>'+label+'<small>'+size+'</small></figcaption>';
       const img = new Image();
       img.src = src;

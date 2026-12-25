@@ -84,6 +84,15 @@ export function assertRunningSandbox() {
   if (ids.length !== 1 || run('docker', ['port', ids[0], '80/tcp'], { capture: true }).stdout.trim() !== '127.0.0.1:' + PORT) {
     throw new Error('No matching sandbox for this checkout and port. Run npm run sandbox:up first.');
   }
+  return ids[0];
+}
+
+// A real locale changes server-rendered labels and stylesheet URLs. Only
+// change the seeded account in the verified container owned by this checkout.
+export function setSandboxLanguage(language) {
+  const id = assertRunningSandbox();
+  run('docker', ['exec', '--user', 'www-data', '-w', '/var/www/FreshRSS', id,
+    'php', 'cli/update-user.php', '--user=' + USER, '--language=' + language], { capture: true });
 }
 
 async function checkPort(ids) {
