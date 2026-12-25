@@ -217,6 +217,11 @@ async function main() {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
+    // The pointer can settle on a real header during the resize. Exercise
+    // that case every time. Only the real row should respond to pointer exit.
+    await header.hover();
+    await hovered.first().waitFor({ state: 'attached', timeout: 3000 });
+
     // Expand stream to 300 realistic folded rows (non-active clones)
     const expandedCount = await page.evaluate(() => {
       const stream = document.querySelector('main#stream');
@@ -229,7 +234,8 @@ async function main() {
       for (let i = existing; i < 300; i++) {
         const clone = templates[idx++ % templates.length].cloneNode(true);
         clone.id = `flux_perf_${i}`;
-        clone.classList.remove('current', 'active', 'aurora-row-actions', 'aurora-dropdown-open');
+        clone.classList.remove('current', 'active', 'aurora-dropdown-open');
+        clone.querySelector(':scope > ul.flux_header').classList.remove('aurora-row-actions', 'aurora-dropdown-open');
         frag.appendChild(clone);
       }
       if (footer) stream.insertBefore(frag, footer);
@@ -400,7 +406,7 @@ async function main() {
         sweepRun.styleDelta > 0 &&
         sweepRun.peakActivated === 0 &&
         sweepRun.layoutDelta === 0,
-      `armed430=${armedAlm.initialRows}rows/lm=${armedAlm.hasLoadMore}/htmlH=${armedAlm.htmlOffsetH}/${armedAlm.innerH}/footerTop=${armedAlm.footerTop}/xhrs=${prematureXhrsAt430}, rows=${expandedCount}, layerViolations=${rowLayerAudit.violations.length}, pts=${rowCenters.length}, layoutDelta=${sweepRun.layoutDelta}, styleDelta=${sweepRun.styleDelta}, peakActivated=${sweepRun.peakActivated}, maxMoveGap=${sweepRun.maxMoveGapMs.toFixed(1)}ms, p95=${sweepP95.toFixed(1)}ms, max=${sweepMax.toFixed(1)}ms`
+      `armed430=${armedAlm.initialRows}rows/lm=${armedAlm.hasLoadMore}/htmlH=${armedAlm.htmlOffsetH}/${armedAlm.innerH}/footerTop=${armedAlm.footerTop}/xhrs=${prematureXhrsAt430}, rows=${expandedCount}, layerViolations=${rowLayerAudit.violations.length}, pts=${rowCenters.length}, layoutDelta=${sweepRun.layoutDelta}, styleDelta=${sweepRun.styleDelta}, peakActivated=${sweepRun.peakActivated}, endActivated=${sweepRun.endActivated}, maxMoveGap=${sweepRun.maxMoveGapMs.toFixed(1)}ms, p95=${sweepP95.toFixed(1)}ms, max=${sweepMax.toFixed(1)}ms`
     );
 
     // === Scenario 2: 180-table V2EX layout-table stress open (pick an already-read entry to preserve unread counts) ===
