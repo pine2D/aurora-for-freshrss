@@ -175,10 +175,32 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
   check(engine + ': seven touch targets fit a single row and labels return when wide',
     widths.every((r, i) => r.height === 55 && r.count === 7 && r.hit && r.fit && !r.date &&
       (i < 4 ? r.mode === 'compact' && r.mark === 0 : r.mode === 'full' && r.mark > 0)), JSON.stringify(widths));
+  // Fractional panel widths can round up to the next CSS pixel in clientWidth.
+  await bar.evaluate(ul => {
+    const link = ul.querySelector(':scope > .link');
+    const used = [...ul.children].reduce((n, li) => n + li.getBoundingClientRect().width, 0);
+    link.style.width = (link.getBoundingClientRect().width + Math.ceil(used) + .75 - used) + 'px';
+    ul.style.width = (Math.ceil(used) + .5) + 'px';
+  });
+  const fractional = await report(bar);
+  check(engine + ': a quarter-pixel shortage still triggers a single compact row',
+    fractional.mode === 'compact' && fractional.height === 55 && fractional.fit, JSON.stringify(fractional));
+  await bar.evaluate(ul => {
+    ul.style.removeProperty('width');
+    ul.querySelector(':scope > .link').style.removeProperty('width');
+  });
+
   await size(320, 640);
-  await settle();
   const label = await mark.textContent();
   const named = await bar.getByRole('link', { name: label.trim() }).count();
+  const allNamed = await bar.getByRole('link', { name: /\S/ }).count();
+  await bar.locator('.share .dropdown-toggle').click();
+  const menu = bar.locator('.share .dropdown-menu');
+  await menu.waitFor();
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  check(engine + ': compact controls retain seven accessible names and a working Share menu',
+    allNamed === 7 && named === 1, JSON.stringify({ allNamed, named }));
   const header = row.locator('article > .content > header .subtitle .date');
   await header.evaluate(el => { el.hidden = true; });
   const unique = await report(bar);
@@ -196,11 +218,40 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
   });
   const unknown = await report(bar);
   check(engine + ': retain the only timestamp, accessible action, result and unconfirmed bulk text',
-    named === 1 && unique.date && unique.height > 55 &&
+    unique.date && unique.height > 55 &&
     [feedback, unsafe, unknown].every(r => !r.date && r.mark > 0 && r.hit && r.fit && r.height === 100),
     JSON.stringify({ named, unique, feedback, unsafe, unknown }));
 
+  const scaled = [];
+  for (const sparse of [false, true]) {
+    await bar.evaluate((ul, sparse) => {
+      document.documentElement.style.fontSize = '26px';
+      if (sparse) {
+        const actions = ul.querySelectorAll(':scope > :is(.manage,.labels,.tags,.share)');
+        for (const li of [...actions].slice(1)) li.hidden = true;
+      }
+      ul.querySelector('.mark-previous-as-read a').lastChild.textContent = 'Marcar todas las entradas anteriores como leídas';
+    }, sparse);
+    const state = await report(bar);
+    scaled.push({ ...state, ...await bar.evaluate(ul => {
+      const mark = ul.querySelector('.mark-previous-as-read');
+      const style = getComputedStyle(mark.querySelector('a'));
+      const first = ul.querySelector('.manage').getBoundingClientRect();
+      const bulk = mark.getBoundingClientRect();
+      const link = ul.querySelector(':scope > .link').getBoundingClientRect();
+      return { dpr: devicePixelRatio, font: parseFloat(style.fontSize), line: parseFloat(style.lineHeight),
+        second: bulk.top >= first.bottom - 1, aligned: Math.abs(bulk.top - link.top) < 1 &&
+          Math.abs(bulk.bottom - link.bottom) < 1 && link.left >= bulk.right - 1 };
+    }) });
+  }
+  check(engine + ': large multiline labels share a level divider with the original link even after a single icon',
+    scaled.every((r, i) => r.count === (i ? 3 : 7) && r.height > 100 && r.second && r.aligned && r.hit && r.fit &&
+      r.dpr >= 2 && r.font > 20 && r.line >= 1.3 * r.font), JSON.stringify(scaled));
+
   await bar.evaluate(el => {
+    document.documentElement.style.removeProperty('font-size');
+    context.extensions.MarkPreviousAsRead.enable_warning_popup = true;
+    for (const li of el.querySelectorAll(':scope > :is(.manage,.labels,.tags,.share)')) li.hidden = false;
     el.querySelector('.mark-previous-as-read').remove();
     el.dir = 'rtl';
   });
@@ -224,7 +275,17 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
 
   await page.locator('#stream').evaluate(s => s.classList.remove('hide_posts'));
   await settle();
-  const expanded = await page.locator('#stream .flux > article > footer [data-aurora-phone]').count();
+  const second = page.locator('#stream .flux > article > footer > ul.bottom').nth(1);
+  await second.locator('.mark-previous-as-read').waitFor();
+  const expanded = await report(second);
+  const removed = await second.evaluateHandle(ul => {
+    ul.closest('.flux').remove();
+    return ul;
+  });
+  await settle();
+  const released = await removed.evaluate(ul => !ul.hasAttribute('data-aurora-phone'));
+  await removed.dispose();
+  check(engine + ': removing an expanded article releases its phone controls', released);
   await size(375, 812);
   await page.goto(BASE + '/i/?a=reader&state=3', { waitUntil: 'networkidle' });
   const reader = page.locator('#stream article > footer > ul.bottom').first();
@@ -238,7 +299,7 @@ async function checkPhoneFooters(page, check, engine, size, settle) {
   await panel.locator('.mark-previous-as-read').waitFor();
   const global = await report(panel);
   check(engine + ': expanded entries, Reader and Global fit their own footers without desktop tools',
-    expanded > 1 && reading.count >= 3 && global.count === 7 &&
-    [reading, global].every(r => r.height === 55 && r.fit && r.hit) && !await page.locator('.aurora-focus-toggle').count(),
+    expanded.mode === 'compact' && expanded.count === 7 && reading.count >= 3 && global.count === 7 &&
+    [expanded, reading, global].every(r => !r.date && r.height === 55 && r.fit && r.hit) && !await page.locator('.aurora-focus-toggle').count(),
     JSON.stringify({ expanded, reading, global }));
 }

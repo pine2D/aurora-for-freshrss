@@ -1079,7 +1079,7 @@ async function main() {
     // =========================================================================
     // 4. Mobile 375x812 (Fresh Cold Context!) — List, 1st-Click Drawer, Inline Read, Dropdowns
     // =========================================================================
-    const mCtx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true });
+    const mCtx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, deviceScaleFactor: 2 });
     const mPage = await mCtx.newPage();
     await login(mPage);
     await mPage.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });

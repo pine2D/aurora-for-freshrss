@@ -1627,7 +1627,7 @@
   /* Fractional and HiDPI text rasterization puts 12px label ink ~1px
    * high. At 1x the labels already snap to the icon centre. Include the
    * extension's anonymous text, without moving the icon or hit area. */
-  @media screen and (resolution > 1dppx) {
+  @media screen and (min-width: 841px) and (resolution > 1dppx) {
     article.flux_content > footer > ul.horizontal-list.bottom > li.item > a,
     article.flux_content > footer > ul.horizontal-list.bottom > li.item > .dropdown > .dropdown-toggle,
     article.flux_content > footer > ul.horizontal-list.bottom > li.item > .aurora-reading-toggle,
@@ -2807,7 +2807,9 @@
         min-height: 44px;
         height: auto;
         gap: 6px;
+        padding-block: 5px;
         font-size: max(13px, .8125rem);
+        line-height: 1.35;
         white-space: normal;
         overflow-wrap: anywhere;
       }
@@ -2824,6 +2826,7 @@
         flex: 1 0 100%;
         margin: 0;
         padding: 3px 8px;
+        line-height: 1.35;
         justify-content: flex-start;
         white-space: normal;
         overflow-wrap: anywhere;
@@ -2834,8 +2837,8 @@
       }
 
       &:is([data-aurora-phone="compact"], [data-aurora-phone="detail"]) {
-        & > li.item:is(.manage, .link):has(> a > img.icon),
-        & > li.item:is(.labels, .tags, .share):has(> .dropdown > .dropdown-toggle > img.icon),
+        & > li.item:where(.manage, .link):where(:has(> a > img.icon)),
+        & > li.item:where(.labels, .tags, .share):where(:has(> .dropdown > .dropdown-toggle > img.icon)),
         &[data-aurora-phone="compact"] > li.item.mark-previous-as-read {
           flex: 1 0 40px;
           min-width: 40px;
@@ -2855,18 +2858,32 @@
         }
       }
 
-      &[data-aurora-phone="detail"] > li.item.mark-previous-as-read {
-        flex: 1 0 calc(100% - 48px);
-      }
+      &[data-aurora-phone="detail"] {
+        align-items: stretch;
 
-      &[data-aurora-phone="detail"] > li.item.mark-previous-as-read,
-      &[data-aurora-phone="detail"] > li.item.mark-previous-as-read ~ li.item.link {
-        border-top: 1px solid var(--border-subtle);
-      }
+        /* The reserved 44px fits the original link, never a preceding icon.
+         * Keep both cells level when the confirmation text wraps. */
+        & > li.item:is(.manage, .labels, .tags, .share) {
+          min-width: 48px;
+        }
 
-      &[data-aurora-phone="detail"] > li.item.mark-previous-as-read > a {
-        justify-content: flex-start;
-        padding-inline: 12px;
+        & > li.item.mark-previous-as-read {
+          flex: 1 0 100%;
+        }
+
+        & > li.item.mark-previous-as-read:has(~ li.item.link) {
+          flex-basis: calc(100% - 44px);
+        }
+
+        & > li.item.mark-previous-as-read,
+        & > li.item.mark-previous-as-read ~ li.item.link {
+          border-top: 1px solid var(--border-subtle);
+        }
+
+        & > li.item.mark-previous-as-read > a {
+          justify-content: flex-start;
+          padding-inline: 12px;
+        }
       }
     }
 

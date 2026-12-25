@@ -372,7 +372,8 @@ async function runEngineSmoke(engineName, browserType) {
     activePage = null;
 
     // 8. Mobile 375x812 drawer, inline reading & single-frame secondary toolbar scroll-away
-    const mCtx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const mCtx = await browser.newContext({ viewport: { width: 375, height: 812 },
+      deviceScaleFactor: engineName === 'WebKit' ? 3 : 2 });
     const mPage = await mCtx.newPage();
     activePage = mPage;
     await login(mPage);

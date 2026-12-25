@@ -171,6 +171,8 @@ export async function checkReadingFallbacks(page, check) {
   check('Late text-only extensions wrap and retain their own click handlers', extra.rows && extra.fits && extra.clicked, JSON.stringify(extra));
 
   await toggle.click();
+  const renamed = bar.locator('.manage > .read');
+  await renamed.evaluate(el => { el.title = 'Extension read'; });
   const native = bar.locator('.manage > .bookmark');
   await native.evaluate(el => {
     el.title = 'Extension title';
@@ -180,11 +182,15 @@ export async function checkReadingFallbacks(page, check) {
   await settle(page);
   check('Desktop teardown preserves title and accessible label updated by the host',
     await native.evaluate(el => el.title === 'Extension title' && el.getAttribute('aria-label') === 'Extension label'));
+  const titleIsKept = () => renamed.evaluate(el =>
+    el.title === 'Extension read' && el.getAttribute('aria-label') === el.title);
+  const phoneTitle = await titleIsKept();
   await native.evaluate(el => el.removeAttribute('aria-label'));
   const clean = () => page.locator('body.aurora-focus, .aurora-focus-toggle, .aurora-actions, .aurora-compact').count();
   const mobile = await clean();
   await page.setViewportSize({ width: 1440, height: 900 });
   await toggle.waitFor();
+  check('A host title-only rename survives a round trip through the phone footer', phoneTitle && await titleIsKept());
   const back = await toggle.getAttribute('aria-pressed');
   await toggle.click();
   await page.locator('#stream').evaluate(el => el.classList.remove('hide_posts'));

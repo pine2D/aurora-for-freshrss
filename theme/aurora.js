@@ -1939,6 +1939,9 @@
     };
   }
 
+  // Preserve host-only title changes when the same control crosses 840px.
+  const renamedTitles = new WeakMap();
+
   function footerNames(bar, row, labels) {
     const saved = new Map();
     function name(control, text) {
@@ -1952,9 +1955,8 @@
       const label = sameLabel ? previous.label : liveLabel;
       // A host rename takes precedence over generated translations. Never
       // feed our old aria-label back into a newly changed title.
-      // On a breakpoint transition the previous owner has already restored
-      // the host values. Respect an explicit accessible name on first mount.
-      const custom = previous ? previous.custom || !sameTitle || !sameLabel : !!liveLabel;
+      const custom = previous ? previous.custom || !sameTitle || !sameLabel :
+        !!liveLabel || renamedTitles.get(control) === liveTitle;
       const generated = !custom && text;
       const shownTitle = generated || title || label || control.textContent.trim();
       const shownLabel = generated || label || shownTitle;
@@ -1982,6 +1984,9 @@
           if (old === null) control.removeAttribute(attr);
           else control.setAttribute(attr, old);
         });
+        if (control.title && (values.custom || control.title !== values.title)) {
+          renamedTitles.set(control, control.title);
+        }
       }
     }
     return { name, syncManage, release };
@@ -1997,7 +2002,7 @@
     for (const bar of bars) delete bar.dataset.auroraPhone;
     const results = [];
     for (const bar of bars) {
-      const width = bar.clientWidth;
+      const width = bar.getBoundingClientRect().width;
       if (!width) continue;
       const header = bar.closest('article').querySelector(':scope > .content > header .subtitle .date');
       const time = bar.querySelector(':scope > .date > time');
@@ -2038,6 +2043,10 @@
 
   const phoneResize = typeof ResizeObserver === 'function' && new ResizeObserver(entries => {
     for (const { target, contentRect } of entries) {
+      if (!target.isConnected) {
+        phoneBars.get(target)?.();
+        continue;
+      }
       if (!phoneBars.has(target) || phoneWidths.get(target) === contentRect.width) continue;
       phoneWidths.set(target, contentRect.width);
       if (contentRect.width) schedulePhoneBar(target);
@@ -2053,9 +2062,7 @@
       ':is(#stream, #panel).hide_posts .flux.current.active > article.flux_content > footer > ul.bottom'
     ) : []);
     for (const [bar, remove] of phoneBars) {
-      if (visible.has(bar)) continue;
-      remove();
-      phoneBars.delete(bar);
+      if (!visible.has(bar)) remove();
     }
     for (const bar of visible) {
       if (phoneBars.has(bar)) continue;
@@ -2083,6 +2090,7 @@
       watchActions();
       phoneResize.observe(bar);
       phoneBars.set(bar, () => {
+        phoneBars.delete(bar);
         changes.disconnect();
         phoneResize.unobserve(bar);
         pendingBars.delete(bar);
