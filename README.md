@@ -20,6 +20,7 @@ A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, a three-
 - Follow a footnote within the article, even inside a collapsed section. When the note links back to your reference, press Enter to return.
 - Open an image to scroll through a tall illustration. Use the arrows or swipe sideways to browse other images in the same article.
 - On phones, tap **List** in the bottom bar to collapse the article and return to its row. The upper toolbar slips away as you scroll. At the end of an article, controls switch to icons when space is tight. The bulk read action keeps its text if confirmation is disabled or unavailable.
+- On phones, archive limits and duplicate filters put the number below the description. Time units stay next to their values, including in feed and category editors.
 
 <details>
 <summary>Dark mode and mobile previews</summary>
@@ -44,6 +45,6 @@ Choose the `Aurora-*.zip` asset on the release page. To try the version in this 
 
 3. In **Configuration → Display → Theme**, select **Aurora** and click **Submit**.
 
-For three panes, use normal view with articles collapsed on a screen wider than 840 px. Disable **ThreePanesView** if installed. Expanded articles and right-to-left layouts use a single stream.
+For three panes, use normal view with articles collapsed on a screen wider than 840 px. Disable **ThreePanesView** if installed. Expanded articles and right-to-left layouts use a single stream. Keep the `.rtl.css` files when copying the theme so FreshRSS can load it in languages such as Arabic.
 
 [Updates and troubleshooting](docs/INSTALL.md) · [Customise with User CSS](docs/CUSTOM_CSS.md) · [Changes](CHANGELOG.md) · [Report an issue](https://github.com/pine2D/aurora-for-freshrss/issues) · [Contribute](docs/CONTRIBUTING.md)

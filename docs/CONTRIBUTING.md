@@ -61,6 +61,16 @@ See [test prerequisites](../tests/README.md) before starting.
 - Use Conventional Commits (`feat`, `fix`, `perf`, `style`, `refactor`, `docs`, `test`, `ci`, `chore`).
 - Stage explicit file paths; never use `--no-verify` to bypass `.husky/pre-commit`.
 
+## RTL styles
+
+Edit the seven ordinary stylesheets. After changing CSS, run
+`python3 -B scripts/package_theme.py --sync-rtl` and commit the changed
+`.rtl.css` entries alongside the CSS. FreshRSS chooses these URLs for RTL
+languages. Each source entry imports the same stylesheet with a content key.
+The archive checks those keys and serves the CSS bytes directly at both URLs.
+Content-derived ZIP timestamps let FreshRSS refresh its asset URLs when the
+extractor preserves timestamps. End users can still copy the theme as-is.
+
 ## Release archive
 
 Run `npm run package:theme` using Python 3.9+ with zlib. The manifest, package and lockfile must agree on the release version. Update the reviewed asset list in `scripts/package_theme.py` when adding or removing files. Run `python3 -B tests/package_test.py` to check the archive safeguards. To reproduce an already-published release archive and its `.zip.sha256` digest byte-for-byte, check out the corresponding release tag (for example `v3.1.0`) first; post-tag commits on `main` target the next release.

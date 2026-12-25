@@ -137,7 +137,8 @@ The hover probe observes the class on `ul.flux_header` through a rapid sweep, a 
 
 From the seeded sandbox, run `npm run verify:settings` or include it in
 `npm run verify:all`. The checks use the sandbox CLI to change the synthetic
-user's language and restore Chinese. Run them serially. They edit form fields
+user's language and restore Chinese. The Arabic pass checks the real stylesheet
+requests, desktop single-stream layout and mobile editors. Run the tests serially. They edit form fields
 in the browser without submitting them. The source preview uses a local frame.
 After a hard interruption, reset the disposable sandbox before the next run.
 

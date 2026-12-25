@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- On phones, archiving limits and duplicate filters leave room for the full description. Time units stay beside the number in settings, feed and category editors, and advanced search.
+- Long filter buttons and XPath examples wrap. Browsers that support multiline selections can show the full selected text. The statistics toolbar fits its Manage action, and the source preview fits a landscape phone.
+- FreshRSS now loads Aurora in right-to-left languages such as Arabic. The release ZIP includes all seven RTL stylesheets.
+
 ## 3.2.1
 
 - On phones, tapping the dimmed area around a menu closes it without activating the navigation bars. You can reach the first row of each submenu under More and scroll through labels in a single panel. Tags are easier to tap.
