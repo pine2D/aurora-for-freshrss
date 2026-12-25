@@ -11,10 +11,10 @@ Each milestone has a separate adversarial review. Verify observations in the san
 | 1. Close reading fixes | Recheck scrolled paragraph splits, empty references and multiple backlinks with keyboard focus. | Verified, including the second review. B2 92/92, Firefox/WebKit 159/159 |
 | 2. Scan the list | More legible medium-width headlines without adding a line to every desktop entry. Distinguish read, unread, selected and starred. Preserve working dates, source filters, thumbnails, actions and unread/error indicators. | Passed, including all three review findings and a repeat of B1/B3 |
 | 3. Phone navigation | From a scrolled list open, read, return to the same row, use bottom controls, drawer, search, filters and mark-read. Test 320/375/840 and crossing 841. | Verified in all three engines including keyboard activation and target checks on both sides of the breakpoint. |
-| 4. Visual consistency | Review light and dark hierarchy, spacing, focus, forms and feedback across the route inventory below. Keep motion purposeful and respect reduced motion. | Compared 16 pairs in Chromium. Awaiting maintainer visual sign-off. |
+| 4. Visual consistency | Review light and dark hierarchy, spacing, focus, forms and feedback across the route inventory below. Keep motion purposeful and respect reduced motion. | Compared 16 pairs in Chromium. Maintainer approved the 16-scene comparison. |
 | 5. Compatibility | Reproduce menu clipping, title ownership, preview resize, reading and anchor edge cases. Fix consequential failures with targeted tests. Document intentional limits. | Reproduced and fixed review findings, including 1px overflow, WebKit focus, extension labels and the Global menu. |
-| 6. Performance | After visual review, compare matched alternating runs on the same machine, including long lists, article navigation, outline, images and scrolling. Retain only measured improvements that preserve behavior. | Added a calibrated, opt-in comparison. Keep the standard regression gates. Awaiting visual sign-off for the optimization study. |
-| 7. Local release | Fresh full suite, package safeguards, reproducible archive and checksum, extracted install, visual comparison and fast-forward preflight. Hold external release and push. | Local 3.2.0 archive and extracted installation verified. Awaiting approval for local fast-forward and tag. |
+| 6. Performance | After visual review, compare matched alternating runs on the same machine, including long lists, article navigation, outline, images and scrolling. Retain only measured improvements that preserve behavior. | Measured the outline against `63c301f` and verified navigation on all three engines. Checking scroll and scale costs. |
+| 7. Local release | Fresh full suite, package safeguards, reproducible archive and checksum, extracted install, visual comparison and fast-forward preflight. Hold external release and push. | The maintainer approved a local fast-forward and tag after final verification. Rebuild and install after performance changes. |
 
 ## Surfaces and checks
 
@@ -44,10 +44,16 @@ Each milestone has a separate adversarial review. Verify observations in the san
 - At 1024 × 420 the Global panel cut off the first tags at y = −271. Bound its static footer menu to the panel. Reader has only the in-text tag overflow on this fixture. The repeated WebKit run passed after one target crash on viewport resize. No check was skipped.
 - The mobile thumbnail star already received taps in all engines. Restrict container sizing to desktop where the queries run. Force a full timestamp in the phone test and verify the star remains reachable (8px gap at 320px). At desktop widths, release the stacking priority that trapped the menu backdrop behind the reader and splitter in Chromium and WebKit. Protect the Up button from the host Space shortcut on both sides of 840px. FreshRSS 1.31.0 renders this navigation only in Normal view.
 
+## Performance after visual approval
+
+- Use `63c301f` for A and the proposed script for B, with the same host and CSS. The old order ran 93 synthetic refreshes before opening the menu. This can warm up code used by the old full scan. In that order the median first 400-item opening went from 6.95 to 8.45ms. Check the first menu opening on each new body before repeated refreshes as well.
+- In Chromium 147, three ABBA/BAAB runs of the revised benchmark gave 12 samples per version. With 400 headings, median first update went from 8.45 to 7.45ms and a repeated update from 1.055 to 0.090ms. With four headings a repeated update took 0.040 and 0.030ms. Only claim less work while closed. The 400-item first menu opening varied in both directions (pooled medians 8.60 and 8.05ms). All items, focus and 44 point queries in 30 scroll steps were preserved.
+- A closed outline stops measuring headings after three qualify. On opening, read all labels once before adding buttons. Keep comparing the full list while it is open. Chromium, Firefox and WebKit each passed 45 navigation checks.
+
 ## Local verification
 
 - `npm run audit:static` (17 rules), `npm run test:gates` (28 tests) and `python3 -B tests/package_test.py` (4 tests) passed.
 - After `npm run sandbox:reset`, `npm run verify:all` passed 493 live assertions on FreshRSS 1.31.0, including 97, 105, 68 and 33 across the four Chromium suites, five scale checks and 185 Firefox/WebKit checks.
 - For a rerun, start with a fresh sandbox. Batch 2 needs an unread entry from the same feed as the extension target. Keep entry 004 unread in Batch 1.
 - Final adversarial review found no blocker. All three engines now check the desktop share backdrop and the Global panel tag menu. Chromium enables row sharing in FreshRSS. Firefox and WebKit can reuse the folded article’s own share menu without changing account preferences. Interrupting preview capture after the first image left no partial set.
-- The source branch descends from `main` at `7e995cb`. No remote update or release. Run the performance study after visual approval and rebuild if the runtime changes.
+- The source branch descends from `main` at `7e995cb`. No remote update or release. Rebuild the archive and recheck the extracted installation before tagging.

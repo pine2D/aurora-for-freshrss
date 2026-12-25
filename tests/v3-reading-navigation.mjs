@@ -685,6 +685,33 @@ export async function checkReadingNavigation(page, check, engine) {
     JSON.stringify(original) === JSON.stringify(after) && jumped.bar > 0 && Math.abs(jumped.bar - jumped.ratio) < 0.002,
     JSON.stringify({ entries, initial, jumped, original, after }));
 
+  // Use the last real heading as a probe. A closed menu needs only three
+  // usable headings, but opening it must still offer the whole article.
+  const scan = await art.evaluate(a => {
+    const last = a.querySelectorAll('.text h2')[3];
+    const expected = last.innerText.trim();
+    const innerText = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText').get;
+    let reads = 0;
+    Object.defineProperty(last, 'innerText', {
+      configurable: true,
+      get() { reads++; return innerText.call(this); },
+    });
+    try {
+      a.parentElement.dispatchEvent(new CustomEvent('freshrss:openArticle', { bubbles: true }));
+      const closed = reads;
+      const button = a.querySelector('.aurora-toc-toggle');
+      button.click();
+      const tail = a.querySelector('#aurora-toc button:last-child');
+      const complete = tail?.textContent === expected;
+      button.click();
+      return { closed, opened: reads - closed, complete };
+    } finally {
+      delete last.innerText;
+    }
+  });
+  check(`${engine}: the outline reads the final heading only once and only on opening`,
+    scan.closed === 0 && scan.opened === 1 && scan.complete, JSON.stringify(scan));
+
   await focus.click();
   await settle(page);
   await toggle.click();

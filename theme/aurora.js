@@ -1792,10 +1792,19 @@
       if (!item.contains(ev.target)) close(false);
     }
 
-    function collect() {
-      const visible = Array.from(article.querySelectorAll('.text :is(h1,h2,h3,h4,h5,h6)')).filter(h =>
-        h.textContent.trim() && !h.closest('[hidden], [aria-hidden="true"], [inert]') &&
-        h.offsetHeight && getComputedStyle(h).visibility === 'visible' && h.innerText.trim());
+    function collect(titles) {
+      const visible = [];
+      for (const h of article.querySelectorAll('.text :is(h1,h2,h3,h4,h5,h6)')) {
+        if (!h.textContent.trim() || h.closest('[hidden], [aria-hidden="true"], [inert]') ||
+            !h.offsetHeight || getComputedStyle(h).visibility !== 'visible') continue;
+        const label = h.innerText.trim();
+        if (!label) continue;
+        visible.push(h);
+        // Read the labels before writing menu buttons. A closed menu
+        // only needs to know whether to offer the toggle.
+        if (titles) titles.push(label);
+        else if (visible.length === 3 && panel.hidden) break;
+      }
       if (visible.length < 3) {
         const focused = item.contains(document.activeElement);
         close(false);
@@ -1827,7 +1836,8 @@
 
     button.addEventListener('click', function () {
       if (close(false)) return;
-      collect();
+      const titles = [];
+      collect(titles);
       if (!item.isConnected) return;
       // Tab can reach Contents while a native :target menu is still open.
       if (openDropdownWrapper()) location.replace('#close');
@@ -1838,7 +1848,7 @@
         const jump = document.createElement('button');
         jump.type = 'button';
         jump.dir = 'auto';
-        jump.textContent = heading.innerText.trim().replace(/\s+/g, ' ');
+        jump.textContent = titles[i].replace(/\s+/g, ' ');
         jump.title = jump.textContent;
         jump.style.paddingInlineStart = (12 + Math.min(levels[i] - base, 3) * 14) + 'px';
         jump.addEventListener('click', function () {

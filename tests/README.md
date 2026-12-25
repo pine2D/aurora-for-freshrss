@@ -126,10 +126,10 @@ With the sandbox running, use `node tests/v3-reading-bench.mjs <commit>` at the
 repository root. Supply a reviewed local hash from a compatible version.
 Chromium runs its `aurora.js` (A) and the current script (B) in ABBA then BAAB
 order, with the same host and current CSS. A clean checkout and its own hash
-give a noise check. The test verifies the order of all 4 or 400 headings,
-reports first and repeated synchronous enhancement and menu opening times,
-checks keyboard focus and counts point lookups over 30 scroll steps. The
-first update includes layout of a newly inserted article body. Timings are
+give a noise check. The test checks the order of all 4 or 400 headings,
+keyboard focus and the number of point lookups over 30 scroll steps.
+It times the first update and menu opening before running repeated updates.
+The first update includes layout of a newly inserted article body. Timings are
 diagnostic. Repeat comparisons before attributing a gain. The first article
 is marked read, so reset the sandbox before a full verification run.
 

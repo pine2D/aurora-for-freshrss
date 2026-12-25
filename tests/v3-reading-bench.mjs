@@ -57,14 +57,8 @@ async function sample(context, variant) {
         result['firstUpdate' + count + 'Ms'] = performance.now() - startUpdate;
         await frame();
         await frame();
-        for (let i = 0; i < 3; i++) repeat();
-        const times = [];
-        for (let i = 0; i < 9; i++) {
-          const t = performance.now();
-          for (let j = 0; j < 10; j++) repeat();
-          times.push((performance.now() - t) / 10);
-        }
-        result['update' + count + 'Ms'] = times.sort((a, b) => a - b)[4];
+        // Open the new article's outline before warming the refresh path.
+        // Dozens of synthetic updates can preheat a full heading scan.
         const toggle = article.querySelector('.aurora-toc-toggle');
         const openings = [];
         for (let i = 0; i < 6; i++) {
@@ -84,6 +78,16 @@ async function sample(context, variant) {
           toggle.click();
         }
         result['open' + count + 'Ms'] = openings.sort((a, b) => a - b)[2];
+        await frame();
+        await frame();
+        for (let i = 0; i < 3; i++) repeat();
+        const times = [];
+        for (let i = 0; i < 9; i++) {
+          const t = performance.now();
+          for (let j = 0; j < 10; j++) repeat();
+          times.push((performance.now() - t) / 10);
+        }
+        result['update' + count + 'Ms'] = times.sort((a, b) => a - b)[4];
       }
       // Count actual point queries without altering the timed heading runs.
       let calls = 0;
