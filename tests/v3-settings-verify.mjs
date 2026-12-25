@@ -1,6 +1,7 @@
 import { chromium, firefox, webkit } from '@playwright/test';
 import { createReporter, login, BASE } from './v3-test-helpers.mjs';
 import { setSandboxLanguage } from './sandbox/sandbox.mjs';
+import { checkRtl } from './v3-rtl.mjs';
 import { checkForms, checkTools } from './v3-settings.mjs';
 
 const { check, finish } = createReporter('MOBILE SETTINGS');
@@ -15,6 +16,10 @@ async function verify(engine, locale) {
     const label = engine.name() + ' ' + locale;
     const language = await page.locator('html').getAttribute('lang');
     check(label + ' loaded the requested translation', language?.toLowerCase() === locale, language);
+    if (locale === 'ar') {
+      await checkRtl(page, check);
+      return;
+    }
     const widths = engine === chromium ? [320, 360, 375, 390, 414, 568, 840] : [320, 375];
     await checkForms(page, check, label, widths);
     if (engine === chromium) await checkTools(page, check, label);
@@ -28,6 +33,8 @@ async function verify(engine, locale) {
 try {
   setSandboxLanguage('en');
   for (const engine of [chromium, firefox, webkit]) await verify(engine, 'en');
+  setSandboxLanguage('ar');
+  await verify(chromium, 'ar');
 } finally {
   setSandboxLanguage('zh-cn');
 }
