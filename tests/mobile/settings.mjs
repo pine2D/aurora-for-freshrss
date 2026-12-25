@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { BASE, chromium, login } from '../v3-test-helpers.mjs';
-import { openSettings } from '../v3-settings.mjs';
+import { openSettings, openPreview } from '../v3-settings.mjs';
 import { setSandboxLanguage } from '../sandbox/sandbox.mjs';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -32,13 +32,20 @@ async function capture(browser, version) {
       return route.fulfill({ body: assets.get(file), contentType: file.endsWith('.css') ? 'text/css' : 'text/javascript' });
     });
     await login(page);
-    for (const [name, label, note, field, width, colorScheme] of [
-      ['archiving', '归档', '数值和月份应留在同一行。', 'keep_period_unit', 375, 'dark'],
-      ['reading', '阅读', '斜体 n 和前后文字应组成连续的句子。', 'read_when_same_title_in_feed', 375, 'dark'],
-      ['category', '分类过滤', '标题和 GUID 两条规则都应能连贯阅读。', 'read_when_same_title_in_category', 375, 'light'],
-      ['feed', '订阅源归档', '取消默认归档后，单位框仍应完整可见。', 'keep_period_unit', 320, 'light'],
+    for (const [name, label, note, field, width, colorScheme, height = 812] of [
+      ['archiving', '归档', '数值和月份应留在同一行。', '#keep_period_unit', 375, 'dark'],
+      ['reading', '阅读', '斜体 n 和前后文字应组成连续的句子。', '#read_when_same_title_in_feed', 375, 'dark'],
+      ['category', '分类过滤', '标题和 GUID 两条规则都应能连贯阅读。', '#read_when_same_title_in_category', 375, 'light'],
+      ['feed', '订阅源归档', '取消默认归档后，单位框仍应完整可见。', '#keep_period_unit', 320, 'light'],
+      ['search', '相对日期', '四种日期的数字和单位均应对齐。', '#date_number', 320, 'light'],
+      ['tag', '过滤预览', '长按钮在标签抽屉中可以换行。', '#slider button[formaction*="viewFilter"]', 375, 'dark'],
+      ['reading', '阅读选项', '已选内容需要两行时，文字仍完整可见。', '#default_view', 320, 'light'],
+      ['transfer', '导入导出', '备份选项应能显示文件名、大小和日期。', '[name=sqlite]', 320, 'dark'],
+      ['add', '高级订阅', '长 XPath 示例可以换行。', '#xPathToJsonGroup', 320, 'light'],
+      ['stats', '统计工具栏', '查看单个订阅源时，管理按钮应能显示完整文字。', '#feed_select', 375, 'dark'],
+      ['feed', '横屏预览', '标题栏和预览框同时可见。内页为本地示例。', '#popup', 568, 'light', 320],
     ]) {
-      await page.setViewportSize({ width, height: 812 });
+      await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme });
       await openSettings(page, name);
       if (await page.locator('html').getAttribute('lang') !== 'en') throw Error('Expected English');
@@ -47,14 +54,16 @@ async function capture(browser, version) {
         sheet.replaceSync(css);
         document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
       }, study);
-      await page.locator('#' + field).evaluate(el => el.closest('.group-controls').scrollIntoView({ block: 'center', inline: 'start' }));
+      if (field === '#popup') await openPreview(page);
+      else await page.locator(field).first().evaluate(el =>
+        (el.closest('.group-controls') || el).scrollIntoView({ block: 'center', inline: 'nearest' }));
       const bytes = await page.screenshot({ animations: 'disabled' });
       let scene = review.scenes.find(s => s.label === label);
       if (!scene) {
         scene = { label, note, views: [] };
         review.scenes.push(scene);
       }
-      scene.views.push({ size: width + ' × 812', src: 'data:image/png;base64,' + bytes.toString('base64') });
+      scene.views.push({ size: width + ' × ' + height, src: 'data:image/png;base64,' + bytes.toString('base64') });
     }
     if (version !== 'current' && served.size !== assets.size) throw Error('Incomplete baseline assets');
   } finally {
