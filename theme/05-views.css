@@ -84,7 +84,8 @@
     align-items: center;
     gap: 7px;
     height: 30px;
-    padding: 0 18px 0 8px;
+    padding-block: 0;
+    padding-inline: 8px 18px;
     border-radius: var(--r-md);
     font-size: var(--fs-ui);
     font-weight: 500;
@@ -156,7 +157,7 @@
   /* Individual feed rows */
   #aside_feed .tree-folder-items {
     list-style: none;
-    padding-left: 10px;
+    padding-inline-start: 10px;
   }
 
   #aside_feed li.item.feed {

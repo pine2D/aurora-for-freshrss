@@ -889,6 +889,12 @@
       }
     }
 
+    /* Let wrapped buttons shrink along with their siblings when a scrollbar
+     * consumes part of the toolbar width. */
+    .nav_menu :is(#dropdown-search-wrapper, #aurora-mobile-more-wrap) {
+      min-width: 0;
+    }
+
     /* Hide low-frequency links from primary mobile bar (mirrored in [⋯] overflow menu) */
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) #toggle-non-starred,
     nav.nav_menu:not(#panel > nav.nav_menu):not(.nav_mobile) > #nav_menu_views {

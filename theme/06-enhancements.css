@@ -56,39 +56,48 @@
         text-overflow: ellipsis;
       }
 
-      /* Reuse the padding around the metadata line for touch targets.
-       * Leave room for all three actions when optional menus are present. */
       &:not(:has(> li.labels, > li.share)) {
-        padding-block: 8px 4px;
-        row-gap: 2px;
-
         & > li.item.website {
           max-width: min(53%, 215px);
         }
 
-        & > li.item.website > a.item-element,
-        & > li.item.titleAuthorSummaryDate > .date {
+        & > li.item.website > a.item-element {
           min-height: 36px;
         }
 
         & > li.item.titleAuthorSummaryDate > .date {
           max-width: calc(100% - min(53%, 215px) - 44px);
         }
+      }
+    }
 
-        & > li.item.manage:has(> a.bookmark) {
-          bottom: 2px;
-          inset-inline-end: 4px;
+    /* Reuse the padding around a single-action date line even when the
+     * user hides the feed. Preserve the compact layout for crowded rows. */
+    :where(body.normal, #panel) .flux > ul.flux_header:has(> li.item.titleAuthorSummaryDate > span.item-element.date):not(:has(> li.thumbnail img, > li.link > button)):not(:has(> li.labels, > li.share)) {
+      padding-block: 8px 4px;
+      row-gap: 2px;
+
+      & > li.item.titleAuthorSummaryDate {
+        row-gap: 2px;
+      }
+
+      & > li.item.titleAuthorSummaryDate > .date {
+        min-height: 36px;
+      }
+
+      & > li.item.manage:has(> a.item-element.bookmark) {
+        bottom: 2px;
+        inset-inline-end: 4px;
+        height: 40px;
+
+        & > a.bookmark {
+          width: 40px;
           height: 40px;
+        }
 
-          & > a.bookmark {
-            width: 40px;
-            height: 40px;
-          }
-
-          & > a.bookmark img.icon {
-            width: 17px;
-            height: 17px;
-          }
+        & > a.bookmark img.icon {
+          width: 17px;
+          height: 17px;
         }
       }
     }

@@ -703,6 +703,18 @@ async function main() {
       const fluxCountOff = await page.locator('#stream .flux ul.flux_header').count();
       const readOffCount = await page.locator('#stream .flux ul.flux_header a.item-element.read').count();
 
+      // With the source hidden, the date still gives the star a full line.
+      await setDisplayPrefs({ website: 'none' });
+      await mPage.goto(`${BASE}/i/?state=3`, { waitUntil: 'networkidle' });
+      const plainStar = await mPage.locator('#stream .flux_header').first().evaluate(row => {
+        const star = row.querySelector('a.bookmark');
+        const rect = star.getBoundingClientRect(), title = row.querySelector('a.title').getBoundingClientRect();
+        return !row.querySelector('.website a') && !!row.querySelector('time') &&
+          rect.width >= 40 && rect.height >= 40 && rect.top >= title.bottom - .5 &&
+          star.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + 2));
+      });
+      check('Phone bookmark keeps its full target when feed names and icons are disabled', plainStar);
+
       // 5B. Portrait thumbnails (compact) + topline_read=true restoration + empty collapse on text-only article ("无图纯文本条目")
       await setDisplayPrefs({ ...initialDisplayPrefs, thumb: 'portrait', website: 'full', read: true, summary: false });
       const fluxCountOn = await page.locator('#stream .flux ul.flux_header').count();

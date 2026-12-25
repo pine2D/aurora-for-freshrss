@@ -1,14 +1,17 @@
 import { BASE } from './v3-test-helpers.mjs';
 import { waitForStream } from './v3-reading-navigation.mjs';
 
+// Even the last fraction of a pixel of the sliding drawer can change the
+// measured gap between a title and its unread dot.
+async function waitForOpen(control) {
+  await control.waitFor();
+  await control.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))));
+}
+
 // A fixed sheet should intercept touches outside itself, including both
 // fixed bars. An inline tag menu keeps its transparent dismissal link.
 async function checkPhoneSheet(menu, check, label) {
-  await menu.waitFor();
-  await menu.evaluate(async el => {
-    const running = el.getAnimations();
-    await Promise.all(running.map(a => a.finished.catch(() => {})));
-  });
+  await waitForOpen(menu);
   const state = await menu.evaluate(el => {
     const shade = el.parentElement.querySelector(':scope > .dropdown-close');
     const rect = el.getBoundingClientRect();
@@ -32,12 +35,29 @@ async function checkPhoneTargets(page, check, engine, size) {
       const nav = document.querySelector('#global > nav.nav_menu');
       const buttons = [...nav.querySelectorAll('.btn:not(.dropdown-menu .btn)')].filter(b => b.offsetWidth);
       const hit = (el, x, y) => el.contains(document.elementFromPoint(x, y));
-      const toolbar = buttons.every((b, i) => {
-        const r = b.getBoundingClientRect();
-        return r.width >= Math.min(42, (innerWidth - 32) / 8) - .5 && r.height >= 40 &&
-          r.right <= innerWidth && (!i || r.left >= buttons[i - 1].getBoundingClientRect().right) &&
-          hit(b, r.x + r.width / 2, r.y + r.height / 2);
-      });
+      const gear = document.querySelector('header.header .item.configure .dropdown-toggle');
+      const fits = () => {
+        const area = nav.getBoundingClientRect();
+        const min = Math.min(44, (innerWidth - 32) / 8, (nav.clientWidth - 26) / 8);
+        return buttons.every((b, i) => {
+          const r = b.getBoundingClientRect();
+          return Math.abs(r.width - min) < .5 && r.height >= 40 && r.left >= area.left &&
+            r.right <= area.right && (!i || r.left >= buttons[i - 1].getBoundingClientRect().right) &&
+            hit(b, r.x + r.width / 2, r.y + r.height / 2);
+        });
+      };
+      const icons = [...nav.querySelectorAll('.btn > img.icon'), ...document.querySelectorAll('#nav_entries button > img.icon')]
+        .filter(el => el.offsetWidth);
+      let toolbar = fits() && gear.offsetWidth >= 40 && gear.offsetHeight >= 40 &&
+        icons.length >= 8 && icons.every(icon => icon.offsetWidth >= 18 && icon.offsetHeight >= 18);
+      // Simulate a classic scrollbar even on overlay-scrollbar platforms.
+      const width = nav.style.width;
+      try {
+        nav.style.width = 'calc(100vw - 16px)';
+        toolbar &&= fits();
+      } finally {
+        nav.style.width = width;
+      }
       const row = document.querySelectorAll('#stream .flux_header')[2];
       const title = row.querySelector('a.title').getBoundingClientRect();
       const source = row.querySelector('.website a');
@@ -46,20 +66,24 @@ async function checkPhoneTargets(page, check, engine, size) {
       const feed = source.getBoundingClientRect();
       const mark = star.getBoundingClientRect();
       const clear = (el, r) => r.top >= title.bottom - .5 && r.bottom <= row.getBoundingClientRect().bottom &&
-        [r.top + 2, r.bottom - 2].every(y => hit(el, r.x + r.width / 2, y));
+        [r.top + 2, r.bottom - 2].every(y => hit(el, r.x + r.width / 2, y)) &&
+        [r.left + 2, r.right - 2].every(x => hit(el, x, r.y + r.height / 2));
       const time = row.querySelector('time');
-      const old = time.textContent;
+      const old = time.textContent, oldName = name.textContent;
       const long = [];
       try {
+        name.textContent = 'A long feed name '.repeat(5);
         time.textContent = 'Wednesday, December 23, 2026 18:30:45';
         for (const dir of ['ltr', 'rtl']) {
           row.dir = dir;
           const a = source.getBoundingClientRect(), b = time.getBoundingClientRect(), c = star.getBoundingClientRect();
-          long.push(b.width >= 48 && time.scrollWidth > time.clientWidth && (dir === 'ltr' ?
-            a.right <= b.left && b.right <= c.left : a.left >= b.right && b.left >= c.right));
+          long.push(clear(source, a) && clear(star, c) && name.scrollWidth > name.clientWidth &&
+            b.width >= 48 && time.scrollWidth > time.clientWidth && Math.abs(b.y + b.height / 2 - c.y - c.height / 2) < 1 &&
+            (dir === 'ltr' ? a.right <= b.left && b.right <= c.left : a.left >= b.right && b.left >= c.right));
         }
       } finally {
         time.textContent = old;
+        name.textContent = oldName;
         row.removeAttribute('dir');
       }
       return { width: innerWidth, toolbar, actions: buttons.length, bar: nav.offsetHeight,
@@ -77,15 +101,32 @@ async function checkPhoneTargets(page, check, engine, size) {
 
   await size(375, 812);
   await page.locator('#nav_menu_toggle_aside button').click();
-  await page.waitForFunction(() => Math.abs(document.querySelector('#aside_feed.visible')?.getBoundingClientRect().x) < 1);
+  await waitForOpen(page.locator('#aside_feed.visible'));
   const drawer = await page.locator('#aside_feed').evaluate(el => {
-    const folder = el.querySelector('a.tree-folder-title > button');
-    const link = el.querySelector('li.feed > a.item-title');
-    return folder.offsetWidth >= 36 && folder.offsetHeight >= 40 && folder.closest('a').offsetHeight >= 42 &&
-      link.offsetHeight >= 42 && el.querySelector('#btn-add').offsetWidth >= 40;
+    const toggle = el.querySelector('.tree-folder.category > a.tree-folder-title > button');
+    const folder = toggle.closest('a'), title = folder.querySelector('.title');
+    const items = folder.closest('.tree-folder').querySelector('.tree-folder-items');
+    const link = items.querySelector('li.feed > a.item-title');
+    const directions = ['ltr', 'rtl'].every(dir => {
+      el.dir = dir;
+      const row = folder.getBoundingClientRect(), btn = toggle.getBoundingClientRect();
+      const label = title.getBoundingClientRect();
+      const dot = getComputedStyle(folder, '::after');
+      const rtl = dir === 'rtl';
+      const edge = rtl ? row.right - 2 : row.left + 2;
+      const room = rtl ? label.left - row.left : row.right - label.right;
+      return toggle.contains(document.elementFromPoint(edge, btn.y + btn.height / 2)) &&
+        (rtl ? label.right <= btn.left : label.left >= btn.right) &&
+        dot.content !== 'none' && room >= parseFloat(dot.insetInlineEnd) + parseFloat(dot.width) &&
+        parseFloat(getComputedStyle(items).paddingInlineStart) > 0 && link.getBoundingClientRect().top >= row.bottom;
+    });
+    el.removeAttribute('dir');
+    return directions && toggle.offsetWidth >= 36 && toggle.offsetHeight >= 40 && folder.offsetHeight >= 42 &&
+      link.offsetHeight >= 42 && el.querySelector('#btn-subscription').offsetHeight >= 40 &&
+      el.querySelector('#btn-add').offsetWidth >= 40;
   });
   await page.locator('#aside_feed + a.close-aside').click({ position: { x: 350, y: 400 } });
-  check(engine + ': the drawer separates folder toggles from feed links', drawer);
+  check(engine + ': drawer arrows, unread dots and feed links stay separate in both directions', drawer);
 }
 
 // Exercise real FreshRSS toggles and their read-state side effects. No DOM
