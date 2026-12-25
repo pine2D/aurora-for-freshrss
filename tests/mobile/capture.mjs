@@ -56,6 +56,12 @@ async function scanScenes(page, go, snap) {
   await page.locator('#nav_menu_toggle_aside button').click();
   await page.locator('#aside_feed.visible').waitFor();
   await snap('订阅抽屉', '文件夹展开按钮和订阅行扩大了点击范围。', 375, 812);
+  await page.locator('#aside_feed').evaluate(drawer => {
+    drawer.dir = 'rtl';
+    drawer.querySelector('.tree-folder.category > a.tree-folder-title:has(> button) > .title').textContent =
+      'تصميم واجهات المستخدم وقراءة المقالات على الشاشات الصغيرة';
+  });
+  await snap('抽屉 · 从右到左', '模拟从右到左的抽屉和长分类名。查看右侧展开箭头、左侧未读圆点和子项缩进。', 375, 812);
   await page.locator('#aside_feed + a.close-aside').click({ position: { x: 350, y: 400 } });
   await page.locator('#toggle-search').click();
   await page.locator('#dropdown-search-wrapper input[type="search"]').waitFor();
