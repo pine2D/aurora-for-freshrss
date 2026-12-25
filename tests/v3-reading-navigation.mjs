@@ -255,8 +255,25 @@ async function checkArticleChanges(page, check, engine) {
     Math.abs(start.section - 57) < 2 && Math.abs(middle.section - start.section) < 3 &&
     Math.abs(back.section - start.section) < 3, JSON.stringify({ start, middle, back }));
 
-  // A translation can change the outline while a section button has focus.
   const toc = art.locator('.aurora-toc-toggle');
+  // Resizing the text without changing any headings must not dismiss a
+  // menu with more sections than the closed-state threshold.
+  await toc.press('Enter');
+  await art.locator('#aurora-toc button:focus').waitFor();
+  const grew = await art.locator('.text').first().evaluate(text => {
+    const height = text.offsetHeight;
+    const p = document.createElement('p');
+    p.textContent = 'A new paragraph below the last section.';
+    text.append(p);
+    return text.offsetHeight > height;
+  });
+  await settle(page);
+  check(`${engine}: text reflow preserves the open four-section outline and keyboard focus`,
+    grew && await art.locator('#aurora-toc button:visible').count() === 4 &&
+    await art.locator('#aurora-toc button:focus').count() === 1);
+  await page.keyboard.press('Escape');
+
+  // A translation can change the outline while a section button has focus.
   const dropHeading = async () => {
     await toc.press('Enter');
     await art.locator('#aurora-toc button:focus').waitFor();

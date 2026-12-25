@@ -128,9 +128,11 @@ Chromium runs its `aurora.js` (A) and the current script (B) in ABBA then BAAB
 order, with the same host and current CSS. A clean checkout and its own hash
 give a noise check. The test checks the order of all 4 or 400 headings,
 keyboard focus and the number of point lookups over 30 scroll steps.
-It times the first update and menu opening before running repeated updates.
-The first update includes layout of a newly inserted article body. Timings are
-diagnostic. Repeat comparisons before attributing a gain. The first article
+It times the first update and menu opening of each new article body before
+running repeated updates. The first update includes layout. Normal observer
+callbacks can run before the first click, and the 400-heading case follows
+the four-heading case on the same page. These timings do not measure browser
+startup. Repeat comparisons before attributing a gain. The first article
 is marked read, so reset the sandbox before a full verification run.
 
 ## 3. Shared Interactive Geometry Invariants (`tests/v3-ui-invariants.mjs`)

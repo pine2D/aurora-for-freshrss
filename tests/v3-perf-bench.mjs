@@ -188,7 +188,8 @@ async function main() {
 
     // A non-bubbling scroll on a nested element reaches the window capture
     // handler without running the document's own scrolling behavior.
-    const hoverTimers = () => page.locator('#stream .flux_header').first().evaluate(row => {
+    const header = page.locator('#stream .flux_header').first();
+    const hoverTimers = () => header.evaluate(row => {
       const schedule = window.setTimeout;
       let calls = 0;
       try {
@@ -203,10 +204,14 @@ async function main() {
       }
     });
     const desktopTimers = await hoverTimers();
+    await header.hover();
+    const hovered = page.locator('#stream .flux_header.aurora-row-actions');
+    await hovered.first().waitFor({ state: 'attached', timeout: 3000 });
     await page.setViewportSize({ width: 840, height: 430 });
     const mobileTimers = await hoverTimers();
-    check('Only desktop scrolling schedules hover recovery',
-      desktopTimers > 0 && mobileTimers === 0, JSON.stringify({ desktopTimers, mobileTimers }));
+    const remaining = await hovered.count();
+    check('Mobile scroll clears desktop row actions without scheduling hover recovery',
+      desktopTimers > 0 && mobileTimers === 0 && remaining === 0, JSON.stringify({ desktopTimers, mobileTimers, remaining }));
 
     // === Scenario 1B: 300-row stream live computed-style check & rapid hover sweep at 1440x900 ===
     await page.setViewportSize({ width: 1440, height: 900 });
