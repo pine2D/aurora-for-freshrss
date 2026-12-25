@@ -428,6 +428,9 @@ async function main() {
         '<table id="bench-data-1"><thead><tr><th>Col A</th><th>Col B</th></tr></thead><tbody><tr><td>V1</td><td>V2</td></tr></tbody></table>',
         '<table id="bench-data-2" border="0"><tbody><tr><td>C1</td><td>C2</td><td>C3</td><td>C4</td><td>C5</td><td>C6</td><td>C7</td><td>C8</td></tr></tbody></table>'
       );
+      // The first read row varies with earlier suites. Its native video spinner
+      // can invalidate the whole page during Perf 3, even without scrolling.
+      text.replaceChildren();
       text.insertAdjacentHTML('beforeend', parts.join(''));
 
       const t0 = performance.now();
@@ -544,6 +547,7 @@ async function main() {
           const imgs = [...document.querySelectorAll(`#${fluxId} img.bench-dark-img`)];
           const pane = document.querySelector(`#${fluxId} > article.flux_content`);
           return {
+            cleanBody: !pane.querySelector('.text :is(video, audio, iframe, img:not(.bench-dark-img))'),
             count: imgs.length,
             decodedCount,
             allNaturalLoaded,
@@ -599,7 +603,8 @@ async function main() {
 
     check(
       'Perf 3: 15 decoded dark-mode images scroll into viewport across 20 frames (filter:none, opacity~0.9, 0 LayoutCount delta)',
-      imgStyles.count === 15 &&
+      imgStyles.cleanBody &&
+        imgStyles.count === 15 &&
         imgStyles.decodedCount === 15 &&
         imgStyles.allNaturalLoaded &&
         imgStyles.maxScroll > 0 &&
@@ -609,7 +614,7 @@ async function main() {
         imgStyles.allFilterNone &&
         imgStyles.allOpacitySoft &&
         scrollLayoutDelta === 0,
-      `imgs=${imgStyles.decodedCount}/${imgStyles.count} (natural=${imgStyles.allNaturalLoaded}), scrollTop=${scrollRes.finalScrollTop}/${imgStyles.maxScroll}px, visibleImgs=${scrollRes.visibleDecodedImgs}, frames=${scrollRes.deltas.length}, filter=${imgStyles.sampleFilter}, opacity=${imgStyles.sampleOpacity}, scrollLayoutDelta=${scrollLayoutDelta}, p95=${scrollP95.toFixed(1)}ms`
+      `cleanBody=${imgStyles.cleanBody}, imgs=${imgStyles.decodedCount}/${imgStyles.count} (natural=${imgStyles.allNaturalLoaded}), scrollTop=${scrollRes.finalScrollTop}/${imgStyles.maxScroll}px, visibleImgs=${scrollRes.visibleDecodedImgs}, frames=${scrollRes.deltas.length}, filter=${imgStyles.sampleFilter}, opacity=${imgStyles.sampleOpacity}, scrollLayoutDelta=${scrollLayoutDelta}, p95=${scrollP95.toFixed(1)}ms`
     );
 
     // === Scenario 4: Streaming extension DOM writes ===
