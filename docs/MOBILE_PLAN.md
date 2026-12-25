@@ -1,6 +1,6 @@
 # Mobile reading follow-up
 
-Base `2b8b1d2` on FreshRSS 1.31.0. Local commits only. Use the disposable
+Base `2b8b1d2` on FreshRSS 1.31.0. Use the disposable
 sandbox and synthetic articles. Keep the existing 840 px breakpoint, article
 DOM, native navigation and User CSS variables. No phone outline, persistent
 reading position, gestures, second fixed bar or new settings.
@@ -36,4 +36,4 @@ v3.2.0, the CSS study and the working tree. Reset again before
 
 The two independent skeptic reviews are closed. The combined Chromium
 comparison covers light, dark, portrait, landscape and simulated RTL.
-It is ready for the maintainer's visual review. No merge, push or deployment.
+The maintainer approved both batches for Aurora 3.2.1.

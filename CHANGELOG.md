@@ -2,7 +2,7 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
-## Unreleased
+## 3.2.1
 
 - On phones, tapping the dimmed area around a menu closes it without activating the navigation bars. You can reach the first row of each submenu under More and scroll through labels in a single panel. Tags are easier to tap.
 - On phones, the copy button sits above the first line of code. Printed code no longer reserves space for the button. The Global panel leaves room for the home indicator.
