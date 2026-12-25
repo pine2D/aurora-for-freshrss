@@ -81,7 +81,9 @@ async function checkPhoneTargets(page, check, engine, size) {
         for (const dir of ['ltr', 'rtl']) {
           row.dir = dir;
           const a = source.getBoundingClientRect(), b = time.getBoundingClientRect(), c = star.getBoundingClientRect();
-          long.push(clear(source, a) && clear(star, c) && name.scrollWidth > name.clientWidth &&
+          // Measure capacity with overflowing text. A complete feed name can be
+          // narrower than 110px on systems with different fallback fonts.
+          long.push(clear(source, a) && clear(star, c) && name.clientWidth >= 110 && name.scrollWidth > name.clientWidth &&
             b.width >= 48 && time.scrollWidth > time.clientWidth && Math.abs(b.y + b.height / 2 - c.y - c.height / 2) < 1 &&
             (dir === 'ltr' ? a.right <= b.left && b.right <= c.left : a.left >= b.right && b.left >= c.right));
         }
@@ -101,7 +103,7 @@ async function checkPhoneTargets(page, check, engine, size) {
     samples.every(s => s.actions === 8 && s.toolbar && s.bar === 42), JSON.stringify(samples));
   check(engine + ': source and star targets clear the full title and long dates in both directions',
     samples.every(s => s.clear && s.long.every(Boolean) && s.title >= s.row - 29 && s.height <= 94 && s.source >= 36 &&
-      s.star.every(n => n >= 40) && s.name >= 110 && (s.width === 320 || s.name === s.full)), JSON.stringify(samples));
+      s.star.every(n => n >= 40) && (s.name === s.full || (s.width === 320 && s.name >= 110))), JSON.stringify(samples));
 
   await size(375, 812);
   await page.locator('#nav_menu_toggle_aside button').click();
