@@ -2018,6 +2018,45 @@
       grid-column: 1;
     }
 
+    #slider-content {
+      padding-inline: var(--sp-4);
+    }
+
+    /* Keep translated text around inline emphasis in the same sentence. */
+    .form-group > .group-controls label:has(> input[type="number"]) {
+      display: block;
+      inline-size: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .group-controls label > input[type="number"] {
+      display: block;
+      inline-size: min(100%, 10rem);
+      margin-block-start: 6px;
+    }
+
+    /* The caption is a bare text node, optionally preceded by a checkbox.
+       Give the two controls equal halves of a separate, full-width row. */
+    .form-group > .group-controls label:has(> input[type="number"] + select) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .group-controls label.checkbox:has(> input[type="number"] + select) {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .group-controls label:has(> input[type="number"] + select) > :is(input[type="number"], select) {
+      grid-area: 2 / 1 / 3 / -1;
+      min-inline-size: 0;
+      inline-size: calc(50% - 3px);
+      margin: 0;
+    }
+
+    .group-controls label > input[type="number"] + select {
+      justify-self: end;
+    }
+
     .group-controls .stick:has(input, select) {
       width: 100%;
     }
