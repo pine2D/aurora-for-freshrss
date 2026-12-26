@@ -29,9 +29,26 @@ export async function checkReadingActions(page, check, engine) {
     }
     // The footer schedules its density update from ResizeObserver. WebKit
     // can still show the previous width's date state after two frames.
-    await bar.locator(':scope > .date').waitFor({
-      state: width === 1680 ? 'visible' : 'hidden', timeout: 5000,
-    });
+    try {
+      await bar.locator(':scope > .date').waitFor({
+        state: width === 1680 ? 'visible' : 'hidden', timeout: 5000,
+      });
+    } catch (error) {
+      // A screenshot cannot show how much space the hidden date needed.
+      const sizes = await bar.evaluate(ul => {
+        const hidden = ul.classList.contains('aurora-no-date');
+        try {
+          ul.classList.remove('aurora-no-date');
+          const items = [...ul.children].map(li => [li.className, li.getBoundingClientRect().width]);
+          return { available: ul.clientWidth, density: ul.dataset.auroraDensity,
+            gap: getComputedStyle(ul).columnGap, items };
+        } finally {
+          ul.classList.toggle('aurora-no-date', hidden);
+        }
+      });
+      console.error(engine, width, JSON.stringify(sizes));
+      throw error;
+    }
     widths.push(await bar.evaluate(ul => {
       const controls = [...ul.querySelectorAll(':scope > li > :is(a, button), :scope > li > .dropdown > .dropdown-toggle')];
       const bounds = ul.getBoundingClientRect();
