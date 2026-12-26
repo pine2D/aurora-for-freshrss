@@ -75,13 +75,24 @@ npm run sandbox:down
 
 ### Public screenshot sources
 
-Run `npm run previews` to reuse or fetch the pinned test extension and take screenshots.
-It starts a separate temporary sandbox on 127.0.0.1:18083 (override with
-`V3_PREVIEW_PORT`), loads the synthetic stories in `tests/preview.json` and
-writes four Chromium screenshots and a 480 × 300 thumbnail into a fresh
-`tests/_artifacts/previews-*` directory. Inspect the results before copying
-them to `docs/screenshots/` and `theme/thumbs/original.png`. Times are relative
-to the capture. The regular sandbox keeps its Chinese regression fixtures.
+Run `npm run previews` to capture the public screenshots in Chromium. The
+command reuses or fetches the pinned test extension and starts its own
+temporary sandbox on `127.0.0.1:18083` (override with `V3_PREVIEW_PORT`).
+It loads the synthetic stories in `tests/preview.json` and switches only the
+temporary account to Arabic for the final capture.
+
+Each successful run writes a new `tests/_artifacts/previews-*` directory.
+
+| Destination | Captures |
+| --- | --- |
+| [README](../README.md) | Desktop in light and dark modes, Focus with Contents open, phone list, phone article in light and dark modes |
+| [Mobile settings](../docs/MOBILE_SETTINGS.md) | Archiving and duplicate titles in English, Archiving in Arabic |
+| FreshRSS theme picker | A 480 × 300 thumbnail of the light desktop view |
+
+Inspect the results before copying the selected `v3-*.png` files to
+`docs/screenshots/`. Dates depend on the capture time. Replace
+`theme/thumbs/original.png` only when the theme picker needs a new thumbnail.
+
 Normal interruptions run teardown. After a hard stop, use the exact temporary
 project path printed at startup. From that directory, run `node tests/sandbox/sandbox.mjs down`.
 Each run has
@@ -125,6 +136,7 @@ npm run verify:b1   # Core 3-pane, splitter, reader 4 widths, mobile 375/414px, 
 npm run verify:b2   # Global view & #panel, dynamic tags, dropdowns, MarkPreviousAsRead, search, tags
 npm run verify:b3   # Configure (x8), profile, subscriptions, category/feed update, mobile settings drawer
 npm run verify:b4       # Extensions, stats (x4), import/export, bookmarklet, logs, about, reauth, admin, 404
+npm run verify:settings # Phone forms and editors in three engines, including Arabic RTL checks
 npm run verify:perf     # Hover, V2EX tables, dark images, simulated extension writes, live dates and Reader updates
 npm run verify:engines  # Sequential Firefox & WebKit cross-engine core smoke suite
 ```
