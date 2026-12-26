@@ -1,4 +1,4 @@
-# Mobile settings and RTL follow-up
+# Mobile settings and RTL in Aurora 3.2.2
 
 Baseline `v3.2.1` (`5a0e16d`), FreshRSS 1.31.0, synthetic data only. Keep the
 840px boundary, 16px controls, original markup, keyboard behavior, theme
@@ -24,7 +24,24 @@ FreshRSS’s right-to-left layout and the seven RTL stylesheets.
   <a href="screenshots/v3-mobile-archiving-rtl.png"><img src="screenshots/v3-mobile-archiving-rtl.png" width="31%" alt="Archiving in Arabic with the number on the right and its unit on the left"></a>
 </p>
 
-## Evidence
+## Published release, 2026-12-26
+
+[Aurora v3.2.2](https://github.com/pine2D/aurora-for-freshrss/releases/tag/v3.2.2)
+was built from `db9c970`. The [release CI run](https://github.com/pine2D/aurora-for-freshrss/actions/runs/51898208119)
+passed. Local verification covered 17 static rules, 31 gate tests, six
+package tests and 782 browser checks, including 205 for phone settings.
+The extracted release also passed all 782 checks in a clean FreshRSS 1.31.0 sandbox.
+
+The ZIP rebuilt from the tag and its checksum file matched the public
+downloads byte for byte. The installed directory and read-only container
+mount each matched all 61 files in the ZIP. All 16 HTTP responses for the
+manifest, script and stylesheets matched the archive.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `Aurora-3.2.2.zip` | 245440 | `9359278d9a1f1477425063ebc21d156028dcd7b9b78cfac7dcaa9603603516b0` |
+
+## Development checks at `6d1efe4`
 
 - `npm run audit:static` passed 17 rules. `npm run test:gates` passed 30
   checks including missing and stale RTL stylesheet entries.
@@ -46,7 +63,7 @@ FreshRSS’s right-to-left layout and the seven RTL stylesheets.
   Source installs use same-origin imports with content keys. The ZIP
   contains full CSS at each RTL URL.
 
-## Installed ZIP check, 2026-12-26
+## Pre-release installation check, 2026-12-26
 
 Built `fdbceb8` twice with the unchanged 3.2.1 manifest in a separate output
 directory. Both builds produced SHA-256

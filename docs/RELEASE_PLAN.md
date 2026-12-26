@@ -1,6 +1,9 @@
-# Reading polish and local release
+# Aurora 3.2.0 reading improvements and local verification
 
-Baseline `bae7fc7` on the reading branch, FreshRSS 1.31.0. This is an incremental refinement of Refined Paper. Use the disposable sandbox with the 26 seeded entries. Keep the native DOM, actions, shortcuts, User CSS, system fonts, layout breakpoint at 840px and print/RTL/accessibility fallbacks. No new settings store, build step, remote assets, host patches, production data or publication.
+This historical record covers the work before the [v3.2.0 release](https://github.com/pine2D/aurora-for-freshrss/releases/tag/v3.2.0).
+For current packaging and verification steps, see [Contributing](CONTRIBUTING.md#release-archive).
+
+The work started at `bae7fc7` on the reading branch and used 26 seeded entries in a disposable FreshRSS 1.31.0 sandbox. The changes built on Refined Paper and kept the native DOM, actions, shortcuts, User CSS, system fonts, 840px breakpoint and print, RTL and accessibility fallbacks. The scope excluded a new settings store, build steps, remote assets, host patches, production data and publication.
 
 ## Work and acceptance
 
@@ -63,5 +66,5 @@ Each milestone has a separate adversarial review. Verify observations in the san
 - All three engines now check the desktop share backdrop and the Global panel tag menu. Chromium enables row sharing in FreshRSS. Firefox and WebKit can reuse the folded article’s own share menu without changing account preferences. Interrupting preview capture after the first image left no partial set.
 - Two builds of `Aurora-3.2.0.zip` and an independent rebuild from `bcd6937` matched byte for byte. SHA-256 is `11cfd0c39b034671a26a1e8e6bf68a741b4b491be433355dd9ea69f0d1ae2ffb` (199,263 bytes, 54 files including both licenses).
 - Installed the extracted files in a separate FreshRSS 1.31.0 sandbox. The browser received the packaged script, loaded the thumbnail, listed all four headings, jumped to the last section by keyboard and returned to the list at 375px. No script errors or horizontal overflow on these paths.
-- The local integration baseline was `main` at `7e995cb`. The release tag is `v3.2.0`. No push or publication.
+- The local integration baseline was `main` at `7e995cb`. Local verification ended with the `v3.2.0` tag. Publication followed separately.
 - The independent performance review found no blocker. The follow-up tests at `b6de33b` caught both deliberately introduced errors in a temporary browser session. One truncated the outline while open. The other left stale hover actions after narrowing the window. Both tests passed with the unmodified theme.

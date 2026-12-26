@@ -22,16 +22,15 @@ See [test prerequisites](../tests/README.md) before starting.
    # Provision or cleanly reset the deterministic FreshRSS 1.31.0 sandbox
    npm run sandbox:reset
 
-   # Single suite
-   npm run verify:b1
-   npm run verify:perf
-   npm run verify:engines
-
-   # Full multi-engine suite (17-rule static gate + Chromium Batches 1–4 + deterministic perf gate + Firefox & WebKit smoke)
+   # 17-rule static gate, Chromium batches 1–4, phone settings, performance, Firefox and WebKit
    npm run verify:all
+
+   npm run sandbox:down
    ```
+   For a focused check, replace `npm run verify:all` with an individual suite such as `npm run verify:settings`, `npm run verify:b1`, `npm run verify:perf` or `npm run verify:engines`.
+
    > Batch 2 A4 print pagination checks require `pdftotext` (`poppler-utils`) in `PATH`, and Playwright requires `npx playwright install chromium firefox webkit`.
-4. **Inspect real screenshots**: Review the generated screenshots in `tests/.shots/b1/` through `tests/.shots/b4/` in both Light and Dark modes before committing visual changes.
+4. **Inspect real screenshots**: Review the affected views in light and dark modes at desktop and phone widths. Batch screenshots are in `tests/.shots/b1/` through `tests/.shots/b4/`. See [mobile settings checks](../tests/README.md#mobile-settings) for the multilingual suite and [public screenshot sources](../tests/README.md#public-screenshot-sources) for README previews.
 5. **Prevent repeat bugs**: When fixing an interaction, focus-ring, contrast, or alignment bug, add or extend a reusable assertion in `tests/v3-ui-invariants.mjs`, `tests/v3-batch*-verify.mjs`, or `tests/v3-cross-engine-smoke.mjs` (and a static AST rule + unit test in `tests/v3-static-check.mjs` / `tests/v3-static-check.test.mjs` if statically detectable).
 
 ## Static Gate Rules (`tests/v3-static-check.mjs`)
