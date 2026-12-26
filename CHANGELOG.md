@@ -2,7 +2,7 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
-## Unreleased
+## 3.2.2
 
 - On phones, archiving limits and duplicate filters leave room for the full description. Time units stay beside the number in settings, feed and category editors, and advanced search.
 - Long filter buttons and XPath examples wrap. Browsers that support multiline selections can show the full selected text. The statistics toolbar fits its Manage action, and the source preview fits a landscape phone.

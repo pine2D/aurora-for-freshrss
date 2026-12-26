@@ -2,7 +2,7 @@
 
 Baseline `v3.2.1` (`5a0e16d`), FreshRSS 1.31.0, synthetic data only. Keep the
 840px boundary, 16px controls, original markup, keyboard behavior, theme
-manifest order and plain-file installation. No release or deployment here.
+manifest order and plain-file installation. The maintainer approved all four batches for Aurora 3.2.2.
 
 | Batch | Scope | Verification |
 | --- | --- | --- |
