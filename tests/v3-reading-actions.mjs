@@ -27,6 +27,11 @@ export async function checkReadingActions(page, check, engine) {
       check(`${engine}: native mobile footer at the media breakpoint`, mobile && scrollbar > 0);
       await size(841 + scrollbar);
     }
+    // The footer schedules its density update from ResizeObserver. WebKit
+    // can still show the previous width's date state after two frames.
+    await bar.locator(':scope > .date').waitFor({
+      state: width === 1680 ? 'visible' : 'hidden', timeout: 5000,
+    });
     widths.push(await bar.evaluate(ul => {
       const controls = [...ul.querySelectorAll(':scope > li > :is(a, button), :scope > li > .dropdown > .dropdown-toggle')];
       const bounds = ul.getBoundingClientRect();
