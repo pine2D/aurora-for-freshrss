@@ -31,7 +31,25 @@ manifest order and plain-file installation. No release or deployment here.
   extraction, the stylesheet keys, Git line endings and invalid inputs. All
   61 archive inputs match Git blobs with `core.autocrlf` on and off.
   Source installs use same-origin imports with content keys. The ZIP
-  contains full CSS at each RTL URL. The browser run used the source mount.
-  Testing an extracted ZIP in a second instance remains a pre-release check.
+  contains full CSS at each RTL URL.
+
+## Installed ZIP check, 2026-12-26
+
+Built `fdbceb8` twice with the unchanged 3.2.1 manifest in a separate output
+directory. Both builds produced SHA-256
+`972aa237af2cb26ae053f89de2c1d947bd4ae109dbf063d2d8e13d4fa7507b35`.
+The existing 3.2.1 release ZIP was left untouched.
+
+- Mounted only the extracted theme in a fresh FreshRSS 1.31.0 sandbox.
+  All 61 files in the container matched the candidate ZIP. The test harness
+  reads the example snippets from `docs/CUSTOM_CSS.md` outside the mount.
+- Saved Origine, selected Aurora again and checked the thumbnail, a fresh
+  login, desktop reading and phone settings. The seven styles and script
+  served in both Chinese and Arabic matched the installed files. RTL styles
+  loaded directly in manifest order without further imports.
+- At 375px, the English Archiving and Reading screenshots from the installed
+  ZIP matched the source screenshots byte for byte.
+- All seven live suites passed against the extracted install (782 checks).
+  The source-only import checks ran separately on the checkout.
 
 Sharing column density and shortcut styling remain outside this change.
