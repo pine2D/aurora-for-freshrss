@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import { BASE } from './v3-test-helpers.mjs';
 
 const routes = {
@@ -18,9 +19,26 @@ export function handleSettingsSignals() {
   return { handleSIGINT: false, handleSIGTERM: false };
 }
 
+// A CLI update writes the user configuration immediately, but PHP's web
+// workers may still render the previous language from their opcode cache.
+export async function waitForSettingsLanguage(page, locale) {
+  const language = async () => (await page.locator('html').getAttribute('lang'))?.toLowerCase();
+  if (await language() === locale) return;
+  await expect.poll(async () => {
+    await page.reload();
+    return language();
+  }, { timeout: 7000 }).toBe(locale);
+}
+
 export async function openSettings(page, name) {
   if (process.exitCode) throw new Error('Settings run interrupted');
   await page.goto(BASE + '/i/?c=' + (routes[name] ?? 'configure&a=' + name));
+  if (name === 'tag' || name === 'feed' || name === 'category') {
+    // extra.js can retry initialization after load. An early click follows
+    // the link to a standalone edit page instead of opening the slider.
+    await page.waitForFunction(() => window.context && typeof window.open_slider_listener === 'function' &&
+      window.onclick === window.open_slider_listener);
+  }
   if (name === 'tag') {
     await page.locator('a.open-slider[href*="c=tag"]').first().click();
     await page.locator('#slider.active button[formaction*="viewFilter"]').first().waitFor();

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { BASE, chromium, login } from '../v3-test-helpers.mjs';
-import { handleSettingsSignals, openSettings, openPreview, useLongCaption } from '../v3-settings.mjs';
+import { handleSettingsSignals, openSettings, openPreview, useLongCaption, waitForSettingsLanguage } from '../v3-settings.mjs';
 import { setSandboxLanguage } from '../sandbox/sandbox.mjs';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -32,6 +32,7 @@ async function capture(browser, version) {
       return route.fulfill({ body: assets.get(file), contentType: file.endsWith('.css') ? 'text/css' : 'text/javascript' });
     });
     await login(page);
+    await waitForSettingsLanguage(page, 'en');
     for (const [name, label, note, field, width, colorScheme, height = 812] of [
       ['archiving', '归档', '数值和月份应留在同一行。', '#keep_period_unit', 375, 'dark'],
       ['reading', '阅读', '斜体 n 和前后文字应组成连续的句子。', '#read_when_same_title_in_feed', 375, 'dark'],

@@ -2,7 +2,7 @@ import { chromium, firefox, webkit } from '@playwright/test';
 import { createReporter, login, BASE } from './v3-test-helpers.mjs';
 import { setSandboxLanguage } from './sandbox/sandbox.mjs';
 import { checkRtl } from './v3-rtl.mjs';
-import { checkForms, checkTools, handleSettingsSignals } from './v3-settings.mjs';
+import { checkForms, checkTools, handleSettingsSignals, waitForSettingsLanguage } from './v3-settings.mjs';
 
 const launchOptions = handleSettingsSignals();
 const { check, finish } = createReporter('MOBILE SETTINGS');
@@ -14,6 +14,7 @@ async function verify(engine, locale) {
     await page.route('**/*', route => new URL(route.request().url()).origin === BASE
       ? route.continue() : route.abort());
     await login(page);
+    await waitForSettingsLanguage(page, locale);
     const label = engine.name() + ' ' + locale;
     const language = await page.locator('html').getAttribute('lang');
     check(label + ' loaded the requested translation', language?.toLowerCase() === locale, language);

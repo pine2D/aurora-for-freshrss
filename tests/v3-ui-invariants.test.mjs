@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from './v3-test-helpers.mjs';
+import { BASE, chromium } from './v3-test-helpers.mjs';
+import { openSettings, waitForSettingsLanguage } from './v3-settings.mjs';
 import { footerInk } from './v3-reading-navigation.mjs';
 import {
   checkNoControlOverlap,
@@ -223,6 +224,39 @@ test('Footer ink distinguishes a single descender from a shifted or missing labe
     }
     await page.locator('span').evaluate(el => { el.className = 'missing'; });
     assert.deepEqual(await read(), [['sample', 20, null]]);
+  } finally {
+    await browser.close();
+  }
+});
+
+// Model a stale PHP response and extra.js binding its click handler after load.
+test('settings wait for the server language and the slider handler', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(3000);
+    let attempts = 0;
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      const tag = url.searchParams.get('c') === 'tag';
+      const body = tag ? `
+        <a class="open-slider" href="#c=tag">Edit</a><div id="slider"><button formaction="viewFilter">Preview</button></div>
+        <script>
+          window.context = {};
+          function open_slider_listener(event) {
+            event.preventDefault();
+            document.getElementById('slider').className = 'active';
+          }
+          setTimeout(() => { window.onclick = open_slider_listener; }, 250);
+        </script>
+      ` : `<html lang="${++attempts < 3 ? 'zh-CN' : 'en'}"><body>Settings</body></html>`;
+      return route.fulfill({ contentType: 'text/html', body });
+    });
+    await page.goto(BASE + '/i/');
+    await waitForSettingsLanguage(page, 'en');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    await openSettings(page, 'tag');
+    assert.equal(await page.locator('#slider.active button').isVisible(), true);
   } finally {
     await browser.close();
   }
