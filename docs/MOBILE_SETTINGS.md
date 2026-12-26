@@ -11,6 +11,19 @@ manifest order and plain-file installation. The maintainer approved all four bat
 | 3 | Mobile regression suite | `cbee52c`, `7fa39a2`. Chromium, Firefox and WebKit cover forms and tools. The 841px check confirms that desktop columns return. Review 375f60e1. |
 | 4 | Native RTL styles and installation archive | `dba21c3`, `d466885`, `268c5ab`, `347a07e`, `6d1efe4`. The Arabic UI loads seven styles in order and opens articles inline. Review 810d4fba. |
 
+## Phone settings
+
+These 375 px screenshots show the same FreshRSS controls in dark mode.
+The age limit keeps the number and unit together. In the duplicate-title
+rule, the entire sentence wraps above the number. The Arabic example uses
+FreshRSS’s right-to-left layout and the seven RTL stylesheets.
+
+<p align="center">
+  <a href="screenshots/v3-mobile-archiving.png"><img src="screenshots/v3-mobile-archiving.png" width="31%" alt="Archiving in English with 3 and months on one line"></a>
+  <a href="screenshots/v3-mobile-reading.png"><img src="screenshots/v3-mobile-reading.png" width="31%" alt="Reading settings with the duplicate-title rule above a field containing 25"></a>
+  <a href="screenshots/v3-mobile-archiving-rtl.png"><img src="screenshots/v3-mobile-archiving-rtl.png" width="31%" alt="Archiving in Arabic with the number on the right and its unit on the left"></a>
+</p>
+
 ## Evidence
 
 - `npm run audit:static` passed 17 rules. `npm run test:gates` passed 30
