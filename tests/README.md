@@ -1,45 +1,33 @@
-# Aurora v3 Verification Suite
+# Verify Aurora
 
-Aurora v3 validates directly against **real FreshRSS 1.31.0 DOM** (no static HTML mockups) plus a fast PostCSS static invariant gate.
+[Checks](#static-checks) · [Suites](#individual-suites) · [Mobile](#mobile-settings) · [Previews](#public-screenshot-sources)
 
 ## Prerequisites
 
-Use Node.js 22 on Linux or WSL2 (Linux filesystem), Docker Compose v2, curl, tar, Python 3.9+, unzip and Poppler. CI runs on Ubuntu. Static checks do not need Docker. Browser tests download Playwright engines, the FreshRSS image and a pinned MarkPreviousAsRead extension unless cached. Use disposable test credentials only.
+- **Local tools** · Node.js 22 on Linux or WSL2 (Linux filesystem), curl, tar, Python 3.9+ and unzip.
+- **Browser suites** · Docker Compose v2, Playwright and Poppler. Batch 2 uses `pdftotext` from `poppler-utils` to verify PDF pagination.
 
-Each checkout owns a separate Compose project. **Reset and down delete that project’s test data.** For parallel checkouts set a distinct V3_TEST_PORT for each shell. Use npm scripts for all sandbox operations. V3_SHOT_DIR overrides the default screenshot root.
-
-```bash
+```sh
 npm ci
-# If your npm policy skips lifecycle scripts, install the local commit hook explicitly.
-npm run prepare
 npx playwright install chromium firefox webkit
 ```
 
-> Batch 2 PDF pagination verification (`tests/v3-batch2-verify.mjs`) also requires `pdftotext` (`poppler-utils`) in `PATH`.
+If your npm policy skips lifecycle scripts, run `npm run prepare` to install the local commit hook. CI runs on Ubuntu.
 
-For a local visual review with the Chinese sandbox running, use
-`node tests/mobile/capture.mjs` from the repository root. This needs the
-`v3.2.0` tag. It compares that tag, the frozen phone study and the working
-tree in one offline HTML file under `tests/_artifacts/`. Only the comparison
-source belongs in Git. The extension fallback and translated labels in the
-review are simulated on the page. Use `node tests/mobile/capture.mjs 3`
-for the list, toolbar, drawer, search and Global comparison. One drawer scene
-simulates RTL and a long Arabic category name on the Chinese fixture. Use `4` for the
-menu and content scenes, or `both` to review batches 3 and 4 together.
-The middle column combines the original `reference.css` with the additional
-`controls.css` study. Chromium emulates a 34px bottom safe area in the last
-scene. Reset the sandbox before the full suite.
+## Static checks
 
-## 1. Static CSS, JS & Token Gate + Gate Self-Tests (no container)
+The pre-commit hook runs `audit:static` without Docker. Run `test:gates` when changing the rules, UI checks or sandbox target parsing.
 
-`.husky/pre-commit` automatically runs `npm run audit:static` on every commit (fast static gate, ~50ms). Run `npm run test:gates` whenever changing static rules, invariants, or sandbox target parsing:
-
-```bash
-npm run audit:static   # Run on every commit via .husky/pre-commit
-npm run test:gates     # Positive/negative unit tests for Rules 1–17, UI invariants, target resolver, metadata sync
+```sh
+npm run audit:static
+npm run test:gates
 ```
 
-Checks 17 static invariants (`tests/v3-static-check.mjs`), backed by positive/negative unit tests (`tests/v3-static-check.test.mjs`, `tests/v3-ui-invariants.test.mjs`, `tests/v3-test-helpers.test.mjs`):
+<details>
+<summary>Rules 1–17 and their tests</summary>
+
+Checks 17 static invariants in `tests/v3-static-check.mjs`. Positive and negative cases live in `tests/v3-static-check.test.mjs`, `tests/v3-ui-invariants.test.mjs` and `tests/v3-test-helpers.test.mjs`.
+
 1. `theme/metadata.json` valid JSON object, zero `_frss.css`, all manifest files present and RTL imports up to date
 2. Clean PostCSS syntax across all stylesheets
 3. Zero dead non-`darkMode_auto` `darkMode_*` selectors (FreshRSS 1.31.0 only emits `html.darkMode_auto` or nothing)
@@ -58,22 +46,71 @@ Checks 17 static invariants (`tests/v3-static-check.mjs`), backed by positive/ne
 16. Host CSS load-bearing contract & image raster guard (requires screen-scoped `html { height: 100% }` for FreshRSS `auto_load_more` and unlayered `[hidden] { display: none }` in `01-mechanics.css`; forbids non-`none` `filter` on scrolling article body `img`)
 17. `#stream` shallow `MutationObserver` guard (forbids `subtree: true` on `#stream` observers in `aurora.js` so streaming extension writes inside `article.flux_content` never wake list-row observers)
 
-## 2. Reproducible Isolated Sandbox & Live Browser Suites (~30 Routes)
+</details>
 
-Start a clean, deterministic FreshRSS 1.31.0 sandbox bound strictly to `127.0.0.1:18082` (isolated volume `aurora_sandbox_data`, never touches production `:8082`):
+## Browser suites
 
-```bash
-# Bring up (or cleanly rebuild) the isolated FreshRSS 1.31.0 sandbox with deterministic seed data
+The suites run sequentially against FreshRSS 1.31.0 on `127.0.0.1:18082`. Install the browsers during [setup](#prerequisites). The sandbox fetches the FreshRSS image and a pinned MarkPreviousAsRead extension unless cached. It rejects the production port `8082`.
+
+> Each checkout owns a separate Compose project. **Reset and down delete its test data.** Use disposable credentials and a distinct `V3_TEST_PORT` for each parallel checkout.
+
+```sh
 npm run sandbox:reset
-
-# Run static gate + all live suites sequentially (writes screenshots to tests/.shots/)
-V3_TEST_URL=http://127.0.0.1:18082 npm run verify:all
-
-# Tear down the isolated sandbox container & volume when finished
+npm run verify:all
 npm run sandbox:down
 ```
 
-### Public screenshot sources
+Use the npm scripts to manage the sandbox. Screenshots go to `tests/.shots/` by default. Set `V3_SHOT_DIR` to change the destination.
+
+<details>
+<summary>Sandbox environment variables</summary>
+
+The sandbox uses the isolated volume `aurora_sandbox_data`. You can override these settings for `sandbox:*` and `verify:*`.
+
+- `V3_TEST_PORT` (default `18082`), `V3_TEST_URL` (default `http://127.0.0.1:18082`)
+- `V3_TEST_USER` (default `tester`), `V3_TEST_PASS` (default `testpass`)
+- `V3_FRESHRSS_IMAGE` (auto-detects local `1.31.0` image, otherwise pulls `freshrss/freshrss:1.31.0`)
+- `V3_EXTENSIONS_DIR` (optional offline directory copy containing `xExtension-MarkPreviousAsRead/` with `0755`/`0644` world-readable modes so container Apache `www-data` can traverse the `:ro` bind-mount; use a dedicated single-extension copy rather than loosening permissions on a shared extensions folder)
+
+</details>
+
+### Individual suites
+
+For a focused check, replace `npm run verify:all` with one command.
+
+| Command | Coverage |
+| --- | --- |
+| `npm run verify:b1` | Core 3-pane, splitter, reader 4 widths, mobile 375/414px, relative time & hover actions |
+| `npm run verify:b2` | Global view & #panel, dynamic tags, dropdowns, MarkPreviousAsRead, search, tags |
+| `npm run verify:b3` | Configure (x8), profile, subscriptions, category/feed update, mobile settings drawer |
+| `npm run verify:b4` | Extensions, stats (x4), import/export, bookmarklet, logs, about, reauth, admin, 404 |
+| `npm run verify:settings` | Phone forms and editors in three engines, including Arabic RTL checks |
+| `npm run verify:perf` | Hover, V2EX tables, dark images, simulated extension writes, live dates and Reader updates |
+| `npm run verify:engines` | Sequential Firefox & WebKit cross-engine core smoke suite |
+
+Batch 2 intentionally accepts one `MarkPreviousAsRead` confirmation dialog in feed #1 to verify same-feed scoping, so run `npm run sandbox:reset` before re-running `npm run verify:all`.
+
+<details>
+<summary>Performance checks</summary>
+
+The hover probe observes the class on `ul.flux_header` through a rapid sweep, a real dwell and a wheel scroll with the pointer stationary. It must see both positive activations. CDP style, layout, script and task durations are diagnostic and can overlap. CI gates on behavior and counts. The streaming fixture runs without the AI extension and tests the theme's own observers. Reader checks include a second enhancement pass and late additions to an existing article.
+
+</details>
+
+### Mobile settings
+
+From the seeded sandbox, run `npm run verify:settings` or include it in
+`npm run verify:all`. The checks use the sandbox CLI to change the synthetic
+user's language and restore Chinese. The Arabic pass checks the real stylesheet
+requests, desktop single-stream layout and mobile editors. Run the tests serially. They edit form fields
+in the browser without submitting them. The source preview uses a local frame.
+After a hard interruption, reset the disposable sandbox before the next run.
+
+For an offline comparison, fetch the `v3.2.1` tag if missing, then run
+`node tests/mobile/settings.mjs`. The report in `tests/_artifacts/` compares
+that release, the CSS study in `tests/mobile/settings.css` and the checkout.
+
+## Public screenshot sources
 
 Run `npm run previews` to capture the public screenshots in Chromium. The
 command reuses or fetches the pinned test extension and starts its own
@@ -95,15 +132,35 @@ Inspect the results before copying the selected `v3-*.png` files to
 
 Normal interruptions run teardown. After a hard stop, use the exact temporary
 project path printed at startup. From that directory, run `node tests/sandbox/sandbox.mjs down`.
-Each run has
-its own project to avoid interfering with another capture.
+Each run has its own project to avoid interfering with another capture.
 
-### Reusable reading samples
+<details>
+<summary>Compare phone layouts with v3.2.0</summary>
+
+For a local visual review with the Chinese sandbox running, use
+`node tests/mobile/capture.mjs` from the repository root. This needs the
+`v3.2.0` tag. It compares that tag, the frozen phone study and the working
+tree in one offline HTML file under `tests/_artifacts/`. Only the comparison
+source belongs in Git. The extension fallback and translated labels in the
+review are simulated on the page. Use `node tests/mobile/capture.mjs 3`
+for the list, toolbar, drawer, search and Global comparison. One drawer scene
+simulates RTL and a long Arabic category name on the Chinese fixture. Use `4` for the
+menu and content scenes, or `both` to review batches 3 and 4 together.
+The middle column combines the original `reference.css` with the additional
+`controls.css` study. Chromium emulates a 34px bottom safe area in the last
+scene. Reset the sandbox before the full suite.
+
+</details>
+
+## Reusable reading samples
 
 After a reset, choose all articles (including read items) and search for **精读样文**. The two stories follow the original 24 entries. The first page still has 20 rows and loading the next page brings the total to 26.
 
 - **在江边，等清晨的第一班船** includes mixed Chinese and English text, nested lists, a quotation, an attachment and a footnote with a return link. Expand the second disclosure to check heading levels and a portrait video poster. The player has no media source.
 - **江岸观察手记，从渡口到灯塔** includes a landscape, a 1000 × 3000 route map and a square image. Only those three belong in the gallery. A small decoration and linked cover follow them. Source illustrations live in `tests/sandbox/fixtures/`.
+
+<details>
+<summary>Keyboard, focus and reading position checks</summary>
 
 Use the first long article for wide tables, code, the sticky toolbar and keyboard navigation. It has four sections. Jump to the third, press `j` then `k`, and reopen the same article from search to check the restored position. The first river story has two visible headings until the appendix opens, when six headings should be available. `tests/v3-reading-navigation.mjs` also checks the rendered toolbar pixels at 1× and 2× and exercises unavailable session storage. The sixth article has 13 tags. Browser tests also simulate transient states such as late image loads and extra extension actions without modifying the stored entries.
 
@@ -123,40 +180,7 @@ Article 019 (**长列表增量 DOM 观察器性能基线记录**) has three long
 
 Other browser-only cases include appending new sections, collapsing and reopening content below the reading position, a footer-only date, constrained thumbnails, selecting text beyond the caption and cached images in Global.
 
-Environment overrides for `sandbox:*` and `verify:*`:
-- `V3_TEST_PORT` (default `18082`), `V3_TEST_URL` (default `http://127.0.0.1:18082`)
-- `V3_TEST_USER` (default `tester`), `V3_TEST_PASS` (default `testpass`)
-- `V3_FRESHRSS_IMAGE` (auto-detects local `1.31.0` image, otherwise pulls `freshrss/freshrss:1.31.0`)
-- `V3_EXTENSIONS_DIR` (optional offline directory copy containing `xExtension-MarkPreviousAsRead/` with `0755`/`0644` world-readable modes so container Apache `www-data` can traverse the `:ro` bind-mount; use a dedicated single-extension copy rather than loosening permissions on a shared extensions folder)
-
-Or run a single batch:
-
-```bash
-npm run verify:b1   # Core 3-pane, splitter, reader 4 widths, mobile 375/414px, relative time & hover actions
-npm run verify:b2   # Global view & #panel, dynamic tags, dropdowns, MarkPreviousAsRead, search, tags
-npm run verify:b3   # Configure (x8), profile, subscriptions, category/feed update, mobile settings drawer
-npm run verify:b4       # Extensions, stats (x4), import/export, bookmarklet, logs, about, reauth, admin, 404
-npm run verify:settings # Phone forms and editors in three engines, including Arabic RTL checks
-npm run verify:perf     # Hover, V2EX tables, dark images, simulated extension writes, live dates and Reader updates
-npm run verify:engines  # Sequential Firefox & WebKit cross-engine core smoke suite
-```
-
-> Note: Batch 2 intentionally accepts one `MarkPreviousAsRead` confirmation dialog in feed #1 to verify same-feed scoping, so run `npm run sandbox:reset` before re-running `npm run verify:all`.
-
-The hover probe observes the class on `ul.flux_header` through a rapid sweep, a real dwell and a wheel scroll with the pointer stationary. It must see both positive activations. CDP style, layout, script and task durations are diagnostic and can overlap. CI gates on behavior and counts. The streaming fixture runs without the AI extension and tests the theme's own observers. Reader checks include a second enhancement pass and late additions to an existing article.
-
-### Mobile settings
-
-From the seeded sandbox, run `npm run verify:settings` or include it in
-`npm run verify:all`. The checks use the sandbox CLI to change the synthetic
-user's language and restore Chinese. The Arabic pass checks the real stylesheet
-requests, desktop single-stream layout and mobile editors. Run the tests serially. They edit form fields
-in the browser without submitting them. The source preview uses a local frame.
-After a hard interruption, reset the disposable sandbox before the next run.
-
-For an offline comparison, fetch the `v3.2.1` tag if missing, then run
-`node tests/mobile/settings.mjs`. The report in `tests/_artifacts/` compares
-that release, the CSS study in `tests/mobile/settings.css` and the checkout.
+</details>
 
 ### Optional reading comparison
 
@@ -173,7 +197,9 @@ the four-heading case on the same page. These timings do not measure browser
 startup. Repeat comparisons before attributing a gain. The first article
 is marked read, so reset the sandbox before a full verification run.
 
-## 3. Shared Interactive Geometry Invariants (`tests/v3-ui-invariants.mjs`)
+## Shared UI checks
+
+`tests/v3-ui-invariants.mjs` covers four layout and interaction checks.
 
 - `checkPseudoOverlayMutualExclusion` — hover overlays (e.g. sidebar gear) never collide with `::before`/`::after` status dots
 - `checkRowVerticalAlignment` — horizontal row items share vertical centerline within `<= 1.5px`

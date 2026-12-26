@@ -1,8 +1,45 @@
-# Mobile settings and RTL in Aurora 3.2.2
+# Phone settings
 
-Baseline `v3.2.1` (`5a0e16d`), FreshRSS 1.31.0, synthetic data only. Keep the
-840px boundary, 16px controls, original markup, keyboard behavior, theme
-manifest order and plain-file installation. The maintainer approved all four batches for Aurora 3.2.2.
+[Aurora](../README.md) · 375 px · Dark mode
+
+<p align="center">
+  <a href="screenshots/v3-mobile-archiving.png"><img src="screenshots/v3-mobile-archiving.png" width="31%" alt="Archiving in English with 3 and months on one line"></a>
+  <a href="screenshots/v3-mobile-reading.png"><img src="screenshots/v3-mobile-reading.png" width="31%" alt="Reading settings with the duplicate-title rule above a field containing 25"></a>
+  <a href="screenshots/v3-mobile-archiving-rtl.png"><img src="screenshots/v3-mobile-archiving-rtl.png" width="31%" alt="Archiving in Arabic with the number on the right and its unit on the left"></a>
+</p>
+
+**Archiving** keeps the age and unit together. **Reading** places the duplicate-title rule above its number field. The last screenshot shows **Archiving in Arabic** with the seven right-to-left stylesheets.
+
+## Published release
+
+[Aurora v3.2.2](https://github.com/pine2D/aurora-for-freshrss/releases/tag/v3.2.2)
+was built from `db9c970` and published on 26 December 2026. The [release CI run](https://github.com/pine2D/aurora-for-freshrss/actions/runs/51898208119)
+passed. Local verification covered 17 static rules, 31 gate tests, six
+package tests and 782 browser checks, including 205 for phone settings.
+The extracted release also passed all 782 checks in a clean FreshRSS 1.31.0 sandbox.
+
+<details>
+<summary>ZIP and installation checks</summary>
+
+`Aurora-3.2.2.zip` · 245,440 bytes · SHA-256
+
+```text
+9359278d9a1f1477425063ebc21d156028dcd7b9b78cfac7dcaa9603603516b0
+```
+
+The ZIP rebuilt from the tag and its checksum file matched the public
+downloads byte for byte. The installed directory and read-only container
+mount each matched all 61 files in the ZIP. All 16 HTTP responses for the
+manifest, script and stylesheets matched the archive.
+
+</details>
+
+## Development record
+
+The four approved batches for Aurora 3.2.2 used `v3.2.1` (`5a0e16d`) as the baseline and synthetic data in FreshRSS 1.31.0. They preserved the 840px breakpoint, 16px controls, original markup, keyboard behavior, manifest order and plain-file installation.
+
+<details>
+<summary>Four batches and their reviews</summary>
 
 | Batch | Scope | Verification |
 | --- | --- | --- |
@@ -11,37 +48,10 @@ manifest order and plain-file installation. The maintainer approved all four bat
 | 3 | Mobile regression suite | `cbee52c`, `7fa39a2`. Chromium, Firefox and WebKit cover forms and tools. The 841px check confirms that desktop columns return. Review 375f60e1. |
 | 4 | Native RTL styles and installation archive | `dba21c3`, `d466885`, `268c5ab`, `347a07e`, `6d1efe4`. The Arabic UI loads seven styles in order and opens articles inline. Review 810d4fba. |
 
-## Phone settings
+</details>
 
-These 375 px screenshots show the same FreshRSS controls in dark mode.
-The age limit keeps the number and unit together. In the duplicate-title
-rule, the entire sentence wraps above the number. The Arabic example uses
-FreshRSS’s right-to-left layout and the seven RTL stylesheets.
-
-<p align="center">
-  <a href="screenshots/v3-mobile-archiving.png"><img src="screenshots/v3-mobile-archiving.png" width="31%" alt="Archiving in English with 3 and months on one line"></a>
-  <a href="screenshots/v3-mobile-reading.png"><img src="screenshots/v3-mobile-reading.png" width="31%" alt="Reading settings with the duplicate-title rule above a field containing 25"></a>
-  <a href="screenshots/v3-mobile-archiving-rtl.png"><img src="screenshots/v3-mobile-archiving-rtl.png" width="31%" alt="Archiving in Arabic with the number on the right and its unit on the left"></a>
-</p>
-
-## Published release, 2026-12-26
-
-[Aurora v3.2.2](https://github.com/pine2D/aurora-for-freshrss/releases/tag/v3.2.2)
-was built from `db9c970`. The [release CI run](https://github.com/pine2D/aurora-for-freshrss/actions/runs/51898208119)
-passed. Local verification covered 17 static rules, 31 gate tests, six
-package tests and 782 browser checks, including 205 for phone settings.
-The extracted release also passed all 782 checks in a clean FreshRSS 1.31.0 sandbox.
-
-The ZIP rebuilt from the tag and its checksum file matched the public
-downloads byte for byte. The installed directory and read-only container
-mount each matched all 61 files in the ZIP. All 16 HTTP responses for the
-manifest, script and stylesheets matched the archive.
-
-| File | Bytes | SHA-256 |
-| --- | ---: | --- |
-| `Aurora-3.2.2.zip` | 245440 | `9359278d9a1f1477425063ebc21d156028dcd7b9b78cfac7dcaa9603603516b0` |
-
-## Development checks at `6d1efe4`
+<details>
+<summary>Development checks at <code>6d1efe4</code></summary>
 
 - `npm run audit:static` passed 17 rules. `npm run test:gates` passed 30
   checks including missing and stale RTL stylesheet entries.
@@ -63,7 +73,10 @@ manifest, script and stylesheets matched the archive.
   Source installs use same-origin imports with content keys. The ZIP
   contains full CSS at each RTL URL.
 
-## Pre-release installation check, 2026-12-26
+</details>
+
+<details>
+<summary>Pre-release installation check, 2026-12-26</summary>
 
 Built `fdbceb8` twice with the unchanged 3.2.1 manifest in a separate output
 directory. Both builds produced SHA-256
@@ -82,4 +95,6 @@ The existing 3.2.1 release ZIP was left untouched.
 - All seven live suites passed against the extracted install (782 checks).
   The source-only import checks ran separately on the checkout.
 
-Sharing column density and shortcut styling remain outside this change.
+</details>
+
+The release left sharing column density and shortcut styling unchanged.

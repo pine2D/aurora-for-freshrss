@@ -1,39 +1,57 @@
-# Contributing to Aurora v3
+# Contributing
 
-Aurora v3 validates every change directly against FreshRSS 1.31.0 in an isolated Docker sandbox.
-
-See [test prerequisites](../tests/README.md) before starting.
+[Setup](../tests/README.md#prerequisites) · [Tests](../tests/README.md#browser-suites) · [RTL](#rtl-styles) · [Packaging](#release-archive)
 
 ## Workflow
 
-1. **Read repository rules, host contracts & layer structure**:
-   - Read `AGENTS.md` and `docs/FRESHRSS_STRUCTURE.md` (FreshRSS 1.31.0 DOM & `_frss.css` ↔ JS implicit contract matrix) before editing global or host-coupled selectors.
-   - Design tokens live exclusively in `theme/02-tokens.css` (Refined Paper Light + Dark).
-   - Follow `@layer reset, mechanics, tokens, base, layout, components, views` (`theme/00-layers.css`).
-   - Wrap multi-condition base rules (e.g., global form inputs, unread dots) in `:where(...)` so `:hover`, `:focus`, and `.stick:focus-within` states never lose specificity.
-   - Never apply `content-visibility: auto`, `contain`, `transform`, `filter`, `will-change`, or `container-type` to `.flux` or `ul.flux_header` (`container-type: inline-size` is scoped strictly to leaf `li.item.titleAuthorSummaryDate` so `position: fixed` `article.flux_content` and `:target` `.dropdown-close` backdrops remain viewport-anchored and scrolling stays flat).
-2. **Run the static gate & gate unit tests** (`audit:static` is also enforced by `.husky/pre-commit`):
-   ```bash
-   npm run audit:static
-   npm run test:gates
-   ```
-3. **Verify against the reproducible FreshRSS 1.31.0 Docker sandbox** (strictly isolated on `127.0.0.1:18082`; `resolveSandboxTarget` refuses production `:8082`):
-   ```bash
-   # Provision or cleanly reset the deterministic FreshRSS 1.31.0 sandbox
-   npm run sandbox:reset
+Before changing the layout or event handling, read the [repository rules](../AGENTS.md) and [FreshRSS 1.31.0 host contracts](FRESHRSS_STRUCTURE.md).
 
-   # 17-rule static gate, Chromium batches 1–4, phone settings, performance, Firefox and WebKit
-   npm run verify:all
+<details>
+<summary>CSS layers and layout constraints</summary>
 
-   npm run sandbox:down
-   ```
-   For a focused check, replace `npm run verify:all` with an individual suite such as `npm run verify:settings`, `npm run verify:b1`, `npm run verify:perf` or `npm run verify:engines`.
+- Design tokens live exclusively in `theme/02-tokens.css` (Refined Paper Light + Dark).
+- Follow `@layer reset, mechanics, tokens, base, layout, components, views` (`theme/00-layers.css`).
+- Wrap multi-condition base rules (e.g., global form inputs, unread dots) in `:where(...)` so `:hover`, `:focus`, and `.stick:focus-within` states never lose specificity.
+- Never apply `content-visibility: auto`, `contain`, `transform`, `filter`, `will-change`, or `container-type` to `.flux` or `ul.flux_header` (`container-type: inline-size` is scoped strictly to leaf `li.item.titleAuthorSummaryDate` so `position: fixed` `article.flux_content` and `:target` `.dropdown-close` backdrops remain viewport-anchored and scrolling stays flat).
 
-   > Batch 2 A4 print pagination checks require `pdftotext` (`poppler-utils`) in `PATH`, and Playwright requires `npx playwright install chromium firefox webkit`.
-4. **Inspect real screenshots**: Review the affected views in light and dark modes at desktop and phone widths. Batch screenshots are in `tests/.shots/b1/` through `tests/.shots/b4/`. See [mobile settings checks](../tests/README.md#mobile-settings) for the multilingual suite and [public screenshot sources](../tests/README.md#public-screenshot-sources) for README previews.
-5. **Prevent repeat bugs**: When fixing an interaction, focus-ring, contrast, or alignment bug, add or extend a reusable assertion in `tests/v3-ui-invariants.mjs`, `tests/v3-batch*-verify.mjs`, or `tests/v3-cross-engine-smoke.mjs` (and a static AST rule + unit test in `tests/v3-static-check.mjs` / `tests/v3-static-check.test.mjs` if statically detectable).
+</details>
 
-## Static Gate Rules (`tests/v3-static-check.mjs`)
+### Static checks
+
+```sh
+npm run audit:static
+npm run test:gates
+```
+
+The pre-commit hook runs `audit:static`. Add a regression check for each fix.
+
+<details>
+<summary>Where to add regression tests</summary>
+
+Extend `tests/v3-ui-invariants.mjs`, `tests/v3-batch*-verify.mjs` or `tests/v3-cross-engine-smoke.mjs`. For statically detectable bugs, add the rule and a test in `tests/v3-static-check.mjs` and `tests/v3-static-check.test.mjs`.
+
+</details>
+
+### Browser checks
+
+Install the [Playwright browsers](../tests/README.md#prerequisites) and `pdftotext` (`poppler-utils`, needed for Batch 2). Use the disposable FreshRSS 1.31.0 sandbox at `127.0.0.1:18082`. The runner rejects the production port `8082`.
+
+> Reset and teardown delete the sandbox data.
+
+```sh
+npm run sandbox:reset
+npm run verify:all
+npm run sandbox:down
+```
+
+The full run includes the 17-rule static gate, Chromium batches 1–4, [phone settings](../tests/README.md#mobile-settings), performance, Firefox and WebKit. For a focused run, replace `npm run verify:all` with one [individual suite](../tests/README.md#individual-suites), such as `npm run verify:settings`.
+
+Inspect light and dark views at desktop and phone widths. Batch screenshots are in `tests/.shots/b1/` through `tests/.shots/b4/`. For README images, see [public screenshot sources](../tests/README.md#public-screenshot-sources).
+
+## Static gate rules
+
+<details>
+<summary>17 rules in <code>tests/v3-static-check.mjs</code></summary>
 
 | # | Rule |
 |---|------|
@@ -55,10 +73,12 @@ See [test prerequisites](../tests/README.md) before starting.
 | 16 | Host CSS load-bearing contract & image raster guard (requires screen `html { height: 100% }` and unlayered `[hidden] { display: none }`; forbids non-`none` `filter` on scrolling article `img`) |
 | 17 | `#stream` shallow `MutationObserver` guard (forbids `subtree: true` on `#stream` observers in `aurora.js`) |
 
-## Commit Rules
+</details>
+
+## Commit rules
 
 - Use Conventional Commits (`feat`, `fix`, `perf`, `style`, `refactor`, `docs`, `test`, `ci`, `chore`).
-- Stage explicit file paths; never use `--no-verify` to bypass `.husky/pre-commit`.
+- Stage explicit file paths. Never use `--no-verify` to bypass `.husky/pre-commit`.
 
 ## RTL styles
 
@@ -72,6 +92,14 @@ extractor preserves timestamps. End users can still copy the theme as-is.
 
 ## Release archive
 
-Run `npm run package:theme` using Python 3.9+ with zlib. The manifest, package and lockfile must agree on the release version. Update the reviewed asset list in `scripts/package_theme.py` when adding or removing files. Run `python3 -B tests/package_test.py` to check the archive safeguards. To reproduce an already-published release archive and its `.zip.sha256` digest byte-for-byte, check out the corresponding release tag (for example `v3.1.0`) first; post-tag commits on `main` target the next release.
+Use Python 3.9+ with zlib. Check that the manifest, package and lockfile agree on the version. When adding or removing files, update the reviewed asset list in `scripts/package_theme.py`.
 
-From `dist/`, run `sha256sum -c Aurora-*.zip.sha256`. Extract the ZIP into a disposable FreshRSS installation and check the theme selector, desktop and mobile views before distributing it. Keep generated files out of Git.
+To reproduce a published ZIP and its checksum byte for byte, start at the release tag (for example `v3.2.2`). Later commits on `main` may change the package.
+
+```sh
+python3 -B tests/package_test.py
+npm run package:theme
+(cd dist && sha256sum -c Aurora-*.zip.sha256)
+```
+
+Extract the ZIP into a disposable FreshRSS installation and check the theme selector, desktop and mobile views before distributing it. Keep generated files out of Git.

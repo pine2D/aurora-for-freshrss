@@ -1,13 +1,22 @@
-# Aurora 3.2.0 reading improvements and local verification
+# Aurora 3.2.0
 
-This historical record covers the work before the [v3.2.0 release](https://github.com/pine2D/aurora-for-freshrss/releases/tag/v3.2.0).
-For current packaging and verification steps, see [Contributing](CONTRIBUTING.md#release-archive).
+[Release](https://github.com/pine2D/aurora-for-freshrss/releases/tag/v3.2.0) · [Checks](#local-verification) · [Packaging](CONTRIBUTING.md#release-archive)
 
-The work started at `bae7fc7` on the reading branch and used 26 seeded entries in a disposable FreshRSS 1.31.0 sandbox. The changes built on Refined Paper and kept the native DOM, actions, shortcuts, User CSS, system fonts, 840px breakpoint and print, RTL and accessibility fallbacks. The scope excluded a new settings store, build steps, remote assets, host patches, production data and publication.
+**Reading improvements.** This record covers the work from `bae7fc7` on the reading branch through local verification with 26 seeded entries in a disposable FreshRSS 1.31.0 sandbox.
+
+<details>
+<summary>Scope and review process</summary>
+
+The changes built on Refined Paper and kept the native DOM, actions, shortcuts, User CSS, system fonts, 840px breakpoint and print, RTL and accessibility fallbacks. The scope excluded a new settings store, build steps, remote assets, host patches, production data and publication.
+
+Each milestone has a separate adversarial review. Verify observations in the sandbox, record dispositions here, then rerun affected checks. A failure in one lane need not block unrelated work.
+
+</details>
 
 ## Work and acceptance
 
-Each milestone has a separate adversarial review. Verify observations in the sandbox, record dispositions here, then rerun affected checks. A failure in one lane need not block unrelated work.
+<details>
+<summary>Seven milestones and acceptance results</summary>
 
 | Milestone | What must be true | Status |
 | --- | --- | --- |
@@ -19,6 +28,8 @@ Each milestone has a separate adversarial review. Verify observations in the san
 | 6. Performance | After visual review, compare matched alternating runs on the same machine, including long lists, article navigation, outline, images and scrolling. Retain only measured improvements that preserve behavior. | Kept shorter closed-outline scans and removed unnecessary mobile hover timers. Verified navigation, images and scroll behavior in all three engines. |
 | 7. Local release | Fresh full suite, package safeguards, reproducible archive and checksum, extracted install, visual comparison and fast-forward preflight. Hold external release and push. | Passed 500 browser checks, reproducible build and extracted installation. Independent review cleared the local fast-forward and tag. |
 
+</details>
+
 ## Surfaces and checks
 
 - Normal list (collapsed, expanded, narrow, empty, dated and undated, summary, thumbnails, actions, long feed and search), splitters, subscriptions rail, menus, labels, filters, toolbar and mobile drawer.
@@ -26,6 +37,9 @@ Each milestone has a separate adversarial review. Verify observations in the san
 - Login, profile, display, reading, archiving, sharing, shortcuts, queries, extensions, privacy, subscription management, slider, import/export, statistics, logs, administration, system checks, about and missing pages. Use existing Chromium route suites and Firefox/WebKit checks. Distinguish unsupported routes and emulation from real devices.
 
 ## Evidence and decisions
+
+<details>
+<summary>Reading, lists and navigation</summary>
 
 - At 1024 × 740, 22 of 26 seeded headlines were truncated. Stacking every date removed truncation but left only nine titles above the fold. A two-line cap beside the date cut truncations to three with 13 titles visible. At 1440 × 900 the latter kept 22 titles in view. The phone already had a metadata line with unused space. Reuse the host source link there where it fits. Preserve wide desktop density, give exact sidebar counts and source icons as optional CSS.
 - At 375px opening the first entry left a clipped copy of its headline under the toolbar. Check host scroll and collapse behavior before adding controls. Keep document scrolling and the host's entry actions.
@@ -35,11 +49,23 @@ Each milestone has a separate adversarial review. Verify observations in the san
 - On a 375px phone each bottom action is now about 94 × 43px (was 34 × 30px). Return uses the host toggle, restores keyboard focus and the tapped row within two pixels. Next/Previous open below both bars. A short landscape menu exposes the first and last tags by scrolling.
 - Use the actual date element as the source guard. Deleting the date used to leave a 107px source in the row. The optional count recipe now leaves a 4px gap to the gear on one-digit counts (was a 3px overlap). Limit extra actions to desktop and apply compact titles to rows with summaries too.
 - Keep the paper hues and existing motion. Emphasize the current view, form labels and page headings. Match code actions to User CSS colors and align numeric headings on the two statistics tables. At 375px the display selector reads at 16px and the 51px blank space below the preview is down to its 2px border.
+
+</details>
+
+<details>
+<summary>Position, focus and overlays</summary>
+
 - Rechecking a folded article caught a real asynchronous edit (3400px → 1107px). Verify the saved path on reopen too. For shared notes, a link can carry its own ID inside the actual target. If two citations still match equally well, retain focus on the backlink. Tested both directions with named citations and a separate shared note.
 - In all three engines, closing Focus after the article fit on one screen reset 135px to zero, a changed outline lost focus, host labels were overwritten and the open preview retained a stale image count. Preserve one transient offset, restore focus, roll back only our own writes and reuse the image observer. Short desktop tag menus now scroll between the bar and reader top. Layout decisions use the same media queries as CSS. The three test engines agreed at 841px on this host.
 - Leave ordinary chapter links native, preserve article privacy and keep row observers shallow. Rewriting a block in place without a new element or any size change supplies no reliable signal. Do not persist article contents to guess what changed.
 - A row stacking context let later share buttons and the bottom bar receive taps through an open phone sheet. Check the element under real button centers. Returning to the list dispatches the heading click, preserves read state and keeps Space off the host shortcut. The host removes a previous entry when switching, not on the same-row toggle. Do not observe the stream for hypothetical delayed removals. Focus is testable, physical iOS keyboard display is not.
 - Keep a single high-contrast selection rule. Move the optional external link away from the bookmark. Align the actual Statistics, Repartition and Unread Dates tables. On FreshRSS 1.31.0, Repartition throws in main.js:1066 even with all 17 Aurora resources suppressed. Leave host code intact.
+
+</details>
+
+<details>
+<summary>Preview data, comparisons and follow-up checks</summary>
+
 - The English preview data lives outside the regular seed directory. `npm run previews` copies it to a temporary Compose project. Verify separate photos and the 480 × 300 thumbnail, then confirm the normal 26-article corpus and extension survive a clean reset.
 - Same-script calibration on Chromium 147. The updated fixture replaces the whole body and checks focus after scrolling. At `6f6be40`, all eight samples saw 44 point queries over 30 scroll steps, with first 400-heading updates at 7.65 and 7.25ms and repeats at 0.79 and 0.82ms. First menu opens varied from 5.70 to 7.25ms between matched medians. Treat these as diagnostics only.
 - The 16-scene visual comparison used `7e8eb0a`. The later performance changes left the styles, icons and thumbnail unchanged.
@@ -47,7 +73,12 @@ Each milestone has a separate adversarial review. Verify observations in the san
 - At 1024 × 420 the Global panel cut off the first tags at y = −271. Bound its static footer menu to the panel. Reader has only the in-text tag overflow on this fixture. The repeated WebKit run passed after one target crash on viewport resize. No check was skipped.
 - The mobile thumbnail star already received taps in all engines. Restrict container sizing to desktop where the queries run. Force a full timestamp in the phone test and verify the star remains reachable (8px gap at 320px). At desktop widths, release the stacking priority that trapped the menu backdrop behind the reader and splitter in Chromium and WebKit. Protect the Up button from the host Space shortcut on both sides of 840px. FreshRSS 1.31.0 renders this navigation only in Normal view.
 
+</details>
+
 ## Performance after visual approval
+
+<details>
+<summary>Benchmark setup, timings and trade-offs</summary>
 
 - Use `63c301f` for A and the proposed script for B, with the same host and CSS. The old order ran 93 synthetic refreshes before opening the menu. This can warm up code used by the old full scan. In that order the median first 400-item opening went from 6.95 to 8.45ms. Check the first menu opening on each new body before repeated refreshes as well.
 - In Chromium 147, three ABBA/BAAB runs of the revised benchmark gave 12 samples per version. With 400 headings, median first update went from 8.45 to 7.45ms and a repeated update from 1.055 to 0.090ms. With four headings a repeated update took 0.040 and 0.030ms. Only claim less work while closed. The 400-item first menu opening varied in both directions (pooled medians 8.60 and 8.05ms). All items, focus and 44 point queries in 30 scroll steps were preserved.
@@ -57,6 +88,8 @@ Each milestone has a separate adversarial review. Verify observations in the san
 - A separate Reader probe resized 120 synthetic pictures from 120px to 16px and back. All three engines offered 120, then zero, then 120 zoom targets. The observed callbacks took at most 1ms on this host. Keep the shared observer.
 - Reused the five scale scenarios at `63c301f` with both scripts on Chromium. On 300 rows (ABBA then BAAB), the median of hover frame p95 values stayed at 16.75ms. Dark-image scroll p95 was 17.00 vs 17.25ms. Both had zero extra layouts in either interaction and zero observer wakeups during 50 simulated writes. In a separate 300-row comparison all 80 j/k switches reached the intended entry. Median per-run keydown to open-event times were 6.88 vs 7.20ms.
 - Treat the 180-table stress case as a remaining cost. Synchronous opens took 85.4 vs 80.75ms at 300 rows. At 1,000 rows they took 93.9 vs 99.9ms, then 99.3 vs 96.65ms with event timing enabled. Most of the wait was before the theme's open handler. No consistent speedup or slowdown. Keep FreshRSS navigation and table layout unchanged.
+
+</details>
 
 ## Local verification
 
