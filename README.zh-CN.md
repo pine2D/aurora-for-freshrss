@@ -1,40 +1,38 @@
-# Aurora for FreshRSS
+# ![Aurora for FreshRSS](docs/aurora.svg)
 
-[English](README.md) · 简体中文
+<div align="center">
 
-Aurora 是一款 [FreshRSS](https://freshrss.org/) 原生主题，采用暖白底色，支持桌面三栏和手机紧凑布局。
+一款采用暖白底色的 [FreshRSS](https://freshrss.org/) 原生主题，适合桌面和手机阅读。
 
-**[下载 Aurora](https://github.com/pine2D/aurora-for-freshrss/releases/latest)** · [安装](#安装) · 已在 FreshRSS 1.31.0 上测试 · [GPL-3.0-or-later](LICENSE)
+**[下载](https://github.com/pine2D/aurora-for-freshrss/releases/latest)** &ensp;·&ensp; [安装](#安装) &ensp;·&ensp; [English](README.md)
 
-![桌面三栏，订阅源、文章列表和正文并排显示](docs/screenshots/v3-desktop-light.png)
-
-<p align="center">
-  <a href="docs/screenshots/v3-mobile-375.png"><img src="docs/screenshots/v3-mobile-375.png" width="46%" alt="手机文章列表"></a>
-  <a href="docs/screenshots/v3-mobile-article.png"><img src="docs/screenshots/v3-mobile-article.png" width="46%" alt="手机正文"></a>
-</p>
+<a href="docs/screenshots/v3-desktop-light.png"><img src="docs/screenshots/v3-desktop-light.png" width="76%" alt="桌面浅色模式，订阅源、文章列表和正文并排显示"></a>
+<a href="docs/screenshots/v3-mobile-article-dark.png"><img src="docs/screenshots/v3-mobile-article-dark.png" width="22%" alt="手机深色模式下的正文"></a>
 
 <details>
-<summary>专注模式与目录</summary>
+<summary>更多截图</summary>
 
-![专注模式下正文居中，目录已展开](docs/screenshots/v3-desktop-focus.png)
+| [![深色模式下的桌面三栏](docs/screenshots/v3-desktop-dark.png)](docs/screenshots/v3-desktop-dark.png) | [![专注模式下展开的目录](docs/screenshots/v3-desktop-focus.png)](docs/screenshots/v3-desktop-focus.png) |
+| :---: | :---: |
+| 深色三栏 | 专注模式 |
 
-</details>
-
-<details>
-<summary>深色模式</summary>
-
-![深色模式下的桌面三栏](docs/screenshots/v3-desktop-dark.png)
-
-<p align="center">
-  <img src="docs/screenshots/v3-mobile-article-dark.png" width="375" alt="深色模式下的手机正文">
-</p>
-
-</details>
+| [![手机文章列表](docs/screenshots/v3-mobile-375.png)](docs/screenshots/v3-mobile-375.png) | [![手机正文](docs/screenshots/v3-mobile-article.png)](docs/screenshots/v3-mobile-article.png) |
+| :---: | :---: |
+| 手机列表 | 手机阅读 |
 
 [手机设置截图](docs/MOBILE_SETTINGS.md#phone-settings)
 
+</details>
+
 ## 安装
 
-将解压后的 `Aurora` 文件夹复制到 `p/themes/`，在 FreshRSS 中选择 **Aurora** 主题。
+将 `Aurora-*.zip` 解压到 `p/themes/`，在 FreshRSS 中启用 **Aurora**。
 
-[安装指南（含 Docker）](docs/INSTALL.md#中文) · [自定义样式](docs/CUSTOM_CSS.md) · [更新日志](CHANGELOG.zh-CN.md) · [反馈问题](https://github.com/pine2D/aurora-for-freshrss/issues) · [参与贡献](docs/CONTRIBUTING.md)
+[安装指南（含 Docker）](docs/INSTALL.md#中文) · [自定义样式](docs/CUSTOM_CSS.md)
+
+---
+
+[更新日志](CHANGELOG.zh-CN.md) · [反馈问题](https://github.com/pine2D/aurora-for-freshrss/issues) · [参与贡献](docs/CONTRIBUTING.md)<br>
+<sub>已在 FreshRSS 1.31.0 上测试 · <a href="LICENSE">GPL-3.0-or-later</a></sub>
+
+</div>

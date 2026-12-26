@@ -1,40 +1,38 @@
-# Aurora for FreshRSS
+# ![Aurora for FreshRSS](docs/aurora.svg)
 
-English · [简体中文](README.zh-CN.md)
+<div align="center">
 
-A native [FreshRSS](https://freshrss.org/) theme with warm paper tones, three panes on desktop and a compact layout for phones.
+A paper-inspired [FreshRSS](https://freshrss.org/) theme for desktop and mobile.
 
-**[Download Aurora](https://github.com/pine2D/aurora-for-freshrss/releases/latest)** · [Install](#install) · Tested on FreshRSS 1.31.0 · [GPL-3.0-or-later](LICENSE)
+**[Download](https://github.com/pine2D/aurora-for-freshrss/releases/latest)** &ensp;·&ensp; [Install](#install) &ensp;·&ensp; [简体中文](README.zh-CN.md)
 
-![Desktop view with feeds, article list and reader side by side](docs/screenshots/v3-desktop-light.png)
-
-<p align="center">
-  <a href="docs/screenshots/v3-mobile-375.png"><img src="docs/screenshots/v3-mobile-375.png" width="46%" alt="Article list on a phone"></a>
-  <a href="docs/screenshots/v3-mobile-article.png"><img src="docs/screenshots/v3-mobile-article.png" width="46%" alt="Article on a phone"></a>
-</p>
+<a href="docs/screenshots/v3-desktop-light.png"><img src="docs/screenshots/v3-desktop-light.png" width="76%" alt="Desktop reader with feeds, article list and story side by side"></a>
+<a href="docs/screenshots/v3-mobile-article-dark.png"><img src="docs/screenshots/v3-mobile-article-dark.png" width="22%" alt="Mobile reader in dark mode"></a>
 
 <details>
-<summary>Focus mode and table of contents</summary>
+<summary>More screenshots</summary>
 
-![Centred desktop reader with the table of contents open](docs/screenshots/v3-desktop-focus.png)
+| [![Three-pane desktop reader in dark mode](docs/screenshots/v3-desktop-dark.png)](docs/screenshots/v3-desktop-dark.png) | [![Focus mode with the table of contents open](docs/screenshots/v3-desktop-focus.png)](docs/screenshots/v3-desktop-focus.png) |
+| :---: | :---: |
+| Dark mode | Focus mode |
 
-</details>
+| [![Article list on a phone](docs/screenshots/v3-mobile-375.png)](docs/screenshots/v3-mobile-375.png) | [![Open article on a phone](docs/screenshots/v3-mobile-article.png)](docs/screenshots/v3-mobile-article.png) |
+| :---: | :---: |
+| Article list | Reading view |
 
-<details>
-<summary>Dark mode</summary>
-
-![Three-pane desktop view in dark mode](docs/screenshots/v3-desktop-dark.png)
-
-<p align="center">
-  <img src="docs/screenshots/v3-mobile-article-dark.png" width="375" alt="Mobile reader in dark mode">
-</p>
+[Mobile settings](docs/MOBILE_SETTINGS.md#phone-settings)
 
 </details>
-
-[Mobile settings screenshots](docs/MOBILE_SETTINGS.md#phone-settings)
 
 ## Install
 
-Copy the extracted `Aurora` folder to `p/themes/` and select **Aurora** in FreshRSS.
+Extract `Aurora-*.zip` into `p/themes/` and select **Aurora** in FreshRSS.
 
-[Installation guide (including Docker)](docs/INSTALL.md) · [User CSS](docs/CUSTOM_CSS.md) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/pine2D/aurora-for-freshrss/issues) · [Contribute](docs/CONTRIBUTING.md)
+[Install guide & Docker](docs/INSTALL.md) · [User CSS](docs/CUSTOM_CSS.md)
+
+---
+
+[Changelog](CHANGELOG.md) · [Issues](https://github.com/pine2D/aurora-for-freshrss/issues) · [Contribute](docs/CONTRIBUTING.md)<br>
+<sub>Tested on FreshRSS 1.31.0 · <a href="LICENSE">GPL-3.0-or-later</a></sub>
+
+</div>

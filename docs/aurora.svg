@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 282" width="1440" height="282" role="img" aria-labelledby="title">
+  <title id="title">Aurora for FreshRSS</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      #sky stop:first-child { stop-color: #102e33 }
+      #sky stop:nth-child(2) { stop-color: #2c625b }
+      #sky stop:last-child { stop-color: #d2b58a }
+      #lake stop:first-child { stop-color: #81a89b }
+      #lake stop:last-child { stop-color: #255355 }
+      #sun { fill: #ffdf9b }
+      #hills { fill: #6e9290 }
+      #ridge { fill: #497a78 }
+      #wood { fill: #2a5b59 }
+      #forest { fill: #1d4746 }
+      #bank { fill: #123c3c }
+      #shore { fill: #092c2c }
+      #birds { stroke: #b1cdc3 }
+      text { fill: #fff7e4 }
+    }
+  </style>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#f5f0e3"/>
+      <stop offset=".7" stop-color="#fff7e4"/>
+      <stop offset="1" stop-color="#f4d5ab"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#efe2c4"/>
+      <stop offset="1" stop-color="#8fb3a5"/>
+    </linearGradient>
+    <path id="pine" d="M0 0 -6 19 -3 18 -11 32 -6 30 -16 48 -9 45 -20 65 -12 62 -25 82 -3 79 -2 95H2L3 79 25 82 13 62 20 65 9 45 16 48 6 30 11 32 3 18 6 19Z"/>
+    <clipPath id="frame"><rect width="1440" height="282" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0h1440v282H0z"/>
+    <g fill="none" stroke="#e8ae67" stroke-width="2">
+      <circle cx="270" cy="128" r="93" opacity=".55"/>
+      <circle cx="270" cy="128" r="115" opacity=".27"/>
+    </g>
+    <circle id="sun" fill="#eaa359" cx="270" cy="128" r="69"/>
+    <path fill="#fffaed" opacity=".84" d="M80 93h137l-26 3H52zm201 29h113l-19 3H266zM1034 78h211l-40 3h-187z"/>
+    <path id="hills" fill="#e4c69d" d="M0 98q56-26 139 17t139 34q58-14 95-5l116 38 109 18 82 22H0Zm1440-37-104 29-86 36q-26 9-70 9l-61-1-109 31-97 36-150 22h677z"/>
+    <path id="ridge" fill="#b6c3ad" d="M0 88q90 4 162 39t156 50l89 9 92 24 131 11H0Zm1440 1q-102 8-148 39c-83 48-127 21-209 46l-78 26-153 18-71 5h659z"/>
+    <path id="wood" fill="#79a395" d="M0 101c115 22 144 68 211 69 54 2 105 40 162 31l83 8 81 13H0Zm1440 6c-74-11-141 46-207 63l-112 19-48 22-170 12h537z"/>
+    <path id="forest" fill="#42786c" d="M0 145l64 4 46 17q19 8 57 13l87 24 50 6 99 13H0Zm1440-18c-72 9-92 38-168 53l-87 28-130 15h385z"/>
+    <path fill="url(#lake)" d="M0 220h1440v62H0z"/>
+    <path fill="none" stroke="#faf2d8" stroke-width="3" opacity=".8" d="M318 228h324m144 2h276m-530 8h278m119 6h120m-668 7h158m102 1h87m-281 15h195m301-7h112m-462 13h236"/>
+    <path id="bank" fill="#285c51" d="M0 137q74 17 128 58l121 29 100 9-170 4L0 267Zm1440 16-109 16-112 40-97 15-84 11 239 5 163 31z"/>
+    <g id="shore" fill="#183f39">
+      <path d="M0 176l119 41 51 23 111 13 129 29H0Zm1440-4-110 37-91 38-119 15-87 20h407z"/>
+      <use href="#pine" transform="translate(17 38) scale(2)"/>
+      <use href="#pine" transform="translate(70 111) scale(1.36)"/>
+      <use href="#pine" transform="translate(110 148) scale(1.04)"/>
+      <use href="#pine" transform="translate(144 186) scale(.66)"/>
+      <use href="#pine" transform="translate(1256 185) scale(.74)"/>
+      <use href="#pine" transform="translate(1295 132) scale(1.15)"/>
+      <use href="#pine" transform="translate(1334 104) scale(1.45)"/>
+      <use href="#pine" transform="translate(1372 51) scale(1.95)"/>
+      <use href="#pine" transform="translate(1427 82) scale(1.75)"/>
+    </g>
+    <path fill="none" id="birds" stroke="#37685d" stroke-width="3" stroke-linecap="round" d="M1032 111q7-3 15 4 2-9 11-12m-67 33q6-2 11 3 3-7 8-8m66-41q5-1 10 3 1-6 9-9"/>
+    <text x="716" y="164" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="154" letter-spacing="-5" fill="#173f37">Aurora</text>
+  </g>
+</svg>
